@@ -204,7 +204,7 @@ mod tests {
         crate::lua::check_compiles(&action.command).expect("test action command should compile");
 
         let p = AbsPath::new(std::path::PathBuf::from("/tmp/test_file"));
-        let res = crate::lua::execute(&action.command, &[p], "dest_dir", None, None, true);
+        let res = crate::lua::execute(&action.command, &[p], "dest_dir", None, None, None, true);
         assert!(res.is_ok(), "test action execution failed: {res:?}");
 
         let test_input = actions
@@ -213,6 +213,35 @@ mod tests {
         assert_eq!(test_input.strategy, MenuStrategy::ExecWait);
         crate::lua::check_compiles(&test_input.command)
             .expect("test_input action command should compile");
+
+        let test_queue = actions
+            .get("test_queue")
+            .expect("test_queue action should be present");
+        assert_eq!(test_queue.strategy, MenuStrategy::Queue);
+        assert_eq!(test_queue.options.len(), 4);
+        assert_eq!(test_queue.options[0].kind.choices().len(), 3);
+        assert_eq!(test_queue.options[1].kind.choices().len(), 2);
+        assert_eq!(test_queue.options[2].kind.choices().len(), 1);
+        assert!(test_queue.options[3].kind.choices().is_empty());
+        crate::lua::check_compiles(&test_queue.command)
+            .expect("test_queue action command should compile");
+
+        let mut opts = cba::vecmap::VecMap::new();
+        opts.insert("mode".into(), "fast".into());
+        opts.insert("tag".into(), "demo".into());
+        let progress = std::sync::atomic::AtomicU8::new(0);
+        let p2 = AbsPath::new(std::path::PathBuf::from("/tmp/test_file"));
+        let res = crate::lua::execute(
+            &test_queue.command,
+            &[p2],
+            "",
+            None,
+            Some(&opts),
+            Some(&progress),
+            false,
+        );
+        assert!(res.is_ok(), "test_queue execution failed: {res:?}");
+        assert_eq!(progress.load(std::sync::atomic::Ordering::Relaxed), 255);
     }
 
     #[test]

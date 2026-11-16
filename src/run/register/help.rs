@@ -40,6 +40,7 @@ pub enum OverlayHelp {
     Queue = 11,
     Options = 12,
     Mount = 13,
+    ItemOptions = 14,
 }
 
 impl OverlayHelp {
@@ -53,6 +54,7 @@ impl OverlayHelp {
             11 => Some(Self::Queue),
             12 => Some(Self::Options),
             13 => Some(Self::Mount),
+            14 => Some(Self::ItemOptions),
             _ => None,
         }
     }
@@ -63,6 +65,7 @@ impl OverlayHelp {
             Self::Queue => include_str!("../../../assets/help/queue.txt"),
             Self::Options => include_str!("../../../assets/help/options.txt"),
             Self::Mount => include_str!("../../../assets/help/mount.txt"),
+            Self::ItemOptions => include_str!("../../../assets/help/item_options.txt"),
         }
     }
 
@@ -74,6 +77,7 @@ impl OverlayHelp {
             Self::Queue => Some(OverlayId::Queue.index()),
             Self::Options => Some(OverlayId::Options.index()),
             Self::Mount => None,
+            Self::ItemOptions => Some(OverlayId::Queue.index()),
         }
     }
 }

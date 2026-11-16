@@ -85,6 +85,20 @@ refind = "Search"
 # Keep completed queue rows after closing the queue overlay
 # clear_completed_on_close = true
 
+# Per-transfer defaults for copy and move. The conflict and existing-target
+# (root) strategies are chosen per queue row — press ctrl-e on a row in the
+# queue overlay — and are not configurable here.
+# [queue.copy]
+# workers = 4
+# preserve_metadata = true
+# reflink = "Auto" # Auto | Never
+# buffer_size = 524288
+# [queue.move]
+# workers = 4
+# preserve_metadata = true
+# reflink = "Auto" # Auto | Never
+# buffer_size = 524288
+
 ### MISC ###
 
 [interface]

@@ -20,8 +20,19 @@ Each entry in an actions file is a TOML table keyed by the action's name (such a
 | `help`          | string                         | `""`             | Description shown in menu help (`alt-h`) when visible |
 | `requires_dest` | bool                           | `false`          | Require a non-empty destination for queued execution  |
 | `close`         | bool                           | strategy default | Override whether choosing the action closes the menu  |
+| `options`       | array of option tables         | `[]`             | Per-row options editable in the queue overlay         |
 
 When `command` starts with `@`, f:st reads the script from disk rather than compiling the string directly; relative paths after `@` resolve from `~/.config/fist/actions/`.
+
+### Queue item options
+
+Queued actions (`Queue`, `QueueBatch`) can declare per-row options via `[[<name>.options]]` entries. Pressing `ctrl-e` on a queued row opens the item options view to edit overrides before dispatching:
+
+- `key`: key placed in the Lua `options` table when overridden.
+- `label`: display label shown in the form.
+- `kind = "choice"`, `choices = [...]`: two or more entries cycle in place; one entry renders dim as a placeholder for a typed field; zero entries give a blank typed field.
+- `default`: initial value for choice options (omitted or empty for typed options).
+- `help`: explanation shown at the bottom while the option is focused.
 
 ### Prefixes
 
@@ -58,6 +69,7 @@ Alongside the six standard modules (`path`, `fs`, `proc`, `util`, `input`, and `
 | `nav_cwd`                         | Active Nav pane directory string, or `nil` outside a Nav pane                                              | Always                      |
 | `toast(style, msg)`               | Display a footer notification (`"normal"`, `"info"`, `"success"`, `"warning"`, `"error"`)                  | Always                      |
 | `toast_push(style, prefix, item)` | Append an item to a grouped footer notification                                                            | Always                      |
+| `options`                         | Map of per-row option overrides (`key` → `string`)                                                         | Queued strategies only      |
 | `set_progress(n)`                 | Set the queue row progress bar (`0`–`255`)                                                                 | Queued strategies only      |
 | `send_action(action)`             | Queue a UI action, handled after the script returns: `send_action("Jump(" .. path:gsub(",", ",,") .. ")")` | Always (dropped when no UI) |
 | `input`, `proc.editor`            | Terminal prompts and `$EDITOR` launcher                                                                    | `Exec` and `ExecWait` only  |
@@ -276,5 +288,5 @@ Pass either the menu label with its prefix (`"image: to png"`) or the bare key (
 Menu actions using `Queue`, `{ QueueBatch = n }`, or `Enqueue` integrate directly with the queue under their action key:
 
 - **Keybindings in `mm.toml`**: Bind `Enqueue("<key>")` to queue targets directly without opening the menu, `ExecuteQueue("<key>")` to dispatch pending rows of that kind, and `ClearQueue("<key>")` to clear them (see [actions.md](actions.md)). Action keys in queue bindings are case-sensitive.
-- **Destinations**: Queued menu rows do not auto-fill `to` from the Nav pane's working directory. When `requires_dest = true`, edit the row's `To` cell in the queue overlay (`f2` or `ctrl-shift-r`) before dispatching; `ExecuteQueue(all)` skips rows missing a required destination, while `ExecuteQueue(<key>)` refuses until `To` is set.
+- **Destinations**: Queued menu rows do not auto-fill `to` from the Nav pane's working directory. When `requires_dest = true`, edit the row's `To` cell in the queue overlay (`ctrl-r`) before dispatching; `ExecuteQueue(all)` skips rows missing a required destination, while `ExecuteQueue(<key>)` refuses until `To` is set.
 - **Filtering**: Inside the queue overlay (`alt-u`), press `ctrl-z` or `alt-z` to cycle the `[kind: ...]` filter to rows of a specific menu action.

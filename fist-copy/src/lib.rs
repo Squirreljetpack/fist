@@ -12,7 +12,7 @@ mod token;
 mod walker;
 mod work;
 
-pub use config::{ConflictStrategy, ReflinkMode, RootStrategy, TransferParams};
+pub use config::{ConflictStrategy, ReflinkMode, RootStrategy, TransferDefaults, TransferParams};
 pub use job::{ExtractParams, JobKind, JobRequest, SubmitError};
 pub use log::TaskLog;
 pub use progress::{CleanupState, TaskSnapshot, TaskState};

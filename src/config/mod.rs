@@ -140,8 +140,8 @@ pub struct GlobalConfig {
 #[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct QueueConfig {
-    pub copy: fist_copy::TransferParams,
-    pub r#move: fist_copy::TransferParams,
+    pub copy: fist_copy::TransferDefaults,
+    pub r#move: fist_copy::TransferDefaults,
     /// Keep completed rows in the queue overlay after it closes. When
     /// false (default), completed shared rows are cleared on close.
     pub clear_completed_on_close: bool,

@@ -110,7 +110,7 @@ pub(super) fn run_menu_lua(
         log::error!("Failed to load menu action lua command: {command}");
         return;
     };
-    if let Err(e) = execute(&source, paths, "", nav_cwd, None, allow_input) {
+    if let Err(e) = execute(&source, paths, "", nav_cwd, None, None, allow_input) {
         log::error!("Menu action lua error: {e}");
     }
 }
@@ -156,7 +156,7 @@ pub(super) fn run_menu_lua_paged(
             let _ = pager::page_reader(reader, true);
         });
 
-        let result = execute(&source, paths, "", nav_cwd, None, false);
+        let result = execute(&source, paths, "", nav_cwd, None, None, false);
         if let Err(e) = result {
             log::error!("Menu action lua error: {e}");
         }

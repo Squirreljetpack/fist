@@ -163,3 +163,57 @@ print(lunacolors.bold("\\n=== 3. input.select ==="))
 local choice = input.select({"apple", "banana", "cherry"}, "Pick a fruit:")
 print("Select result: " .. tostring(choice))
 """
+
+["test_queue"]
+prefix = ""
+strategy = "Queue"
+condition = { selected = "active" }
+help = "Queue action showcasing all per-row item option kinds (choice, toggle, placeholder text, blank text)."
+command = """
+assert(type(options) == "table", "options global must be a table for queued actions")
+assert(type(set_progress) == "function", "set_progress must be defined for queued actions")
+
+set_progress(64)
+local mode = options.mode or "balanced"
+local dry_run = options.dry_run or "false"
+local tag = options.tag or "<none>"
+local note = options.note or "<none>"
+
+set_progress(192)
+toast_push("info", "test_queue", string.format("mode=%s dry_run=%s", mode, dry_run))
+toast_push("info", "test_queue", string.format("tag=%s note=%s", tag, note))
+toast_push("info", "test_queue", string.format("%d path(s), to=%s", #paths, to ~= "" and to or "<empty>"))
+
+set_progress(255)
+toast("success", "test_queue finished (" .. mode .. ")")
+"""
+
+[[test_queue.options]]
+key = "mode"
+label = "Mode"
+kind = "choice"
+choices = ["fast", "balanced", "thorough"]
+default = "balanced"
+help = "Multi-choice option: cycle with right/left (or redo/undo)"
+
+[[test_queue.options]]
+key = "dry_run"
+label = "Dry run"
+kind = "choice"
+choices = ["false", "true"]
+default = "false"
+help = "Two-choice toggle: cycle between false and true"
+
+[[test_queue.options]]
+key = "tag"
+label = "Tag"
+kind = "choice"
+choices = ["enter tag..."]
+help = "Text option with placeholder: lone choice renders dim until typed"
+
+[[test_queue.options]]
+key = "note"
+label = "Note"
+kind = "choice"
+choices = []
+help = "Plain text option: empty choices renders a blank editable field"

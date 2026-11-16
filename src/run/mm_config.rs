@@ -18,8 +18,9 @@ use crate::{
     config::Config,
     lessfilter::Preset,
     ui::{
-        confirm_overlay::ConfirmConfig, menu_overlay::MenuConfig, options_overlay::OptionsConfig,
-        prompt_overlay::PromptConfig, queue_overlay::QueueConfig,
+        confirm_overlay::ConfirmConfig, item_options_overlay::ItemOptionsConfig,
+        menu_overlay::MenuConfig, options_overlay::OptionsConfig, prompt_overlay::PromptConfig,
+        queue_overlay::QueueConfig,
     },
 };
 use fist_types::When;
@@ -60,6 +61,9 @@ pub struct MMConfig {
     pub menu: MenuConfig,
     #[serde(default)]
     pub confirm: ConfirmConfig,
+    /// Per-row queue item options overlay
+    #[serde(default)]
+    pub item_options: ItemOptionsConfig,
 
     /// Query bar frame while the prompt is locked.
     #[serde(default)]
@@ -194,6 +198,12 @@ pub fn get_mm_cfg(
         }
         full.apply(p);
         mm_cfg.confirm.frame = Ok(full)
+    }
+
+    if let Err(p) = mm_cfg.item_options.frame {
+        let mut full = mm_cfg.overlay.frame.clone();
+        full.apply(p);
+        mm_cfg.item_options.frame = Ok(full)
     }
 
     _dbg!(&mm_cfg);

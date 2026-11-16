@@ -3,11 +3,11 @@
 Where name collisions can happen, which policy governs each, and what
 actually happens. Three separate layers exist on purpose:
 
-| Layer                         | Where                                                            | Governs                                                                                               |
-| ----------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Atomic reservation**        | `cba::blaim` (`reserve_file` / `reserve_dir`)                    | The mechanism. Wins names via `O_EXCL`/`create_dir`; no policy, only outcomes (`Reserved` / `Taken`). |
-| **Per-entry conflict**        | `fist_copy::ConflictStrategy` (`QueueConfig.copy/move.conflict`) | File-level collisions while a transfer writes entries.                                                |
-| **Root destination strategy** | `fist_copy::RootStrategy` (`QueueConfig.copy/move.root`)         | What a transfer does when the target root itself exists.                                              |
+| Layer                         | Where                                                                        | Governs                                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Atomic reservation**        | `cba::blaim` (`reserve_file` / `reserve_dir`)                                | The mechanism. Wins names via `O_EXCL`/`create_dir`; no policy, only outcomes (`Reserved` / `Taken`). |
+| **Per-entry conflict**        | `fist_copy::ConflictStrategy` (`TransferParams.conflict`, set per queue row) | File-level collisions while a transfer writes entries.                                                |
+| **Root destination strategy** | `fist_copy::RootStrategy` (`TransferParams.root`, set per queue row)         | What a transfer does when the target root itself exists.                                              |
 
 ---
 

@@ -13,6 +13,8 @@ use std::{
 
 use mlua::{Lua, MultiValue, Value};
 
+use cba::vecmap::VecMap;
+
 use matchmaker::{action::Action, nucleo::Span};
 
 use crate::{
@@ -36,10 +38,13 @@ thread_local! {
 /// of path strings (a one-element table for a single path) and `to` is
 /// passed verbatim. When `nav_cwd` is given it is passed as the optional
 /// third argument — `(paths, to)` without it, `(paths, to, nav_cwd)` with
-/// it. When `progress` is given, `set_progress` is defined and writes to it for
-/// the duration of the call; the target is cleared afterwards. Callers that
-/// pass `None` (menu runs) do not get a `set_progress` global at all, which
-/// keeps scripts from believing they report progress they cannot report.
+/// it. When `options` is given, an `options` global table (String → String) is
+/// defined for the run, carrying the queue row's option overrides; menu runs
+/// pass `None` and leave it undefined. When `progress` is given, `set_progress`
+/// is defined and writes to it for the duration of the call; the target is
+/// cleared afterwards. Callers that pass `None` (menu runs) do not get a
+/// `set_progress` global at all, which keeps scripts from believing they
+/// report progress they cannot report.
 ///
 /// A fresh [`Lua`] is created per call: compile errors surface here, the
 /// VM is dropped with the call, and `os.exit` is overridden so a script
@@ -50,6 +55,7 @@ pub fn execute(
     paths: &[AbsPath],
     to: &str,
     nav_cwd: Option<&AbsPath>,
+    options: Option<&VecMap<String, String>>,
     progress: Option<&AtomicU8>,
     allow_input: bool,
 ) -> Result<MultiValue, String> {
@@ -84,6 +90,14 @@ pub fn execute(
         globals
             .set("nav_cwd", cwd.to_string_lossy().into_owned())
             .map_err(|e| e.to_string())?;
+    }
+    if let Some(options) = options {
+        let opts = lua.create_table().map_err(|e| e.to_string())?;
+        for (key, value) in options.iter() {
+            opts.raw_set(key.as_str(), value.as_str())
+                .map_err(|e| e.to_string())?;
+        }
+        globals.set("options", opts).map_err(|e| e.to_string())?;
     }
     if let Some(progress) = progress {
         PROGRESS_TARGET.with(|t| t.set(Some(NonNull::from(progress))));
@@ -300,7 +314,7 @@ mod tests {
             toast_push("success", prefix, item)
         "#;
         // 1st run: sets +x
-        let res = execute(cmd, std::slice::from_ref(&abs), "", None, None, false);
+        let res = execute(cmd, std::slice::from_ref(&abs), "", None, None, None, false);
         assert!(res.is_ok(), "execute +x failed: {res:?}");
         assert_ne!(
             std::fs::metadata(&file_path).unwrap().permissions().mode() & 0o111,
@@ -309,7 +323,7 @@ mod tests {
         );
 
         // 2nd run: toggles back to -x
-        let res = execute(cmd, &[abs], "", None, None, false);
+        let res = execute(cmd, &[abs], "", None, None, None, false);
         assert!(res.is_ok(), "execute -x failed: {res:?}");
         assert_eq!(
             std::fs::metadata(&file_path).unwrap().permissions().mode() & 0o111,
@@ -323,28 +337,36 @@ mod tests {
         let cmd = r#"for i = 1, 2 do set_progress(math.floor(i / 2 * 255)) end"#;
         let progress = AtomicU8::new(0);
         let paths = [path("/tmp/a"), path("/tmp/b")];
-        let res = execute(cmd, &paths, "", None, Some(&progress), false);
+        let res = execute(cmd, &paths, "", None, None, Some(&progress), false);
         assert!(res.is_ok(), "execute failed: {res:?}");
         assert_eq!(progress.load(std::sync::atomic::Ordering::Relaxed), 255);
 
         // without a progress target there is no set_progress at all
-        let res = execute("set_progress(1)", &paths, "", None, None, false);
+        let res = execute("set_progress(1)", &paths, "", None, None, None, false);
         assert!(
             res.is_err(),
             "set_progress must be undefined outside queue runs: {res:?}"
         );
-        let res = execute("assert(set_progress == nil)", &paths, "", None, None, false);
+        let res = execute(
+            "assert(set_progress == nil)",
+            &paths,
+            "",
+            None,
+            None,
+            None,
+            false,
+        );
         assert!(res.is_ok(), "execute failed: {res:?}");
     }
 
     #[test]
     fn test_os_exit_stops_only_the_script() {
         // the test process survives: os.exit is overridden per-VM
-        let res = execute("os.exit(3)", &[], "", None, None, false);
+        let res = execute("os.exit(3)", &[], "", None, None, None, false);
         assert!(res.is_err(), "os.exit(3) should error: {res:?}");
         assert!(res.unwrap_err().contains("os.exit(3)"));
 
-        let res = execute("os.exit()", &[], "", None, None, false);
+        let res = execute("os.exit()", &[], "", None, None, None, false);
         assert!(res.is_err(), "os.exit() should error");
         assert!(res.unwrap_err().contains("os.exit(0)"));
 
@@ -355,6 +377,7 @@ mod tests {
             "",
             None,
             None,
+            None,
             false,
         );
         assert!(res.unwrap_err().contains("os.exit(1)"));
@@ -363,12 +386,13 @@ mod tests {
     #[test]
     fn test_execution_isolation() {
         // globals set by one execution are invisible to the next
-        let res = execute("leaked = 'x'", &[], "", None, None, false);
+        let res = execute("leaked = 'x'", &[], "", None, None, None, false);
         assert!(res.is_ok(), "execute failed: {res:?}");
         let res = execute(
             "if leaked ~= nil then error('global leaked between executions') end",
             &[],
             "",
+            None,
             None,
             None,
             false,
@@ -390,7 +414,7 @@ mod tests {
         .unwrap();
         let cmd = format!("@{}", script.display());
         let src = crate::lua::load_script(&cmd, None).expect("script should load");
-        let res = execute(&src, &[path("/tmp")], "", None, None, false);
+        let res = execute(&src, &[path("/tmp")], "", None, None, None, false);
         assert!(res.is_ok(), "execute failed: {res:?}");
         assert_eq!(
             std::fs::read_to_string(&marker).unwrap(),
@@ -430,7 +454,7 @@ mod tests {
             toast("error", "Error message")
             toast(nil, "Default normal message")
         "#;
-        let res = execute(cmd, &[], "", None, None, false);
+        let res = execute(cmd, &[], "", None, None, None, false);
         assert!(res.is_ok(), "execute failed: {res:?}");
     }
 
@@ -447,10 +471,10 @@ mod tests {
             send_action("Trash")
             send_action("Trash", "")
         "#;
-        let res = execute(ok, &[], "", None, None, false);
+        let res = execute(ok, &[], "", None, None, None, false);
         assert!(res.is_ok(), "send_action failed: {res:?}");
 
-        let res = execute("send_action('Bogus')", &[], "", None, None, false);
+        let res = execute("send_action('Bogus')", &[], "", None, None, None, false);
         let err = res.expect_err("unknown action should raise");
         assert!(err.contains("Unknown action"), "{err}");
     }
@@ -475,7 +499,7 @@ mod tests {
             local fmt = lunacolors.format("{bold}{underline}test")
             assert(fmt == "\27[1m\27[4mtest\27[0m", "format mismatch: " .. fmt)
         "#;
-        let res = execute(cmd, &[], "", None, None, false);
+        let res = execute(cmd, &[], "", None, None, None, false);
         assert!(res.is_ok(), "lunacolors test failed: {res:?}");
     }
 
@@ -567,7 +591,7 @@ mod tests {
             assert(type(require("fs").trash) == "function", "require('fs').trash")
             assert(type(require("proc").editor) == "function", "require('proc').editor")
         "#;
-        let res = execute(cmd, &[], "", None, None, true);
+        let res = execute(cmd, &[], "", None, None, None, true);
         assert!(res.is_ok(), "interactive modules test failed: {res:?}");
 
         // ExecSilent & ExecPaged executions (allow_input = false) omit input module
@@ -581,7 +605,7 @@ mod tests {
             assert(type(require("path").mime) == "function", "require('path').mime")
             assert(type(require("fs").trash) == "function", "require('fs').trash")
         "#;
-        let non_interactive_res = execute(non_interactive_cmd, &[], "", None, None, false);
+        let non_interactive_res = execute(non_interactive_cmd, &[], "", None, None, None, false);
         assert!(
             non_interactive_res.is_ok(),
             "non-interactive module test failed: {non_interactive_res:?}"

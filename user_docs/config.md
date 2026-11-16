@@ -198,14 +198,18 @@ A stash with no table of its own falls back to a white prompt.
 
 `[queue.copy]` and `[queue.move]` accept the same transfer settings:
 
-| Key                 | Type                  | Default        | Meaning                                                                                                                                                                         |
-| ------------------- | --------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workers`           | integer               | number of CPUs | Parallel transfer workers.                                                                                                                                                      |
-| `preserve_metadata` | bool                  | `true`         | Preserve timestamps, permissions, and other metadata.                                                                                                                           |
-| `reflink`           | `"Auto"` or `"Never"` | `"Auto"`       | Copy-on-write cloning when the filesystem supports it.                                                                                                                          |
-| `conflict`          | string                | `"Overwrite"`  | What to do when an entry inside the destination already exists: `"Fail"`, `"Overwrite"`, `"Skip"`, `"RenameSuffix"`, or `"Abort"`.                                              |
-| `root`              | string                | `"Rename"`     | What to do when the destination root already exists: `"Overwrite"`, `"Merge"`, `"Rename"`, or `"Fail"`. `Merge` resolves entries inside the existing directory with `conflict`. |
-| `buffer_size`       | integer               | `524288`       | Copy buffer size in bytes.                                                                                                                                                      |
+| Key                 | Type                  | Default        | Meaning                                                |
+| ------------------- | --------------------- | -------------- | ------------------------------------------------------ |
+| `workers`           | integer               | number of CPUs | Parallel transfer workers.                             |
+| `preserve_metadata` | bool                  | `true`         | Preserve timestamps, permissions, and other metadata.  |
+| `reflink`           | `"Auto"` or `"Never"` | `"Auto"`       | Copy-on-write cloning when the filesystem supports it. |
+| `buffer_size`       | integer               | `524288`       | Copy buffer size in bytes.                             |
+
+The conflict and root-destination strategies are chosen per queue row instead
+of in the config: open the item options overlay (`ctrl-e`) on a row to set
+`On conflict` (`"fail"`, `"overwrite"`, `"skip"`, `"rename-suffix"`, `"abort"`)
+and `If target exists` (`"overwrite"`, `"merge"`, `"rename"`, `"fail"`).
+`merge` resolves entries inside the existing directory with `On conflict`.
 
 ## Smart visibility
 

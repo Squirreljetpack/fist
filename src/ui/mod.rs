@@ -3,6 +3,7 @@ pub mod components;
 pub mod confirm_overlay;
 pub mod empty_overlay;
 pub mod input;
+pub mod item_options_overlay;
 pub mod menu_overlay;
 pub mod options_overlay;
 pub mod prompt_overlay;

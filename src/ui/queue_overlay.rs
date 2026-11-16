@@ -8,6 +8,7 @@ use crate::{
         item::PathItem,
         queue::{
             QUEUE, QUEUE_STATE, QueueItem, QueueItemState, QueueItemStatus, QueueState, QueueView,
+            options::has_specs,
         },
         state::{GLOBAL, STACK, TOAST, ToastStyle},
     },
@@ -15,6 +16,7 @@ use crate::{
         OVERLAY_TICK_RATE,
         components::Gauge,
         input::{InputWidget, InputWidgetConfig},
+        item_options_overlay::{ItemOptionsConfig, ItemOptionsEffect, ItemOptionsOverlay},
     },
     utils::serde::frame_result,
 };
@@ -197,6 +199,54 @@ impl TableSelection {
         OverlayEffect::None
     }
 
+    /// The underlying row index of the current visible selection, if any.
+    fn selected_underlying(
+        &self,
+        visible: &[usize],
+        vlen: usize,
+    ) -> Option<usize> {
+        let i = self.state.selected()?;
+        if i >= vlen {
+            return None;
+        }
+        Some(if self.view == QueueView::Shared {
+            visible[i]
+        } else {
+            i
+        })
+    }
+
+    /// Begin editing the source (path) column of `row`. Multi-path rows have
+    /// no single source and are left alone.
+    fn begin_source_edit(
+        &mut self,
+        row: usize,
+    ) {
+        if let Some((src, _)) = QUEUE::view_get(self.view, row)
+            && let [p] = src.as_slice()
+        {
+            let mut input = InputWidget::new(InputWidgetConfig::default());
+            input.set_value(p.to_string_lossy().into_owned());
+            let col = self.path_to_cols[0];
+            self.editing = Some((row, col, input));
+            self.dirty = true;
+        }
+    }
+
+    /// Begin editing the destination column of `row`.
+    fn begin_dest_edit(
+        &mut self,
+        row: usize,
+    ) {
+        if let Some((_, d)) = QUEUE::view_get(self.view, row) {
+            let mut input = InputWidget::new(InputWidgetConfig::default());
+            input.set_value(d.to_string_lossy().into_owned());
+            let col = self.path_to_cols[1];
+            self.editing = Some((row, col, input));
+            self.dirty = true;
+        }
+    }
+
     pub fn handle_action(
         &mut self,
         action: &Action<FsAction>,
@@ -350,62 +400,35 @@ impl TableSelection {
                     self.selected.clear();
                 }
             }
-            Action::Custom(FsAction::ShowMenu) => {
-                let underlying = if self.view == QueueView::Shared {
-                    let Some(i) = self.state.selected() else {
-                        return OverlayEffect::None;
-                    };
-                    if i >= vlen {
-                        return OverlayEffect::None;
-                    }
-                    visible[i]
-                } else {
-                    let Some(i) = self.state.selected() else {
-                        return OverlayEffect::None;
-                    };
-                    i
+            Action::Custom(FsAction::ShowMenu) if self.view == QueueView::Apps => {
+                let Some(row) = self.selected_underlying(&visible, vlen) else {
+                    return OverlayEffect::None;
                 };
-                // multi-path items do not support src editing
-                if !QUEUE::view_row_editable(self.view, underlying) {
+                if !QUEUE::view_row_editable(self.view, row) {
                     TOAST::push_skipped();
                     return OverlayEffect::None;
                 }
-                if let Some((src, _)) = QUEUE::view_get(self.view, underlying)
-                    && let [p] = src.as_slice()
-                {
-                    let mut input = InputWidget::new(InputWidgetConfig {
-                        ..Default::default()
-                    });
-                    let val = p.to_string_lossy().into_owned();
-                    input.set_value(val.clone());
-                    let col = self.path_to_cols[0];
-                    self.editing = Some((underlying, col, input));
-                    self.dirty = true;
-                    return OverlayEffect::None;
-                }
+                self.begin_source_edit(row);
             }
             Action::Custom(FsAction::Rename) if self.view == QueueView::Shared => {
-                let Some(i) = self.state.selected() else {
+                let Some(row) = self.selected_underlying(&visible, vlen) else {
                     return OverlayEffect::None;
                 };
-                if i >= vlen {
-                    return OverlayEffect::None;
-                }
-                if !QUEUE::view_row_editable(self.view, visible[i]) {
+                if !QUEUE::view_row_editable(self.view, row) {
                     TOAST::push_skipped();
                     return OverlayEffect::None;
                 }
-                if let Some((_, d)) = QUEUE::view_get(self.view, visible[i]) {
-                    let mut input = InputWidget::new(InputWidgetConfig {
-                        ..Default::default()
-                    });
-                    let val = d.to_string_lossy().into_owned();
-                    input.set_value(val.clone());
-                    let col = self.path_to_cols[1];
-                    self.editing = Some((visible[i], col, input));
-                    self.dirty = true;
+                self.begin_source_edit(row);
+            }
+            Action::Custom(FsAction::Search) if self.view == QueueView::Shared => {
+                let Some(row) = self.selected_underlying(&visible, vlen) else {
+                    return OverlayEffect::None;
+                };
+                if !QUEUE::view_row_editable(self.view, row) {
+                    TOAST::push_skipped();
                     return OverlayEffect::None;
                 }
+                self.begin_dest_edit(row);
             }
             Action::Custom(FsAction::ShowQueue) => return OverlayEffect::Disable,
             Action::Quit(_) => return OverlayEffect::Disable,
@@ -484,6 +507,10 @@ impl TableSelection {
 pub struct QueueOverlay {
     state: TableSelection,
     config: QueueConfig,
+    item_options: ItemOptionsOverlay,
+    /// Set when closing temporarily to page help, so `on_disable` / `on_enable`
+    /// preserve the filter, selection, completed rows, and active item options.
+    suspending: bool,
     widths: [u16; 4],
     headers: [String; 4],
     area: Rect,
@@ -492,10 +519,15 @@ pub struct QueueOverlay {
 }
 
 impl QueueOverlay {
-    pub fn new(config: QueueConfig) -> Self {
+    pub fn new(
+        config: QueueConfig,
+        item_options: ItemOptionsConfig,
+    ) -> Self {
         Self {
             state: TableSelection::new(QueueView::Shared),
             config,
+            item_options: ItemOptionsOverlay::new(item_options),
+            suspending: false,
             widths: Default::default(),
             headers: [
                 "Kind".pad(1, 0),
@@ -613,17 +645,27 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
     ) {
         // keep the queue view live: force the ticker to run while it is open
         GLOBAL::send_bind(BindDirective::OverrideTickrate(Some(OVERLAY_TICK_RATE)));
-        // the kind filter is transient: it always starts at `All`
-        self.state.kind_filter = None;
-        self.state.selected.clear();
-        self.state.state.select(Some(0));
+        if std::mem::take(&mut self.suspending) {
+            if self.item_options.is_active() {
+                self.item_options.reload();
+            }
+        } else {
+            // the kind filter is transient: it always starts at `All`
+            self.state.kind_filter = None;
+            self.state.selected.clear();
+            self.state.state.select(Some(0));
+            self.item_options.close();
+        }
         QUEUE::check_validity();
     }
 
     fn on_disable(&mut self) {
         GLOBAL::send_bind(BindDirective::OverrideTickrate(None));
-        if !GLOBAL::cfg().queue.clear_completed_on_close {
-            QUEUE::clear_completed_shared();
+        if !self.suspending {
+            self.item_options.close();
+            if !GLOBAL::cfg().queue.clear_completed_on_close {
+                QUEUE::clear_completed_shared();
+            }
         }
     }
 
@@ -632,6 +674,9 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
         c: char,
         _state: &mut MMState<'_, PathItem, ()>,
     ) -> OverlayEffect {
+        if self.item_options.is_active() {
+            return self.item_options.handle_input(c);
+        }
         if self.state.editing.is_some() {
             return self.state.handle_input(c);
         }
@@ -662,9 +707,44 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
         action: &Action<FsAction>,
         _state: &mut MMState<'_, PathItem, ()>,
     ) -> OverlayEffect {
+        if self.item_options.is_active() {
+            if let ItemOptionsEffect::Help = self.item_options.handle_action(action) {
+                self.suspending = true;
+                crate::run::register::request_overlay_help(
+                    crate::run::register::OverlayHelp::ItemOptions,
+                );
+                return OverlayEffect::Disable;
+            }
+            return OverlayEffect::None;
+        }
         if let Action::Custom(FsAction::Help) = action {
+            self.suspending = true;
             crate::run::register::request_overlay_help(crate::run::register::OverlayHelp::Queue);
             return OverlayEffect::Disable;
+        }
+        if self.state.editing.is_none()
+            && let Action::Custom(FsAction::ShowMenu) = action
+        {
+            let visible = {
+                let state = QUEUE_STATE.lock().unwrap();
+                state.visible_indices(self.state.kind_filter.as_deref())
+            };
+            let Some(row) = self.state.selected_underlying(&visible, visible.len()) else {
+                return OverlayEffect::None;
+            };
+            if !QUEUE::view_row_editable(QueueView::Shared, row) {
+                TOAST::push_skipped();
+                return OverlayEffect::None;
+            }
+            let Some(kind) = QUEUE::view_kind(QueueView::Shared, row) else {
+                return OverlayEffect::None;
+            };
+            if !has_specs(&kind) {
+                TOAST::notice(ToastStyle::Info, format!("No options for {kind}"));
+                return OverlayEffect::None;
+            }
+            self.item_options.open(QueueView::Shared, row);
+            return OverlayEffect::None;
         }
         self.state.handle_action(action)
     }
@@ -673,6 +753,10 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
         &mut self,
         frame: &mut matchmaker::ui::Frame<'_>,
     ) {
+        if self.item_options.is_active() {
+            self.item_options.draw(frame, self.area);
+            return;
+        }
         let state = QUEUE_STATE.lock().unwrap();
 
         if state.shared.is_empty() {

@@ -16,7 +16,7 @@ use crate::{
         file_rule::{FileData, FileRule, FileRuleKind},
         rule_matcher::Test,
     },
-    run::{item::PathItem, register::resolve_target, state::STACK},
+    run::{item::PathItem, queue::options::OptionSpec, register::resolve_target, state::STACK},
 };
 
 define_collection_wrapper!(
@@ -237,6 +237,10 @@ pub struct MenuAction {
     /// open, `None` follows the strategy default.
     #[serde(default)]
     pub close: Option<bool>,
+    /// Options this action wants its item menu to show. Empty for actions
+    /// without options (and for all builtins).
+    #[serde(default)]
+    pub options: Vec<OptionSpec>,
 }
 /// Read a `condition` field: a lone condition, or `{ any = [ ... ] }`
 /// alternatives.

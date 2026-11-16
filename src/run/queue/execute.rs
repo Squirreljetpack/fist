@@ -1,14 +1,13 @@
 //! Execution logic for queued items.
 //!
-//! [`perform`] runs one row: builtin transfers (`copy`, `move`) are
-//! submitted to the global [`fist_copy`] scheduler inline — cheap, and it
-//! keeps them on the dispatching thread where config lives — while
-//! blocking work (Lua scripts, symlinks) is spawned. Transfers require a
-//! navigation directory to resolve their destination; without one they are
-//! left pending for a later dispatch. Engine-backed rows are finalized
-//! asynchronously by the pump. Also provides [`QUEUE::check_validity`],
-//! which marks pending items whose source paths no longer exist as
-//! [`QueueItemState::PendingErr`].
+//! [`perform`] runs one row: blocking submission and execution work
+//! (`copy`/`move` engine submission, Lua scripts, symlinks) is spawned on the
+//! blocking pool so metadata/claim checks never stall the main thread.
+//! Transfers require a navigation directory to resolve their destination;
+//! without one they are left pending for a later dispatch. Engine-backed rows
+//! are finalized asynchronously by the pump. Also provides
+//! [`QUEUE::check_validity`], which marks pending items whose source paths no
+//! longer exist as [`QueueItemState::PendingErr`].
 
 use super::*;
 
@@ -83,40 +82,52 @@ pub fn perform(
             item.status.state.store(QueueItemState::CompleteOk);
             QUEUE_ACTION_HISTORY.lock().unwrap().push(item);
         }
-        // builtin transfers: submission is cheap, so this stays inline on
-        // the dispatching thread (config is main-thread TLS). Rows arrive
-        // pre-resolved and pre-filtered: unresolvable and identity moves/
-        // symlinks were dropped by dispatch before counting.
+        // builtin transfers: resolve params from config + row options on the
+        // dispatching thread, then submit on the blocking pool so metadata
+        // checks and destination claims never block the main thread. Rows
+        // arrive pre-resolved and pre-filtered: unresolvable and identity
+        // moves/symlinks were dropped by dispatch before counting.
         "copy" | "move" => {
-            // the queue-row kind picks the config section and drives
-            // TransferParams.r#move (serde-skipped: set here, not in TOML)
-            let mut transfer = if item.kind == "copy" {
-                GLOBAL::cfg().queue.copy.clone()
-            } else {
-                GLOBAL::cfg().queue.r#move.clone()
+            let Some(source) = item.src.first() else {
+                log::error!("{} row has no source: {item:?}", item.kind);
+                item.status.state.store(QueueItemState::CompleteErr);
+                return;
             };
-            transfer.r#move = item.kind == "move";
+            // the queue-row kind picks the config section and drives
+            // TransferParams.r#move; the row's option overrides then refine
+            // the per-row conflict/root strategies
+            let defaults = if item.kind == "copy" {
+                &GLOBAL::cfg().queue.copy
+            } else {
+                &GLOBAL::cfg().queue.r#move
+            };
+            let transfer =
+                super::options::transfer_params(defaults, item.kind == "move", &item.options);
 
             let request = fist_copy::JobRequest {
                 kind: fist_copy::JobKind::Transfer(transfer),
-                source: item.src[0].to_path_buf(),
+                source: source.to_path_buf(),
                 dest: PathBuf::from(&item.data),
             };
-            match super::scheduler().submit(request) {
-                Ok(handle) => {
-                    // the status atomics are shared with the stored row,
-                    // so the watcher discovers this task by id
-                    item.status.set_task_id(handle.id);
-                    super::ensure_watcher();
+            let desc = format!("{}: {}", item.kind, item.display());
+            TASKS::spawn_blocking(desc, move || {
+                match super::scheduler().submit(request) {
+                    Ok(handle) => {
+                        // the status atomics are shared with the stored row,
+                        // so the watcher discovers this task by id
+                        item.status.set_task_id(handle.id);
+                        super::ensure_watcher();
+                    }
+                    Err(e) => {
+                        log::error!("Transfer submit failed for {item:?}: {e}");
+                        item.status.state.store(QueueItemState::CompleteErr);
+                        let display =
+                            short_display(item.src.first().expect("single source checked"));
+                        TOAST::push(ToastStyle::Error, "Failed", [display]);
+                        TOAST::notice(ToastStyle::Error, e.to_string());
+                    }
                 }
-                Err(e) => {
-                    log::error!("Transfer submit failed for {item:?}: {e}");
-                    item.status.state.store(QueueItemState::CompleteErr);
-                    let display = short_display(item.src.first().expect("single source checked"));
-                    TOAST::push(ToastStyle::Error, "Failed", [display]);
-                    TOAST::notice(ToastStyle::Error, e.to_string());
-                }
-            }
+            });
             // completion (toasts + action history) is handled by the pump
         }
         // any other kind is a menu action key
@@ -144,6 +155,7 @@ pub fn perform(
                             &item.src,
                             &item.data.to_string_lossy(),
                             nav.as_ref(),
+                            Some(&item.options),
                             Some(&item.status.progress),
                             false,
                         )
@@ -208,12 +220,27 @@ fn finish_inline(
 
 impl QUEUE {
     pub fn check_validity() {
-        let state = QUEUE_STATE.lock().unwrap();
-        for item in &state.shared {
-            if item.status.state.is_pending() && !item.src.iter().all(|p| p.exists()) {
-                item.status.state.store(QueueItemState::PendingErr)
-            }
+        let pending: Vec<_> = {
+            let state = QUEUE_STATE.lock().unwrap();
+            state
+                .shared
+                .iter()
+                .filter(|item| item.status.state.is_pending())
+                .map(|item| (item.status.clone(), item.src.clone()))
+                .collect()
+        };
+        if pending.is_empty() {
+            return;
         }
+        TASKS::spawn_blocking("queue check validity", move || {
+            for (status, src) in pending {
+                if !src.iter().all(|p| p.exists()) {
+                    let _ = status
+                        .state
+                        .compare_exchange(QueueItemState::Pending, QueueItemState::PendingErr);
+                }
+            }
+        });
     }
 }
 
@@ -261,6 +288,7 @@ mod tests {
             src: vec![AbsPath::new_unchecked(&src_dir)],
             data: dst_folder.as_os_str().to_owned(),
             status: QueueItemStatus::new(&src_dir),
+            options: Default::default(),
         };
         // the unified watcher resolves tasks through rows in the shared
         // queue, mirroring the production dispatch path
@@ -282,6 +310,7 @@ mod tests {
             src: vec![AbsPath::new_unchecked(&src_dir)],
             data: symlink_target.as_os_str().to_owned(),
             status: QueueItemStatus::new(&src_dir),
+            options: Default::default(),
         };
         QUEUE_STATE.lock().unwrap().shared.push(sym_item.clone());
         let watch = sym_item.status.clone();
@@ -305,6 +334,7 @@ mod tests {
             src: vec![AbsPath::new_unchecked(&src)],
             data: "../a/".into(),
             status: QueueItemStatus::new(&src),
+            options: Default::default(),
         };
         let nav = AbsPath::new_unchecked("/tmp/nav");
         assert_eq!(
@@ -375,6 +405,7 @@ mod tests {
                 src: vec![AbsPath::new_unchecked(&src_dir)],
                 data: Default::default(),
                 status: QueueItemStatus::new(&src_dir),
+                options: Default::default(),
             });
             state.shared.len() - 1
         };
@@ -423,6 +454,7 @@ mod tests {
             src: vec![AbsPath::new_unchecked(&src)],
             data: Default::default(),
             status: QueueItemStatus::new(&src),
+            options: Default::default(),
         };
 
         {

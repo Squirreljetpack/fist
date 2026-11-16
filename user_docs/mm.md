@@ -69,6 +69,19 @@ view; the two tables accept the same keys.
 | `editing_style`     | style   | black background           | Style of the cell being edited.            |
 | `editing_row_style` | style   | default                    | Style of the rest of the row being edited. |
 
+### Item options
+
+`[item_options]` styles the per-row item options overlay, opened with `ctrl-e`
+on a queue row:
+
+| Key                   | Type  | Default              | Meaning                                                                    |
+| --------------------- | ----- | -------------------- | -------------------------------------------------------------------------- |
+| `frame`               | frame | title `Item options` | Border and padding.                                                        |
+| `item_style`          | style | default              | Style of an option row.                                                    |
+| `current_style`       | style | bold                 | Style of the focused option row (label and gap; set `bg` for full-row bg). |
+| `current_value_style` | style | black on white       | Style of the focused option's right-aligned value control.                 |
+| `help_style`          | style | `"DarkGray"`         | Style of the focused option's help line.                                   |
+
 ### Options
 
 `[options]` styles the options overlay:

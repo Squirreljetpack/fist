@@ -7,6 +7,7 @@
 //! are the sole owners of live queue data.
 
 mod execute;
+pub mod options;
 pub mod pump;
 mod status;
 pub use status::*;
@@ -18,6 +19,7 @@ pub use pump::{
 use std::{ffi::OsString, path::PathBuf, sync::Mutex};
 
 use cba::bath::PathExt;
+use cba::vecmap::VecMap;
 use matchmaker::nucleo::Span;
 
 use crate::{
@@ -117,6 +119,9 @@ pub struct QueueItem {
     /// Task input: destination hint for transfers, script destination for
     /// custom kinds. Never mutated after enqueue.
     pub data: OsString,
+    /// Per-row option **overrides** (key → value). The effective value is
+    /// this or the spec's `default`; rows never store defaults eagerly.
+    pub options: VecMap<String, String>,
 }
 
 impl QueueItem {
@@ -129,6 +134,7 @@ impl QueueItem {
             status: QueueItemStatus::new(&src),
             src: vec![src],
             data: Default::default(),
+            options: VecMap::new(),
         }
     }
 
@@ -317,6 +323,7 @@ impl QUEUE {
                 status: QueueItemStatus::new(&paths[0]),
                 src: paths,
                 data: Default::default(),
+                options: VecMap::new(),
             });
         }
     }
@@ -341,6 +348,7 @@ impl QUEUE {
             status: QueueItemStatus::new(&paths[0]),
             src: paths,
             data: Default::default(),
+            options: VecMap::new(),
         });
         Some(state.shared.len() - 1)
     }
@@ -388,6 +396,61 @@ impl QUEUE {
                     .map(|p| (vec![p], OsString::new())),
                 _ => None,
             }),
+        }
+    }
+
+    /// The kind of the shared row at `index`, used to pick its option specs.
+    /// App rows carry no kind, so this is always `None` for the app view.
+    pub fn view_kind(
+        view: QueueView,
+        index: usize,
+    ) -> Option<QueueKind> {
+        match view {
+            QueueView::Shared => QUEUE_STATE
+                .lock()
+                .unwrap()
+                .shared
+                .get(index)
+                .map(|item| item.kind.clone()),
+            QueueView::Apps => None,
+        }
+    }
+
+    /// Snapshot of the row's option overrides, or `None` when the row does
+    /// not exist (or `view` is not the shared queue).
+    pub fn view_options(
+        view: QueueView,
+        index: usize,
+    ) -> Option<VecMap<String, String>> {
+        match view {
+            QueueView::Shared => QUEUE_STATE
+                .lock()
+                .unwrap()
+                .shared
+                .get(index)
+                .map(|item| item.options.clone()),
+            QueueView::Apps => None,
+        }
+    }
+
+    /// Set (`Some`) or clear (`None`) one option override on the row.
+    pub fn set_option(
+        view: QueueView,
+        index: usize,
+        key: &str,
+        value: Option<String>,
+    ) {
+        if let QueueView::Shared = view
+            && let Some(item) = QUEUE_STATE.lock().unwrap().shared.get_mut(index)
+        {
+            match value {
+                Some(v) => {
+                    item.options.insert(key.to_string(), v);
+                }
+                None => {
+                    item.options.remove(key);
+                }
+            }
         }
     }
 

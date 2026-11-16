@@ -1,0 +1,29 @@
+F:st — Item options
+===================
+
+Item options refine how one queue row runs. Each transfer row (copy or
+move) carries its own conflict and destination strategies, and queued menu
+actions may declare their own options; this overlay edits the highlighted
+row's overrides and unset options fall back to the defaults.
+
+An option with a list of choices is stepped through in place. An option with
+a single choice is typed instead: the choice is shown dim as a placeholder
+and the value starts empty, so it documents the field rather than setting it.
+
+Keys
+----
+| action | bind | description |
+|--------|------|-------------|
+| Up(1) | | move up |
+| Down(1) | | move down |
+| Advance | | next choice |
+| Redo | | next choice |
+| Parent | | previous choice |
+| Undo | | previous choice |
+| Accept | | finish the form, or commit the field being typed |
+| Help | | show this document |
+| Quit(1) | | close the item options |
+
+Typing on a text option edits it; a printable key starts the edit. Press q to
+close. Options are read when the row is dispatched, so a row already running
+cannot have its options changed.

@@ -15,8 +15,9 @@ Keys
 | Accept | | execute the selected or highlighted row(s) |
 | Delete | | cancel or remove the highlighted row |
 | Trash | | cancel or remove the highlighted row |
-| ShowMenu | | edit the source path of the highlighted row |
-| Rename | | edit the destination of the highlighted row |
+| ShowMenu | | edit the item options of the highlighted row |
+| Rename | | edit the source path of the highlighted row |
+| Search | | edit the destination of the highlighted row |
 | Undo | | previous kind filter |
 | Redo | | next kind filter |
 | Help | | show this document |

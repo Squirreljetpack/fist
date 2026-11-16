@@ -100,7 +100,15 @@ pub fn run(
     );
     let progress = AtomicU8::new(0);
     let progress = queued.then_some(&progress);
-    match execute(&source, &paths, &to, Some(&nav_cwd), progress, interactive) {
+    match execute(
+        &source,
+        &paths,
+        &to,
+        Some(&nav_cwd),
+        None,
+        progress,
+        interactive,
+    ) {
         Ok(_) => 0,
         Err(e) => {
             eprintln!("error: {e}");

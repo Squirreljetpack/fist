@@ -251,6 +251,7 @@ pub async fn start(
         prompt,
         menu,
         confirm,
+        item_options,
         tui,
         overlay,
         help,
@@ -343,7 +344,7 @@ pub async fn start(
         })
         .paste_handler(paste_handler)
         .overlay_config(overlay)
-        .overlay(QueueOverlay::new(queue.clone()))
+        .overlay(QueueOverlay::new(queue.clone(), item_options))
         .overlay(AppOverlay::new(app))
         .overlay(OptionsOverlay::new(options))
         .overlay(ConfirmOverlay::new(confirm));

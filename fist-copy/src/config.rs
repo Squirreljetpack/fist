@@ -47,20 +47,16 @@ impl RootStrategy {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransferParams {
     pub workers: NonZeroUsize,
     pub preserve_metadata: bool,
     pub reflink: ReflinkMode,
-    pub conflict: ConflictStrategy,
-    #[serde(alias = "merge")]
-    pub root: RootStrategy,
     pub buffer_size: NonZeroUsize,
+
+    pub conflict: ConflictStrategy,
+    pub root: RootStrategy,
     /// Removes sources as entries land, turning the transfer into a move.
-    /// Not part of the config file: it is set at dispatch time from the
-    /// queue-row kind.
-    #[serde(skip)]
     pub r#move: bool,
 }
 
@@ -77,6 +73,51 @@ impl Default for TransferParams {
             root: RootStrategy::default(),
             r#move: false,
             buffer_size: NonZeroUsize::new(512 * 1024).expect("static"),
+        }
+    }
+}
+
+/// The config-file-visible subset of [`TransferParams`]: the engine knobs a
+/// user configures, without the per-row `conflict`/`root` strategies or the
+/// dispatch-time `r#move` flag, which queue rows resolve themselves.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TransferDefaults {
+    pub workers: NonZeroUsize,
+    pub preserve_metadata: bool,
+    pub reflink: ReflinkMode,
+    pub buffer_size: NonZeroUsize,
+}
+
+impl Default for TransferDefaults {
+    fn default() -> Self {
+        let params = TransferParams::default();
+        Self {
+            workers: params.workers,
+            preserve_metadata: params.preserve_metadata,
+            reflink: params.reflink,
+            buffer_size: params.buffer_size,
+        }
+    }
+}
+
+impl TransferParams {
+    /// Build a full engine param set from config defaults and the row's
+    /// direction. `conflict`/`root` start at the engine defaults; callers
+    /// override them from the row's options.
+    pub fn from_defaults(
+        defaults: &TransferDefaults,
+        is_move: bool,
+    ) -> Self {
+        let engine = TransferParams::default();
+        Self {
+            workers: defaults.workers,
+            preserve_metadata: defaults.preserve_metadata,
+            reflink: defaults.reflink,
+            buffer_size: defaults.buffer_size,
+            conflict: engine.conflict,
+            root: engine.root,
+            r#move: is_move,
         }
     }
 }
