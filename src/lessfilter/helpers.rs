@@ -141,13 +141,71 @@ thread_local! {
     static VISUAL: OnceCell<Vec<String>> = const { OnceCell::new() };
 }
 
-/// Image preview for a file: a native `<MM_IMAGE>` header when the output is
-/// captured (a matchmaker preview) and `mm image` when stdout is a terminal.
-/// `max_w` bounds the rendered width in columns.
+/// Whether `FS_PAGED` is set (the command's stdout is captured by `fs`'s
+/// internal pager): swaps image tokens for single-line metadata and hands
+/// `extended` off directly to `mm pager`.
+pub fn fs_paged() -> bool {
+    std::env::var("FS_PAGED").is_ok_and(|v| v.eq_ignore_ascii_case("true") || v == "1")
+}
+
+/// Format `{path} (<metadata...>)` in italics on a single line for an image
+/// when `FS_PAGED` is enabled.
+pub fn format_image_metadata(path: &Path) -> String {
+    let mut parts: Vec<String> = Vec::new();
+
+    #[cfg(feature = "file-format-reader")]
+    let format_label = file_format::FileFormat::from_file(path)
+        .ok()
+        .map(|fmt| fmt.short_name().unwrap_or_else(|| fmt.name()).to_string());
+    #[cfg(not(feature = "file-format-reader"))]
+    let format_label: Option<String> = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_uppercase());
+    if let Some(label) = format_label {
+        parts.push(label);
+    }
+
+    #[cfg(any(feature = "image-defaults", feature = "image-all"))]
+    if let Ok((w, h)) = image::image_dimensions(path) {
+        parts.push(format!("{w}x{h}"));
+    }
+
+    if let Ok(meta) = std::fs::metadata(path) {
+        parts.push(crate::display::human_size(meta.len(), true));
+        if let Ok(mtime) = meta.modified()
+            && let Ok(dur) = mtime.duration_since(std::time::UNIX_EPOCH)
+        {
+            parts.push(crate::display::display_epoch(dur.as_secs() as i64));
+        }
+    }
+
+    let line = if parts.is_empty() {
+        path.display().to_string()
+    } else {
+        format!("{} ({})", path.display(), parts.join(", "))
+    };
+    line.italic().to_string()
+}
+
+/// Print `{path} (<metadata...>)` in italics on a single line for an image
+/// when `FS_PAGED` is enabled.
+pub fn print_image_metadata(path: &Path) {
+    println!("{}", format_image_metadata(path));
+}
+
+/// Image preview for a file: single-line italicized metadata when `paged`
+/// (`FS_PAGED=true`) is active, a native `<MM_IMAGE>` header when stdout is
+/// captured, and `mm image` when stdout is a terminal. `max_w` bounds the
+/// rendered width in columns.
 pub fn image_viewer(
     path: &Path,
     max_w: Option<u8>,
+    paged: bool,
 ) -> CommandStrategy {
+    if paged {
+        return CommandStrategy::ImageMetadata(path.to_path_buf());
+    }
     if !atty::is(atty::Stream::Stdout) {
         #[cfg(any(feature = "image-defaults", feature = "image-all"))]
         {
