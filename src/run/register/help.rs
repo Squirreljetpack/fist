@@ -14,8 +14,13 @@ use std::{io::Cursor, sync::Arc};
 use arc_swap::ArcSwap;
 use comfy_table::{ContentArrangement, Row, Table, presets::UTF8_FULL};
 use matchmaker::{
-    HelpFactory, Line, Span, Text, action::Action, binds::ResolvedBindMap,
-    config::HelpDisplayConfig, message::Interrupt, resolve_static_preview, utils::text_to_ansi,
+    HelpFactory, Line, Span, Text,
+    action::Action,
+    binds::ResolvedBindMap,
+    config::HelpDisplayConfig,
+    message::Interrupt,
+    resolve_static_preview,
+    utils::{span_to_ansi, text_to_ansi},
 };
 use ratatui::style::{Color, Style};
 
@@ -62,12 +67,13 @@ impl OverlayHelp {
     }
 
     /// The overlay this document belongs to, for reopening it after paging.
-    fn overlay_index(self) -> usize {
+    /// Documents that belong to a pane rather than an overlay have none.
+    fn overlay_index(self) -> Option<usize> {
         match self {
-            Self::Menu => OverlayId::Menu.index(),
-            Self::Queue => OverlayId::Queue.index(),
-            Self::Options => OverlayId::Options.index(),
-            Self::Mount => OverlayId::Mount.index(),
+            Self::Menu => Some(OverlayId::Menu.index()),
+            Self::Queue => Some(OverlayId::Queue.index()),
+            Self::Options => Some(OverlayId::Options.index()),
+            Self::Mount => None,
         }
     }
 }
@@ -143,6 +149,9 @@ pub(super) fn register_help_handler(
         state.clear_interrupt();
 
         let mut page = fill_bind_column(document.contents(), &binds.load());
+        if document == OverlayHelp::Mount {
+            page = color_mount_markers(&page);
+        }
         if document == OverlayHelp::Menu {
             let actions = STORE::take::<MenuActionHelp>()
                 .map(|help| help.0)
@@ -151,8 +160,30 @@ pub(super) fn register_help_handler(
         }
         let _ = crate::pager::page_reader(Cursor::new(page.into_bytes()), true);
         // return to the overlay that asked for the document
-        GLOBAL::send_action(Action::Overlay(document.overlay_index()));
+        if let Some(index) = document.overlay_index() {
+            GLOBAL::send_action(Action::Overlay(index));
+        }
     });
+}
+
+/// Color the mount status marker bullets in the mounts help document with
+/// their exact ratatui theme colors.
+fn color_mount_markers(doc: &str) -> String {
+    const MARKERS: [(&str, &str, Color); 5] = [
+        ("●", "Mounted", Color::Green),
+        ("●", "Pending", Color::Cyan),
+        ("●", "Failed", Color::Red),
+        ("●", "Unresponsive", Color::Yellow),
+        ("○", "Inactive", Color::DarkGray),
+    ];
+    let mut out = doc.to_string();
+    for (glyph, label, color) in MARKERS {
+        let needle = format!("- {glyph} {label}");
+        let colored = span_to_ansi(&Span::styled(glyph, Style::default().fg(color)));
+        let replacement = format!("- {colored} {label}");
+        out = out.replace(&needle, &replacement);
+    }
+    out
 }
 
 /// Append the visible custom menu actions' guidance to the authored menu

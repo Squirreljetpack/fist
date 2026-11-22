@@ -4,7 +4,6 @@ pub mod confirm_overlay;
 pub mod empty_overlay;
 pub mod input;
 pub mod menu_overlay;
-pub mod mount_overlay;
 pub mod options_overlay;
 pub mod prompt_overlay;
 pub mod queue_overlay;
@@ -18,8 +17,7 @@ pub enum OverlayId {
     Options = 2,
     Confirm = 3,
     Menu = 4,
-    Mount = 5,
-    Empty = 6,
+    Empty = 5,
 }
 
 impl OverlayId {

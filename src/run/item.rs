@@ -14,6 +14,7 @@ use crate::{
     cli::paths::__home,
     config::ui::PathDisplayConfig,
     db::Entry,
+    mount::MountState,
     run::state::{render_path, ui::global_ui},
 };
 use fist_types::{
@@ -64,6 +65,42 @@ impl EntryKind {
         }
     }
 
+    /// Resolve `EntryKind` while verifying that `path` exists (matching
+    /// [`crate::db::zoxide::HistoryConfig`] semantics).
+    pub fn probe_existing(
+        path: &Path,
+        resolve_symlinks: bool,
+        expect_dir: Option<bool>,
+    ) -> Option<Self> {
+        if resolve_symlinks && let Some(want_dir) = expect_dir {
+            let meta = std::fs::symlink_metadata(path).ok()?;
+            return if want_dir {
+                meta.is_dir().then_some(Self::Dir)
+            } else {
+                meta.is_file().then_some(Self::File)
+            };
+        }
+        Self::probe_following(path)
+    }
+
+    /// Resolve `EntryKind` for an existing path, returning `None` if the path
+    /// or its symlink target does not exist.
+    pub fn probe_following(path: &Path) -> Option<Self> {
+        let sym = std::fs::symlink_metadata(path).ok()?;
+        if sym.file_type().is_symlink() {
+            let target = std::fs::metadata(path).ok()?;
+            Some(if target.is_dir() {
+                Self::SymlinkToDir
+            } else {
+                Self::SymlinkToFile
+            })
+        } else if sym.is_dir() {
+            Some(Self::Dir)
+        } else {
+            Some(Self::File)
+        }
+    }
+
     pub fn is_known(self) -> bool {
         self != Self::Unknown
     }
@@ -86,9 +123,11 @@ impl EntryKind {
 
 /// Packed atomic metadata for a [`PathItem`].
 ///
-/// Reserves the top 8 bits (`56..63`) for render/status flags ([`EntryKind`] in
-/// bits `56..58`, with bits `59..63` reserved) and uses the lower 56 bits
-/// (`0..55`) for the mutually exclusive payload (sort timestamp or `rg` location).
+/// Reserves the top 8 bits (`56..63`) for render/status flags: [`EntryKind`] in
+/// the low 3 bits of the flag byte, the `rg` location bit, and the mounts
+/// pane's [`MountState`] in bits `4..6`. The top bit stays reserved. The lower
+/// 56 bits (`0..55`) carry the mutually exclusive payload (sort timestamp,
+/// `rg` location, or a registry row id).
 #[derive(Debug)]
 pub struct ItemMeta(AtomicU64);
 
@@ -99,6 +138,9 @@ impl ItemMeta {
     const PAYLOAD_UNSET: u64 = Self::PAYLOAD_MASK;
 
     const KIND_MASK: u8 = 0b0000_0111;
+    const HAS_LOC_BIT: u8 = 1 << 3;
+    const MOUNT_STATE_SHIFT: u8 = 4;
+    const MOUNT_STATE_MASK: u8 = 0b0111_0000;
 
     const COL_BITS: u32 = 24;
     const COL_MASK: u64 = (1 << Self::COL_BITS) - 1;
@@ -124,14 +166,6 @@ impl ItemMeta {
         }
     }
 
-    fn set_payload(
-        &self,
-        payload: u64,
-    ) {
-        let payload = payload.min(Self::PAYLOAD_UNSET - 1);
-        self.update(|cur| (cur & Self::FLAGS_MASK) | payload);
-    }
-
     fn update_flags(
         &self,
         clear_byte_mask: u8,
@@ -151,11 +185,18 @@ impl ItemMeta {
         &self,
         v: u64,
     ) {
-        self.set_payload(v);
+        let payload = v.min(Self::PAYLOAD_UNSET - 1);
+        let loc_bit = (Self::HAS_LOC_BIT as u64) << Self::FLAGS_SHIFT;
+        self.update(|cur| ((cur & Self::FLAGS_MASK) & !loc_bit) | payload);
     }
 
     pub fn loc(&self) -> Option<(u32, u32)> {
-        let payload = self.0.load(Ordering::Relaxed) & Self::PAYLOAD_MASK;
+        let raw = self.0.load(Ordering::Relaxed);
+        let flags = (raw >> Self::FLAGS_SHIFT) as u8;
+        if (flags & Self::HAS_LOC_BIT) == 0 {
+            return None;
+        }
+        let payload = raw & Self::PAYLOAD_MASK;
         if payload == Self::PAYLOAD_UNSET {
             return None;
         }
@@ -170,8 +211,10 @@ impl ItemMeta {
         line: u32,
         col: u32,
     ) {
-        let packed = ((line as u64) << Self::COL_BITS) | (col as u64).min(Self::COL_MASK);
-        self.set_payload(packed);
+        let packed = (((line as u64) << Self::COL_BITS) | (col as u64).min(Self::COL_MASK))
+            .min(Self::PAYLOAD_UNSET - 1);
+        let loc_bit = (Self::HAS_LOC_BIT as u64) << Self::FLAGS_SHIFT;
+        self.update(|cur| (cur & Self::FLAGS_MASK) | loc_bit | packed);
     }
 
     pub fn kind(&self) -> EntryKind {
@@ -184,6 +227,21 @@ impl ItemMeta {
         kind: EntryKind,
     ) {
         self.update_flags(Self::KIND_MASK, kind as u8);
+    }
+
+    pub fn mount_state(&self) -> Option<MountState> {
+        let flags = (self.0.load(Ordering::Relaxed) >> Self::FLAGS_SHIFT) as u8;
+        MountState::from_bits((flags & Self::MOUNT_STATE_MASK) >> Self::MOUNT_STATE_SHIFT)
+    }
+
+    pub fn set_mount_state(
+        &self,
+        state: MountState,
+    ) {
+        self.update_flags(
+            Self::MOUNT_STATE_MASK,
+            state.as_bits() << Self::MOUNT_STATE_SHIFT,
+        );
     }
 }
 
@@ -340,6 +398,17 @@ impl PathItem {
         kind: EntryKind,
     ) {
         self.metadata.set_kind(kind);
+    }
+
+    pub fn mount_state(&self) -> Option<MountState> {
+        self.metadata.mount_state()
+    }
+
+    pub fn set_mount_state(
+        &self,
+        state: MountState,
+    ) {
+        self.metadata.set_mount_state(state);
     }
 }
 
@@ -730,9 +799,34 @@ mod tests {
         assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
         assert_eq!(meta.loc(), Some((42, 10)));
 
+        // Setting a numeric payload clears HAS_LOC_BIT so ranks/timestamps never
+        // masquerade as rg line/col coordinates.
+        meta.set_value(0);
+        assert_eq!(meta.value(), Some(0));
+        assert_eq!(meta.loc(), None);
+        assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
+
         // Saturated loc still stays distinct from unset sentinel.
         meta.set_loc(u32::MAX, u32::MAX);
         assert!(meta.loc().is_some());
         assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
+
+        // The mounts pane's state rides the flag byte above the kind bits, so
+        // it neither clobbers nor is clobbered by kind or payload writes.
+        meta.set_mount_state(MountState::Unresponsive);
+        assert_eq!(meta.mount_state(), Some(MountState::Unresponsive));
+        assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
+        assert!(meta.loc().is_some());
+
+        meta.set_kind(EntryKind::Dir);
+        meta.set_value(7);
+        assert_eq!(meta.mount_state(), Some(MountState::Unresponsive));
+        assert_eq!(meta.kind(), EntryKind::Dir);
+        assert_eq!(meta.value(), Some(7));
+
+        meta.set_mount_state(MountState::Inactive);
+        assert_eq!(meta.mount_state(), Some(MountState::Inactive));
+        assert_eq!(meta.kind(), EntryKind::Dir);
+        assert_eq!(meta.value(), Some(7));
     }
 }

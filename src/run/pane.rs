@@ -92,6 +92,12 @@ pub enum FsPane {
         sort: SortOrder,
         input: (String, u32), // input, INDEX
     },
+    /// The mount registry: volumes, extractions and configured custom mounts,
+    /// with derived liveness. No cwd — rows are absolute.
+    Mounts {
+        sort: SortOrder,
+        input: (String, u32), // input, INDEX
+    },
     Nav {
         cwd: AbsPath,
         sort: SortOrder,
@@ -273,6 +279,14 @@ impl FsPane {
             }
         }
     }
+
+    /// The mount registry pane: registry order (newest first), no sort.
+    pub fn new_mounts() -> Self {
+        Self::Mounts {
+            sort: SortOrder::none,
+            input: (String::new(), 0),
+        }
+    }
 }
 
 // ------ Utilities
@@ -287,6 +301,7 @@ impl FsPane {
             | FsPane::Folders { sort, .. }
             | FsPane::Apps { sort, .. }
             | FsPane::Stash { sort, .. }
+            | FsPane::Mounts { sort, .. }
             | FsPane::Nav { sort, .. } => *sort,
         }
     }
@@ -340,6 +355,7 @@ impl FsPane {
             | FsPane::Folders { sort, .. }
             | FsPane::Apps { sort, .. }
             | FsPane::Stash { sort, .. }
+            | FsPane::Mounts { sort, .. }
             | FsPane::Nav { sort, .. } => sort,
         }
     }
@@ -372,6 +388,7 @@ impl FsPane {
             FsPane::Folders { .. } => "dirs",
             FsPane::Apps { .. } => "app",
             FsPane::Stash { .. } => "stash",
+            FsPane::Mounts { .. } => "mounts",
             FsPane::Nav { .. } => "nav",
         }
     }
@@ -386,6 +403,7 @@ impl FsPane {
             FsPane::Folders { .. } => "folders",
             FsPane::Apps { .. } => "apps",
             FsPane::Stash { .. } => "stash",
+            FsPane::Mounts { .. } => "mounts",
             FsPane::Nav { .. } => "nav",
         }
     }
@@ -402,7 +420,8 @@ impl FsPane {
             FsPane::Files { .. }
             | FsPane::Folders { .. }
             | FsPane::Apps { .. }
-            | FsPane::Stash { .. } => None,
+            | FsPane::Stash { .. }
+            | FsPane::Mounts { .. } => None,
         }
     }
 
@@ -417,7 +436,8 @@ impl FsPane {
             FsPane::Files { .. }
             | FsPane::Folders { .. }
             | FsPane::Apps { .. }
-            | FsPane::Stash { .. } => None,
+            | FsPane::Stash { .. }
+            | FsPane::Mounts { .. } => None,
         }
     }
 
@@ -458,6 +478,8 @@ impl FsPane {
                 SortOrder::size,
                 SortOrder::none,
             ],
+            // Mounts keeps registry order: no sort options.
+            FsPane::Mounts { .. } => &[],
             // Stash is nucleo-sorted like Nav/fd
             FsPane::Stash { .. }
             | FsPane::Nav { .. }
@@ -531,7 +553,8 @@ impl FsPane {
             FsPane::Files { .. }
             | FsPane::Folders { .. }
             | FsPane::Apps { .. }
-            | FsPane::Stash { .. } => true,
+            | FsPane::Stash { .. }
+            | FsPane::Mounts { .. } => true,
         }
     }
 
@@ -539,7 +562,10 @@ impl FsPane {
     pub fn stability_threshold(&self) -> u32 {
         // 0 -> always sort
         match self {
-            FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. } => 5,
+            FsPane::Files { .. }
+            | FsPane::Folders { .. }
+            | FsPane::Apps { .. }
+            | FsPane::Mounts { .. } => 5,
             FsPane::Search {
                 filtering, sort, ..
             } => {
@@ -589,7 +615,8 @@ impl FsPane {
             | FsPane::Nav { input, .. }
             | FsPane::Files { input, .. }
             | FsPane::Folders { input, .. }
-            | FsPane::Stash { input, .. } => input.0.clone(),
+            | FsPane::Stash { input, .. }
+            | FsPane::Mounts { input, .. } => input.0.clone(),
 
             FsPane::Search {
                 input,
@@ -625,7 +652,8 @@ impl FsPane {
             FsPane::Files { .. }
             | FsPane::Folders { .. }
             | FsPane::Apps { .. }
-            | FsPane::Stash { .. } => None,
+            | FsPane::Stash { .. }
+            | FsPane::Mounts { .. } => None,
         }
     }
 }

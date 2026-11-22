@@ -18,8 +18,10 @@ fn cache_dir() -> PathBuf {
     crate::cli::paths::cache_dir().to_path_buf()
 }
 
+mod mounts;
 mod panes;
 mod styles;
+pub use mounts::*;
 pub use panes::*;
 pub mod ui;
 use ui::StyleConfig;

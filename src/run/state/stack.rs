@@ -279,6 +279,7 @@ impl STACK {
                         return Some(cwd.clone());
                     }
                     FsPane::Apps { .. } => return None,
+                    FsPane::Mounts { .. } => return None,
                 }
             }
 
@@ -415,7 +416,8 @@ impl STACK {
                 | FsPane::Nav { input, .. }
                 | FsPane::Files { input, .. }
                 | FsPane::Folders { input, .. }
-                | FsPane::Stash { input, .. } => {
+                | FsPane::Stash { input, .. }
+                | FsPane::Mounts { input, .. } => {
                     log::debug!("saving: {content} {cursor}");
                     *input = (content, cursor)
                 }
@@ -440,7 +442,8 @@ impl STACK {
                 | FsPane::Nav { input, .. }
                 | FsPane::Files { input, .. }
                 | FsPane::Folders { input, .. }
-                | FsPane::Stash { input, .. } => {
+                | FsPane::Stash { input, .. }
+                | FsPane::Mounts { input, .. } => {
                     let ret = std::mem::take(&mut input.1);
                     // 0 -> None because we only store index
                     (ret != 0).then_some(ret)

@@ -12,17 +12,30 @@ use crate::{
     abspath::AbsPath,
     aliases::MMState,
     cli::paths::{__cwd, __home},
+    mount::MountState,
     run::item::PathItem,
 };
 
 // ----------------------------------------------------------------- HOSTS
 
+/// Whether `item` has a live destination path that templates can pass to
+/// external commands (previews, execute actions). Rows with an empty path or a
+/// mount state whose destination is not live/readable have no destination.
+pub(crate) fn has_dest(item: &PathItem) -> bool {
+    !item.path.as_os_str().is_empty()
+        && !matches!(
+            item.mount_state(),
+            Some(MountState::Inactive | MountState::Pending | MountState::Unresponsive)
+        )
+}
+
 /// One item under a template: the data a placeholder can consume.
 struct Ctx<'a> {
     /// nucleo index of the item, `None` outside a live result list.
     index: Option<u32>,
-    /// The "line": the value of `{}` and the base of path slices.
-    path: Cow<'a, str>,
+    /// The "line": the value of `{}` and the base of path slices. `None` when
+    /// the item exists (e.g. for `{t}`/`{#}`) but has no live destination path.
+    path: Option<Cow<'a, str>>,
     /// The tail column. `None` wherever there is no item behind the path
     /// (listing, lessfilter, prompt) and while the results cursor is disabled.
     tail: Option<Cow<'a, str>>,
@@ -59,7 +72,7 @@ impl StateHost<'_, '_> {
     ) -> Ctx<'s> {
         Ctx {
             index: Some(index),
-            path: item.path.to_string_lossy(),
+            path: has_dest(item).then(|| item.path.to_string_lossy()),
             tail: Some(item.tail_raw()),
         }
     }
@@ -69,17 +82,17 @@ impl Host for StateHost<'_, '_> {
     fn current(&self) -> Option<Ctx<'_>> {
         match self.state.picker_ui.current_indexed() {
             Some((index, item)) => Some(match self.target {
-                Some(target) => Ctx {
-                    path: target.to_string_lossy(),
+                Some(target) if target.as_path() != item.path.as_path() => Ctx {
+                    path: (!target.as_os_str().is_empty()).then(|| target.to_string_lossy()),
                     ..self.ctx_of(index, item)
                 },
-                None => self.ctx_of(index, item),
+                _ => self.ctx_of(index, item),
             }),
             // cursor disabled: an execution target (the cwd) still resolves, but
             // there is no item behind it
             None => self.target.map(|target| Ctx {
                 index: None,
-                path: target.to_string_lossy(),
+                path: (!target.as_os_str().is_empty()).then(|| target.to_string_lossy()),
                 tail: None,
             }),
         }
@@ -123,7 +136,7 @@ impl Host for PathHost<'_> {
     fn current(&self) -> Option<Ctx<'_>> {
         Some(Ctx {
             index: None,
-            path: Cow::Borrowed(self.path.as_ref()),
+            path: (!self.path.is_empty()).then(|| Cow::Borrowed(self.path.as_ref())),
             tail: self.tail.as_ref().map(|t| Cow::Borrowed(t.as_ref())),
         })
     }
@@ -280,6 +293,10 @@ fn split_on_first_delim<const N: usize>(
 
 // ----------------------------------------------------------------- RENDER
 
+/// A path-referencing placeholder had no live destination to expand, so the
+/// whole template fails and resolves to an empty string.
+struct MissingDest;
+
 fn render(
     host: &impl Host,
     template: &str,
@@ -310,13 +327,19 @@ fn render(
             chars.next();
         }
 
-        let rendered = closed
-            .then(|| parse_spec(&spec))
-            .flatten()
-            .and_then(|spec| render_spec(host, &spec));
-
-        match rendered {
-            Some(value) => out.push_str(&value),
+        let parsed = closed.then(|| parse_spec(&spec)).flatten();
+        match parsed {
+            Some(body) => match render_spec(host, &body) {
+                Ok(Some(value)) => out.push_str(&value),
+                Ok(None) => {
+                    out.push('{');
+                    out.push_str(&spec);
+                    if closed {
+                        out.push('}');
+                    }
+                }
+                Err(MissingDest) => return String::new(),
+            },
             None => {
                 // unrecognized spec: leave it literal
                 out.push('{');
@@ -334,43 +357,63 @@ fn render(
 fn render_spec(
     host: &impl Host,
     body: &Body,
-) -> Option<String> {
+) -> Result<Option<String>, MissingDest> {
     let value = match body {
         Body::Each(each) => {
-            // one value per selected item, joined. A multi spec never falls back
-            // to the literal text: callers read an empty command as "nothing to
-            // do", and the host falls back to the current item when there is no
-            // selection at all
-            return Some(
-                host.selection()
-                    .iter()
-                    .filter_map(|ctx| each_text(ctx, each))
-                    .map(|text| quote(each.raw(host.raw()), text))
-                    .collect::<Vec<_>>()
-                    .join(" "),
-            );
+            // one value per selected item, joined. Path multi-specs (`{+}`)
+            // skip selections without a destination and abort the template if
+            // none remain, so callers see an empty command instead of a
+            // trailing-argless invocation.
+            let items: Vec<String> = host
+                .selection()
+                .iter()
+                .filter_map(|ctx| each_text(ctx, each))
+                .map(|text| quote(each.raw(host.raw()), text))
+                .collect();
+            if matches!(each, Each::Window { .. }) && items.is_empty() {
+                return Err(MissingDest);
+            }
+            return Ok(Some(items.join(" ")));
         }
         Body::Value(value) => value,
     };
 
-    let Some(ctx) = host.current() else {
-        // no item at all (preview with the cursor disabled): render empty so
-        // callers see "nothing to do" rather than a literal template
-        return Some(String::new());
-    };
+    if let Value::Cwd { start, end } = value {
+        let text = slice_text(&host.cwd(), *start, *end);
+        return Ok(Some(quote(value.raw(host.raw()), text)));
+    }
 
     let text = match value {
-        Value::Line => ctx.path.as_ref().to_owned(),
-        Value::Tail => ctx.tail.as_ref()?.as_ref().to_owned(),
-        Value::Index => ctx.index?.to_string(),
-        Value::Slice { start, end, .. } => slice_text(&ctx.path, *start, *end),
-        Value::Cwd { start, end } => slice_text(&host.cwd(), *start, *end),
-        Value::Truncate { start, end } => {
-            truncate_path(Path::new(ctx.path.as_ref()), *start as usize, *end as usize)
+        Value::Tail => match host.current() {
+            Some(ctx) => match ctx.tail {
+                Some(tail) => tail.as_ref().to_owned(),
+                None => return Ok(None),
+            },
+            None => return Ok(Some(String::new())),
+        },
+        Value::Index => match host.current() {
+            Some(ctx) => match ctx.index {
+                Some(index) => index.to_string(),
+                None => return Ok(None),
+            },
+            None => return Ok(Some(String::new())),
+        },
+        Value::Line => {
+            let path = host.current().and_then(|ctx| ctx.path).ok_or(MissingDest)?;
+            path.as_ref().to_owned()
         }
+        Value::Slice { start, end, .. } => {
+            let path = host.current().and_then(|ctx| ctx.path).ok_or(MissingDest)?;
+            slice_text(&path, *start, *end)
+        }
+        Value::Truncate { start, end } => {
+            let path = host.current().and_then(|ctx| ctx.path).ok_or(MissingDest)?;
+            truncate_path(Path::new(path.as_ref()), *start as usize, *end as usize)
+        }
+        Value::Cwd { .. } => unreachable!(),
     };
 
-    Some(quote(value.raw(host.raw()), text))
+    Ok(Some(quote(value.raw(host.raw()), text)))
 }
 
 fn each_text(
@@ -378,7 +421,10 @@ fn each_text(
     each: &Each,
 ) -> Option<String> {
     match each {
-        Each::Window { start, end } => Some(slice_text(&ctx.path, *start, *end)),
+        Each::Window { start, end } => ctx
+            .path
+            .as_deref()
+            .map(|path| slice_text(path, *start, *end)),
         Each::Tail => ctx.tail.as_ref().map(|tail| tail.as_ref().to_owned()),
         Each::Index => ctx.index.map(|index| index.to_string()),
     }
@@ -665,7 +711,7 @@ mod tests {
             fn current(&self) -> Option<Ctx<'_>> {
                 Some(Ctx {
                     index: self.index,
-                    path: self.item.path.to_string_lossy(),
+                    path: has_dest(self.item).then(|| self.item.path.to_string_lossy()),
                     tail: Some(self.item.tail_raw()),
                 })
             }
@@ -690,7 +736,7 @@ mod tests {
             fn current(&self) -> Option<Ctx<'_>> {
                 self.paths.first().map(|p| Ctx {
                     index: Some(0),
-                    path: Cow::Borrowed(p),
+                    path: (!p.is_empty()).then_some(Cow::Borrowed(*p)),
                     tail: None,
                 })
             }
@@ -700,7 +746,7 @@ mod tests {
                     .enumerate()
                     .map(|(i, p)| Ctx {
                         index: Some(i as u32),
-                        path: Cow::Borrowed(p),
+                        path: (!p.is_empty()).then_some(Cow::Borrowed(*p)),
                         tail: None,
                     })
                     .collect()
@@ -855,5 +901,46 @@ mod tests {
         }
         assert_eq!(path("{"), "{");
         assert_eq!(path("{unclosed"), "{unclosed");
+    }
+
+    #[test]
+    fn missing_dest_aborts_dest_templates_and_filters_multi() {
+        let mut empty = PathItem::new_unchecked(PathBuf::new());
+        empty.tail = Ok(["meta".into(), "work".into()]);
+        assert_eq!(tied("lessfilter {}", &empty, Some(2)), "");
+        assert_eq!(tied("lessfilter {0:-1}", &empty, Some(2)), "");
+        assert_eq!(tied("lessfilter {1~1}", &empty, Some(2)), "");
+        assert_eq!(tied("cmd {+}", &empty, Some(2)), "");
+        // non-dest placeholders stay usable on dest-less rows
+        assert_eq!(
+            tied("cwd={.} idx={#} tail={t}", &empty, Some(2)),
+            "cwd=/home/you idx=2 tail=meta"
+        );
+
+        let inactive = PathItem::new_unchecked(PathBuf::from(P));
+        inactive.set_mount_state(MountState::Inactive);
+        assert_eq!(tied("lessfilter {}", &inactive, Some(0)), "");
+
+        let pending = PathItem::new_unchecked(PathBuf::from(P));
+        pending.set_mount_state(MountState::Pending);
+        assert_eq!(tied("lessfilter {}", &pending, Some(0)), "");
+
+        let unresponsive = PathItem::new_unchecked(PathBuf::from(P));
+        unresponsive.set_mount_state(MountState::Unresponsive);
+        assert_eq!(tied("lessfilter {}", &unresponsive, Some(0)), "");
+
+        let mounted = PathItem::new_unchecked(PathBuf::from(P));
+        mounted.set_mount_state(MountState::Mounted);
+        assert_eq!(
+            tied("lessfilter {}", &mounted, Some(0)),
+            format!("lessfilter '{P}'")
+        );
+
+        // `{+}` keeps only selections with a destination and fails when none remain
+        assert_eq!(
+            multi(&["", "a/one.txt", "", "b/two.txt"], "cmd {+}"),
+            "cmd 'a/one.txt' 'b/two.txt'"
+        );
+        assert_eq!(multi(&["", ""], "cmd {+}"), "");
     }
 }

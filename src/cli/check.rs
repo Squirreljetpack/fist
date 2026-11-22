@@ -14,7 +14,7 @@ use matchmaker::action::Action;
 
 use crate::lessfilter::action::Action as LessfilterAction;
 use crate::{
-    config::Config,
+    config::{Config, MountsConfig},
     display::display_menu_actions,
     lessfilter::LessfilterConfig,
     lua::{check_compiles, load_script},
@@ -65,9 +65,10 @@ pub fn run(
     lessfilter: &Path,
     actions: &Path,
     actions_dir: &Path,
+    mounts: &Path,
     verbosity: u8,
 ) -> i32 {
-    let result = check(config, mm, lessfilter, actions, actions_dir);
+    let result = check(config, mm, lessfilter, actions, actions_dir, mounts);
     for e in &result.errors {
         println!("error: {e}");
     }
@@ -101,6 +102,7 @@ fn check(
     lessfilter: &Path,
     actions: &Path,
     actions_dir: &Path,
+    mounts: &Path,
 ) -> CheckResult {
     let mut r = CheckResult::ok();
 
@@ -148,6 +150,22 @@ fn check(
         ));
     }
     // lessfilter presets carry shell templates, not lua commands
+
+    if mounts.is_file() {
+        match read_parse::<MountsConfig>(mounts) {
+            Ok(mounts_map) => {
+                for name in mounts_map.keys() {
+                    if name.trim().is_empty() {
+                        r.error(format!(
+                            "{}: custom mount name must not be empty",
+                            mounts.display()
+                        ));
+                    }
+                }
+            }
+            Err(e) => r.error(e),
+        }
+    }
 
     let (actions_map, action_errors) = MenuActions::load_all(actions, actions_dir, false);
     for e in action_errors {
@@ -323,6 +341,7 @@ mod tests {
         std::path::PathBuf,
         std::path::PathBuf,
         std::path::PathBuf,
+        std::path::PathBuf,
     ) {
         let dir = tempfile::tempdir().unwrap();
         let config = dir.path().join("config.toml");
@@ -330,11 +349,20 @@ mod tests {
         let lessfilter = dir.path().join("lessfilter.toml");
         let actions_path = dir.path().join("actions.toml");
         let actions_dir = dir.path().join("actions");
+        let mounts_path = dir.path().join("mounts.toml");
         write(&config, "");
         write(&mm, "");
         write(&lessfilter, "");
         write(&actions_path, actions);
-        (dir, config, mm, lessfilter, actions_path, actions_dir)
+        (
+            dir,
+            config,
+            mm,
+            lessfilter,
+            actions_path,
+            actions_dir,
+            mounts_path,
+        )
     }
 
     #[test]
@@ -345,18 +373,39 @@ mod tests {
     }
 
     #[test]
+    fn shipped_mounts_parse() {
+        let toml_str = include_str!("../../assets/config/mounts.toml");
+        let mounts: MountsConfig = toml::from_str(toml_str).unwrap();
+        assert!(mounts.is_empty());
+    }
+
+    #[test]
     fn check_clean_config() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup("");
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup("");
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(r.errors.is_empty(), "{}", r.errors.join("; "));
         assert!(r.warnings.is_empty(), "{}", r.warnings.join("; "));
     }
 
     #[test]
     fn check_compile_error_reported() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) =
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) =
             setup("[\"bad\"]\ncommand = \"this is not lua (\"\n");
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(
             r.errors.iter().any(|e| e.contains("bad")),
             "{}",
@@ -366,9 +415,16 @@ mod tests {
 
     #[test]
     fn check_missing_at_file_reported() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) =
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) =
             setup("[\"missing\"]\ncommand = \"@nope.lua\"\n");
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(
             r.errors.iter().any(|e| e.contains("nope.lua")),
             "{}",
@@ -378,16 +434,65 @@ mod tests {
 
     #[test]
     fn check_parse_error_reported() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup("not toml [");
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) =
+            setup("not toml [");
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(!r.errors.is_empty());
     }
 
     #[test]
+    fn check_mounts_parse_error_and_empty_name_reported() {
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup("");
+        write(&mounts_path, "[nas]\nbad_field = 1\n");
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
+        assert!(
+            r.errors.iter().any(|e| e.contains("mounts.toml")),
+            "{}",
+            r.errors.join("; ")
+        );
+
+        write(&mounts_path, "[\"\"]\nmount = \"echo hi\"\n");
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
+        assert!(
+            r.errors.iter().any(|e| e.contains("must not be empty")),
+            "{}",
+            r.errors.join("; ")
+        );
+    }
+
+    #[test]
     fn check_bind_references_missing_key() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup("");
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup("");
         write(&mm, "[binds]\nctrl-alt-p = \"ExecuteQueue(nope)\"\n");
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(
             r.errors.iter().any(|e| e.contains("nope")),
             "{}",
@@ -397,7 +502,7 @@ mod tests {
 
     #[test]
     fn check_bind_enqueue_validation() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup(
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup(
             r#"
             [zip]
             command = "print('zip')"
@@ -409,12 +514,26 @@ mod tests {
             &mm,
             "[binds]\nctrl-z = \"Enqueue(zip)\"\nctrl-c = \"Enqueue(copy)\"\n",
         );
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(r.errors.is_empty(), "{}", r.errors.join("; "));
 
         // Unknown custom kind
         write(&mm, "[binds]\nctrl-z = \"Enqueue(nope)\"\n");
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(
             r.errors.iter().any(|e| e.contains("nope")),
             "{}",
@@ -423,7 +542,14 @@ mod tests {
 
         // Reserved selector keywords are rejected
         write(&mm, "[binds]\nctrl-z = \"Enqueue(all)\"\n");
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(
             r.errors.iter().any(|e| e.contains("all")),
             "{}",
@@ -433,7 +559,7 @@ mod tests {
 
     #[test]
     fn check_warnings() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup(
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup(
             r#"
 ["Git"]
 alias = "g"
@@ -447,7 +573,14 @@ command = "return 1"
 condition = []
 "#,
         );
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         let joined = r.warnings.join("; ");
         assert!(joined.contains("case"), "{joined}");
         assert!(joined.contains("requires_dest"), "{joined}");
@@ -457,26 +590,41 @@ condition = []
 
     #[test]
     fn check_missing_files_are_warnings() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup("");
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup("");
         fs::remove_file(&config).unwrap();
         fs::remove_file(&mm).unwrap();
         fs::remove_file(&lessfilter).unwrap();
 
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(r.errors.is_empty(), "{}", r.errors.join("; "));
         let joined = r.warnings.join("; ");
         assert!(joined.contains("config file not found"), "{joined}");
         assert!(joined.contains("binds file not found"), "{joined}");
         assert!(joined.contains("lessfilter file not found"), "{joined}");
         assert_eq!(
-            run(&config, &mm, &lessfilter, &actions_path, &actions_dir, 4),
+            run(
+                &config,
+                &mm,
+                &lessfilter,
+                &actions_path,
+                &actions_dir,
+                &mounts_path,
+                4
+            ),
             0
         );
     }
 
     #[test]
     fn listing_verbosity_tiers() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup(
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup(
             r#"
 ["zip"]
 alias = "z"
@@ -486,7 +634,14 @@ requires_dest = true
 condition = { selected = "active", condition = "glob:*.rs" }
 "#,
         );
-        let r = check(&config, &mm, &lessfilter, &actions_path, &actions_dir);
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
         assert!(r.errors.is_empty(), "{}", r.errors.join("; "));
 
         // verbosity 4: names only
@@ -511,16 +666,32 @@ condition = { selected = "active", condition = "glob:*.rs" }
 
     #[test]
     fn check_run_exit_codes() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) = setup("");
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup("");
         assert_eq!(
-            run(&config, &mm, &lessfilter, &actions_path, &actions_dir, 4),
+            run(
+                &config,
+                &mm,
+                &lessfilter,
+                &actions_path,
+                &actions_dir,
+                &mounts_path,
+                4
+            ),
             0
         );
 
-        let (_d, config, mm, lessfilter, actions_path, actions_dir) =
+        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) =
             setup("[\"bad\"]\ncommand = \"not lua (\"\n");
         assert_eq!(
-            run(&config, &mm, &lessfilter, &actions_path, &actions_dir, 4),
+            run(
+                &config,
+                &mm,
+                &lessfilter,
+                &actions_path,
+                &actions_dir,
+                &mounts_path,
+                4
+            ),
             1
         );
     }

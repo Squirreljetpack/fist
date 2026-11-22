@@ -1,4 +1,4 @@
-use std::ffi::OsString;
+use std::{borrow::Cow, ffi::OsString};
 
 use cba::{_trace, bog::BogOkExt, prints};
 use fist_types::filters::SortOrder;
@@ -7,7 +7,7 @@ use matchmaker::{
     config::{RenderConfig, TerminalConfig, UiConfig},
     event::EventLoop,
     message::Event,
-    nucleo::{Column, Text, Worker, injector::WorkerInjector},
+    nucleo::{Color, Column, Span, Text, Worker, injector::WorkerInjector},
     preview::AppendOnly,
 };
 
@@ -22,7 +22,7 @@ use crate::{
     db::{DbTable, Pool},
     display::{display_epoch, human_size},
     errors::CliError,
-    mount,
+    mount::{self, MountState},
     run::{
         action::{fsaction_aliaser, fsaction_handler},
         item::PathItem,
@@ -43,7 +43,6 @@ use crate::{
         confirm_overlay::ConfirmOverlay,
         empty_overlay::EmptyOverlay,
         menu_overlay::MenuOverlay,
-        mount_overlay::MountOverlay,
         options_overlay::OptionsOverlay,
         queue_overlay::{AppOverlay, QueueOverlay},
     },
@@ -74,9 +73,22 @@ fn make_mm(
                 item.render()
             })
             .with_raw(|item: &PathItem, _d: &()| item.match_name()),
-            Column::new("", |item: &PathItem, _| format_tail(item))
-                .with_raw(|item: &PathItem, _d: &()| item.tail_raw())
-                .highlight_if(|item: &PathItem, _: &()| !tail_shows_metadata(item)),
+            Column::new("", |item: &PathItem, _| match item.mount_state() {
+                Some(state) => format_mount_state(state),
+                None => format_tail(item),
+            })
+            .with_raw(|item: &PathItem, _d: &()| {
+                // the status glyph is not the row's text: mounts panes fuzzy
+                // over column 0 (target or custom name) alone
+                if item.mount_state().is_some() {
+                    Cow::Borrowed("")
+                } else {
+                    item.tail_raw()
+                }
+            })
+            .highlight_if(|item: &PathItem, _: &()| {
+                item.mount_state().is_none() && !tail_shows_metadata(item)
+            }),
             Column::new("3", |item: &PathItem, _d: &()| {
                 // rg panes only: there the sort is none and metadata holds the packed loc
                 if sort::order_is_none()
@@ -153,6 +165,19 @@ fn make_mm(
     (mm, injector)
 }
 
+/// The mounts pane's status cell: a filled dot for live/lost mounts, hollow
+/// for one whose destination is gone.
+fn format_mount_state(state: MountState) -> Text<'static> {
+    let (glyph, color) = match state {
+        MountState::Mounted => ("●", Color::Green),
+        MountState::Pending => ("●", Color::Cyan),
+        MountState::Failed => ("●", Color::Red),
+        MountState::Unresponsive => ("●", Color::Yellow),
+        MountState::Inactive => ("○", Color::DarkGray),
+    };
+    Text::from(Span::styled(glyph, color))
+}
+
 /// Column 2 display: the sort value (mtime/atime/size) when hard-sorted with
 /// an empty tail, else the tail text.
 ///
@@ -226,7 +251,6 @@ pub async fn start(
         prompt,
         menu,
         confirm,
-        mount,
         tui,
         overlay,
         help,
@@ -336,7 +360,6 @@ pub async fn start(
                 .expect("MENU_ACTIONS must be set before start")
                 .clone(),
         ))
-        .overlay(MountOverlay::new(mount))
         .overlay(empty_overlay);
 
     let render_tx = builder.render_tx();
@@ -349,6 +372,8 @@ pub async fn start(
         .set(cfg.history.clone())
         .expect("DB_FILTER initialized more than once");
     GLOBAL::init(cfg.global, render_tx, watcher_tx, db_pool, pane, bind_tx);
+    let custom_mounts = crate::config::load_mounts_config(crate::cli::paths::mounts_path());
+    mount::custom::init(&custom_mounts);
     sync_mode();
     if GLOBAL::cfg().smart_visibility.git_repo == When::Always {
         STORE::set(SmartGitVisibility);

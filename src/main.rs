@@ -16,7 +16,7 @@ use fist::{
     cli::{
         Cli, DEFAULT_VERBOSITY, SubCmd, ToolsCmd,
         handlers::handle_subcommand,
-        paths::{BINARY_FULL, actions_dir, actions_path, lessfilter_cfg_path},
+        paths::{BINARY_FULL, actions_dir, actions_path, lessfilter_cfg_path, mounts_path},
     },
     config::Config,
     errors::CliError,
@@ -76,6 +76,11 @@ async fn async_main() {
             write_str(
                 actions_path(),
                 include_str!("../assets/config/actions.dev.toml"),
+            )
+            ._ebog();
+            write_str(
+                mounts_path(),
+                include_str!("../assets/config/mounts.dev.toml"),
             )
             ._ebog();
         }
@@ -253,6 +258,7 @@ fn dump_config(
         init_config!(&opts.mm_config, "../assets/config/mm.toml");
         init_config!(&lessfilter_cfg_path, "../assets/config/lessfilter.toml");
         init_config!(&actions_path(), "../assets/config/actions.toml");
+        init_config!(&mounts_path(), "../assets/config/mounts.toml");
     } else {
         // if piped: dump the current cfg
         let contents = toml::to_string_pretty(&cfg).expect("failed to serialize to TOML");

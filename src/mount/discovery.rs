@@ -1,0 +1,201 @@
+//! The lazy discovery pass: adoption of unowned mounts, custom-mount target
+//! probes, and the mounts pane's refresh heartbeat.
+//!
+//! One background task loops while the mounts pane is current: it runs a pass
+//! on the blocking pool (a `spawn_blocking` per tick, so a slow `target`
+//! command never occupies an async worker), then asks the pane to repopulate.
+//! Repopulating re-derives every row's state, so the same cadence both adopts
+//! new mounts and keeps `●`/`○` honest. With no mounts pane current the task
+//! sleeps on [`WAKE`] and costs nothing.
+
+use std::{
+    sync::{
+        LazyLock, Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use crate::run::{action::FsAction, state::GLOBAL};
+
+use super::{
+    MountRegistry, MountRow, MountState, MountStatus, MountStrategy, custom, source_key,
+    sys::{self, DiscoveredMount, MountTable},
+};
+
+/// Whether a mounts pane is current. The pane stack is thread-local, so pane
+/// transitions publish their visibility here instead.
+static PANE_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// Wakes the discovery task: pane activation, and manual refresh.
+static WAKE: LazyLock<tokio::sync::Notify> = LazyLock::new(tokio::sync::Notify::new);
+
+/// Whether the discovery task has been spawned.
+static STARTED: OnceLock<()> = OnceLock::new();
+
+/// Whether at least one discovery pass has completed since the current mounts
+/// pane visit started, so the initial empty listing before the first scan does
+/// not flash a false "Nothing mounted" toast.
+static VISIT_SCANNED: AtomicBool = AtomicBool::new(false);
+
+type Snapshot = Vec<(MountRow, MountState)>;
+
+/// Last `(row, state)` snapshot rendered by the mounts pane, so unchanged
+/// discovery passes skip reloading the picker.
+static LAST_RENDERED: LazyLock<Mutex<Option<Snapshot>>> = LazyLock::new(|| Mutex::new(None));
+
+/// How long the pass waits between runs while the pane stays current.
+const PASS_INTERVAL: Duration = Duration::from_secs(2);
+
+/// Clear the per-visit discovery completion flag when entering the mounts pane.
+pub fn reset_visit_scanned() {
+    VISIT_SCANNED.store(false, Ordering::Release);
+    *LAST_RENDERED.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+/// Record the mounts snapshot most recently rendered by the pane.
+pub fn record_rendered(rows: &[(MountRow, MountState)]) {
+    *LAST_RENDERED.lock().unwrap_or_else(|p| p.into_inner()) = Some(rows.to_vec());
+}
+
+/// Whether at least one discovery pass has completed during this pane visit.
+pub fn visit_scanned() -> bool {
+    VISIT_SCANNED.load(Ordering::Acquire)
+}
+
+/// Whether a mounts pane is current, i.e. whether discovery is worth running.
+pub fn is_pane_active() -> bool {
+    PANE_ACTIVE.load(Ordering::Acquire)
+}
+
+/// Refresh an open mounts pane with the registry's current rows.
+pub fn reload_if_active() {
+    if is_pane_active() {
+        GLOBAL::send_action(FsAction::ReloadMounts);
+    }
+}
+
+/// Publish whether a mounts pane is current. Activation starts the discovery
+/// task (once) and runs a pass right away; leaving the pane parks the task.
+/// Publishing the state it already holds does nothing: pane transitions that
+/// keep the mounts pane current (prompt toggles) must not wake a new pass.
+pub fn set_pane_active(active: bool) {
+    if PANE_ACTIVE.swap(active, Ordering::AcqRel) == active {
+        return;
+    }
+    if active {
+        STARTED.get_or_init(|| {
+            tokio::spawn(discovery_loop());
+        });
+        WAKE.notify_one();
+    } else {
+        *LAST_RENDERED.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    }
+}
+
+/// Run a discovery pass now, without waiting out [`PASS_INTERVAL`].
+pub fn trigger_now() {
+    WAKE.notify_one();
+}
+
+/// The discovery task: a pass every [`PASS_INTERVAL`] while the pane is
+/// current, parked on [`WAKE`] otherwise.
+async fn discovery_loop() {
+    loop {
+        if !is_pane_active() {
+            WAKE.notified().await;
+            continue;
+        }
+
+        let changed = tokio::task::spawn_blocking(run_discovery_and_diff)
+            .await
+            .unwrap_or(false);
+
+        if changed && is_pane_active() {
+            GLOBAL::send_action(FsAction::ReloadMounts);
+        }
+
+        tokio::select! {
+            _ = tokio::time::sleep(PASS_INTERVAL) => {}
+            _ = WAKE.notified() => {}
+        }
+    }
+}
+
+fn run_discovery_and_diff() -> bool {
+    run_discovery_pass();
+    let current = MountRegistry::rows_with_state();
+    let mut last = LAST_RENDERED.lock().unwrap_or_else(|p| p.into_inner());
+    if last.as_ref() == Some(&current) {
+        false
+    } else {
+        *last = Some(current);
+        true
+    }
+}
+
+/// One pass: refresh the mount table, resolve the custom mounts, and adopt the
+/// mounts nothing owns yet.
+pub fn run_discovery_pass() {
+    let table = MountTable::load();
+    sys::update_cached_mount_table(table.clone());
+
+    let custom_dests = custom::probe_all(&table);
+    MountRegistry::remove_remote_at(&custom_dests);
+    let known = MountRegistry::rows();
+
+    for found in sys::discover_all(&table) {
+        match found {
+            DiscoveredMount::Dmg { source, dest } => {
+                // a live or in-flight row for the destination already stands
+                // for this mount, whichever image it was attached from
+                let taken = known.iter().any(|row| {
+                    row.dest.as_deref() == Some(dest.as_path())
+                        && (row.status == MountStatus::Pending || row.is_live_with(&table))
+                });
+                if !taken {
+                    // the registry compares sources raw (see
+                    // `flight::FlightKey`), so adoption registers the canonical
+                    // key
+                    let fs_type = table.fstype_of(&dest).unwrap_or_default();
+                    MountRegistry::register(
+                        MountRow::adopted(source_key(&source), dest).with_fs_type(fs_type),
+                    );
+                }
+            }
+            DiscoveredMount::External { device, dest } => {
+                // registering replaces an inactive row of the same device, so
+                // only a live one is worth skipping
+                let taken = known.iter().any(|row| {
+                    row.strategy == MountStrategy::External
+                        && row.dest.as_deref() == Some(dest.as_path())
+                        && (row.status == MountStatus::Pending || row.is_live_with(&table))
+                });
+                if !taken {
+                    let fs_type = table.fstype_of(&dest).unwrap_or_default();
+                    MountRegistry::register(MountRow::external(device, dest).with_fs_type(fs_type));
+                }
+            }
+            DiscoveredMount::Remote {
+                source,
+                dest,
+                fstype,
+            } => {
+                // a custom mount owns its target: the network mount below it
+                // is an implementation detail, not a row of its own
+                if custom_dests.iter().any(|custom_dest| custom_dest == &dest) {
+                    continue;
+                }
+                let taken = known.iter().any(|row| {
+                    row.strategy == MountStrategy::Remote
+                        && row.dest.as_deref() == Some(dest.as_path())
+                });
+                if !taken {
+                    MountRegistry::register(MountRow::remote(source, dest).with_fs_type(fstype));
+                }
+            }
+        }
+    }
+
+    VISIT_SCANNED.store(true, Ordering::Release);
+}

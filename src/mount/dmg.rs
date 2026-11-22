@@ -5,11 +5,11 @@
 //! mount point is the backend's choice (macOS: `/Volumes/<volume name>`,
 //! Linux: `/run/media/<user>/<label>`, each resolving name collisions), so it
 //! is known only once the backend has mounted or reported an existing mount.
+//!
+//! In-flight attaches are [`flight`]'s business: the submit begins a pending
+//! row, and the attach task completes or fails it.
 
-use std::{
-    path::{Path, PathBuf},
-    sync::Mutex,
-};
+use std::path::Path;
 
 use crate::{
     abspath::AbsPath,
@@ -20,12 +20,7 @@ use crate::{
     },
 };
 
-use super::{MountRegistry, MountRow, backend, is_mount_point, lock};
-
-/// Attaches this process is waiting on: a second advance into the same image
-/// (or a mount that has not finished) must not attach it twice, since only one
-/// of the two mounts would be ours to detach.
-static MOUNTING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+use super::{MountRegistry, MountRow, backend, flight, sys};
 
 /// Whether `path` is an image file mountable on this platform.
 pub fn supported(path: &Path) -> bool {
@@ -42,8 +37,16 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
     // and show it in the picker without claiming it for shutdown
     if let Some(points) = backend::attached_at(&source) {
         log::debug!("Reusing existing mount of {}", source.display());
-        register_points(&source, &points, false);
+        sys::invalidate_mount_table();
+        let table = sys::cached_mount_table();
+        for point in &points {
+            let fs_type = table.fstype_of(point).unwrap_or_default();
+            MountRegistry::register(
+                MountRow::adopted(source.clone(), point.clone()).with_fs_type(fs_type),
+            );
+        }
         if points.len() > 1 {
+            // several volumes: the picker is the only way to choose among them
             GLOBAL::send_action(FsAction::ShowMounts);
             return Ok(None);
         }
@@ -54,21 +57,52 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
     Ok(None)
 }
 
-/// Unmount the volume at `mount_point`.
-pub fn unmount(mount_point: &Path) -> Result<(), String> {
-    backend::detach(mount_point)
+/// Retry the attach of `source` without navigating: the mounts pane's refresh
+/// shows the outcome.
+pub fn remount(source: &Path) -> Result<(), String> {
+    let source = super::source_key(source);
+    TOAST::notice(
+        ToastStyle::Info,
+        format!("Remounting: {}", short_display(&source).content),
+    );
+    submit(&source)
 }
 
-/// Whether a filesystem is still mounted at `dest`.
-pub fn is_live(dest: &Path) -> bool {
-    is_mount_point(dest)
+/// Mount the external volume `device` on the blocking pool, reporting the
+/// mount points the backend found.
+pub fn mount_external_async(device: &Path) -> Result<(), String> {
+    if flight::begin_external(device).is_none() {
+        return Ok(());
+    }
+
+    let label = short_display(device);
+    TOAST::notice(ToastStyle::Info, format!("Remounting: {}", label.content));
+    // in-flight mount: survives pane switches until the spawn below retires it
+    TOAST::PERSIST.push(ToastStyle::Info, "Mounting", [label.clone()]);
+
+    let owned = device.to_path_buf();
+    TASKS::spawn_blocking("mount external", move || {
+        let result = backend::mount_external(&owned);
+        TOAST::pop("Mounting", &label);
+
+        match result {
+            Ok(points) => flight::complete_external_ok(&owned, &points),
+            Err(err) => {
+                TOAST::notice(
+                    ToastStyle::Error,
+                    format!("Failed to mount {}: {err}", label.content),
+                );
+                flight::complete_external_err(&owned, err);
+            }
+        }
+    });
+    Ok(())
 }
 
-/// The asynchronous half of [`mount`]: attach `source` on the blocking pool,
-/// registering its mount points when they are up. A mount of the same image
-/// already in flight makes this a no-op.
+/// The asynchronous half of [`mount`]: attach `source` on the blocking pool.
+/// A mount of the same image already in flight makes this a no-op.
 fn submit(source: &Path) -> Result<(), String> {
-    if !start_mounting(source) {
+    if flight::begin_dmg(source).is_none() {
         return Ok(());
     }
 
@@ -79,53 +113,18 @@ fn submit(source: &Path) -> Result<(), String> {
     let owned = source.to_path_buf();
     TASKS::spawn_blocking("mount image", move || {
         let result = backend::mount(&owned);
-        stop_mounting(&owned);
         TOAST::pop("Mounting", &label);
 
         match result {
-            Ok(points) => {
-                register_points(&owned, &points, true);
-                // the volume just mounted is the picker's first row, and the
-                // picker is the only way to choose among several of them
-                GLOBAL::send_action(FsAction::ShowMounts);
+            Ok(points) => flight::complete_dmg_ok(&owned, &points, true),
+            Err(err) => {
+                TOAST::notice(
+                    ToastStyle::Error,
+                    format!("Failed to mount {}: {err}", label.content),
+                );
+                flight::complete_dmg_err(&owned, err);
             }
-            Err(err) => TOAST::notice(
-                ToastStyle::Error,
-                format!("Failed to mount {}: {err}", label.content),
-            ),
         }
     });
     Ok(())
-}
-
-/// Register one row per mount point, as ours (this process attached them, so
-/// shutdown detaches them) or adopted (someone else attached them).
-fn register_points(
-    source: &Path,
-    points: &[PathBuf],
-    ours: bool,
-) {
-    for point in points {
-        let row = if ours {
-            MountRow::attached(source.to_path_buf(), point.clone())
-        } else {
-            MountRow::adopted(source.to_path_buf(), point.clone())
-        };
-        MountRegistry::register(row);
-    }
-}
-
-/// Claim the attach for `source`; false when an attach of it is already
-/// running.
-fn start_mounting(source: &Path) -> bool {
-    let mut mounting = lock(&MOUNTING);
-    if mounting.iter().any(|path| path == source) {
-        return false;
-    }
-    mounting.push(source.to_path_buf());
-    true
-}
-
-fn stop_mounting(source: &Path) {
-    lock(&MOUNTING).retain(|path| path != source);
 }

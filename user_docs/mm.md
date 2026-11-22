@@ -120,16 +120,6 @@ panes inside the overlay. Each accepts `frame` and `alignment`.
 | `options_alignment`           | alignment | center                                     | Alignment of the button row.                    |
 | `options_gap`                 | integer   | `2`                                        | Spaces between buttons.                         |
 
-### Mounts
-
-`[mount]` styles the mounts picker that appears after a disk image or archive
-is mounted:
-
-| Key               | Type  | Default                                      | Meaning                                                          |
-| ----------------- | ----- | -------------------------------------------- | ---------------------------------------------------------------- |
-| `frame`           | frame | title `Mounts`, all sides, padding `2,2,0,1` | Border and padding.                                              |
-| `[mount.results]` | table | `min_width_from_cols = false`                | Column table settings; see the matchmaker `[results]` reference. |
-
 ### Locked prompt
 
 `[query_locked]` overrides the query-bar and status-line appearance while the
@@ -151,7 +141,7 @@ settings.
 
 A few matchmaker settings are set by f:st at runtime:
 
-- The queue, app, options, menu, confirm, and mount frames fall back to
+- The queue, app, options, menu, and confirm frames fall back to
   `[overlay].frame` when unset.
 - The preview's initial index is cleared and its initial size is set to 70%.
   When no layout is configured, a single right-side layout running the

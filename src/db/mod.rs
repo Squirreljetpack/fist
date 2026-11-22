@@ -201,42 +201,9 @@ impl Connection {
         .expect("blocking entry filter failed"))
     }
 
-    /// Like [`Self::get_entries`], but hands each kept entry to `on_entry` from
-    /// a blocking thread as the existence filter runs, instead of collecting
-    /// them first. `on_entry` returning `false` stops the scan early.
-    ///
-    /// Returns the number of entries `on_entry` accepted (returned `true`
-    /// for); the entry that stops the scan is not counted.
-    pub async fn get_entries_while(
-        &mut self,
-        sort: SortOrder,
-        config: &zoxide::HistoryConfig,
-        table: DbTable,
-        mut on_entry: impl FnMut(Entry) -> bool + Send + 'static,
-    ) -> Result<usize, DbError> {
-        let entries = self.entries_to_filter(sort, config).await?;
-        let config = config.clone();
-        Ok(tokio::task::spawn_blocking(move || {
-            let mut kept = 0;
-            for entry in entries {
-                if !config.filter(&entry, table) {
-                    continue;
-                }
-                if !on_entry(entry) {
-                    break;
-                }
-                kept += 1;
-            }
-            kept
-        })
-        .await
-        .expect("blocking entry filter failed"))
-    }
-
-    /// Candidate rows for [`Self::get_entries`] and
-    /// [`Self::get_entries_while`], pruned down for unordered
-    /// listing before any existence filtering happens.
-    async fn entries_to_filter(
+    /// Candidate rows for [`Self::get_entries`] and db-backed pane streaming,
+    /// pruned down for unordered listing before any existence filtering happens.
+    pub async fn entries_to_filter(
         &mut self,
         sort: SortOrder,
         config: &zoxide::HistoryConfig,

@@ -21,7 +21,7 @@ use cba::broc::has;
 const EXTENSIONS: [&str; 5] = ["iso", "img", "image", "cdr", "toast"];
 
 #[cfg(any(target_os = "linux", test))]
-fn is_image_extension(path: &Path) -> bool {
+pub(super) fn is_image_extension(path: &Path) -> bool {
     path.extension().is_some_and(|ext| {
         EXTENSIONS
             .iter()
@@ -103,33 +103,142 @@ pub fn attached_at(_source: &Path) -> Option<Vec<PathBuf>> {
     None
 }
 
-/// Unmounts the filesystem at `mount_point` and frees the loop device behind
-/// it, which goes away only once nothing on it is mounted.
+/// Unmounts whatever `mount_point` maps, or, with `force`, whatever `source`
+/// still maps, reporting whether there was anything to unmount.
+///
+/// A mount point that is still mounted names the loop device to unmount and
+/// free. Forcing also covers a row whose mount points are gone: the loop
+/// mappings are found back by `source`, so an image whose filesystems were
+/// ejected but whose loop device survives is freed too.
 #[cfg(target_os = "linux")]
-pub fn detach(mount_point: &Path) -> Result<(), String> {
-    let Some(device) = mounted_device(mount_point) else {
-        return Err(format!("{} is not mounted", mount_point.display()));
-    };
-    let device = parent_loop(&device);
-
-    for member in members(&device) {
-        if !mount_points(&member).is_empty() {
-            run(udisksctl()
-                .args(["unmount", "-b"])
-                .arg(&member)
-                .arg("--no-user-interaction"))?;
-        }
+pub fn detach_row(
+    mount_point: Option<&Path>,
+    source: &Path,
+    force: bool,
+) -> Result<bool, String> {
+    if let Some(device) = mount_point.and_then(mounted_device) {
+        detach_loop(&parent_loop(&device), force)?;
+        return Ok(true);
     }
 
-    run(udisksctl()
-        .args(["loop-delete", "-b"])
-        .arg(&device)
-        .arg("--no-user-interaction"))?;
-    Ok(())
+    if !force {
+        return Ok(false);
+    }
+
+    let devices = loop_devices(source);
+    if devices.is_empty() {
+        return Ok(false);
+    }
+
+    for device in devices {
+        detach_loop(&device, true)?;
+    }
+    Ok(true)
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn detach(_mount_point: &Path) -> Result<(), String> {
+pub fn detach_row(
+    _mount_point: Option<&Path>,
+    _source: &Path,
+    _force: bool,
+) -> Result<bool, String> {
+    Err("unmounting is not supported on this platform".to_string())
+}
+
+/// Mounts the filesystem on the external `device`, or reports the mount points
+/// it already has.
+#[cfg(target_os = "linux")]
+pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, String> {
+    let points = mount_points(device);
+    if !points.is_empty() {
+        return Ok(points);
+    }
+
+    run(udisksctl()
+        .args(["mount", "-b"])
+        .arg(device)
+        .arg("--no-user-interaction"))?;
+
+    let points = mount_points(device);
+    if points.is_empty() {
+        return Err(format!(
+            "udisksctl mounted nothing for {}",
+            device.display()
+        ));
+    }
+    Ok(points)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn mount_external(_device: &Path) -> Result<Vec<PathBuf>, String> {
+    Err("mounting is not supported on this platform".to_string())
+}
+
+/// Unmounts the filesystem at `mount_point`, which belongs to an external
+/// device rather than to a mapping this backend made.
+#[cfg(target_os = "linux")]
+pub fn unmount_external(
+    mount_point: &Path,
+    force: bool,
+) -> Result<bool, String> {
+    let Some(device) = mounted_device(mount_point) else {
+        return Ok(false);
+    };
+
+    match unmount_member(&device, force) {
+        Ok(()) => Ok(true),
+        // a busy filesystem refuses the forced unmount too; a lazy unmount
+        // detaches it from the namespace all the same
+        Err(_) if force => lazy_umount(mount_point).map(|()| true),
+        Err(err) => Err(err),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn unmount_external(
+    _mount_point: &Path,
+    _force: bool,
+) -> Result<bool, String> {
+    Err("unmounting is not supported on this platform".to_string())
+}
+
+/// Unmounts the filesystem at `mount_point`, which belongs to a remote or FUSE
+/// mount rather than to a device: `umount` first, then the `fusermount` helper
+/// the kernel handed the mount to.
+#[cfg(target_os = "linux")]
+pub fn unmount_remote(
+    mount_point: &Path,
+    force: bool,
+) -> Result<bool, String> {
+    let mut umount = command("umount");
+    if force {
+        umount.arg("-l");
+    }
+    umount.arg(mount_point);
+
+    let mut attempts = vec![umount];
+    attempts.extend(fusermount(mount_point, force));
+
+    let mut failure = None;
+    for mut attempt in attempts {
+        match run(&mut attempt) {
+            Ok(_) => return Ok(true),
+            Err(err) => failure = failure.or(Some(err)),
+        }
+    }
+
+    let failure = failure.unwrap_or_else(|| "unmounting failed".to_string());
+    if not_mounted(&failure) {
+        return Ok(false);
+    }
+    Err(failure)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn unmount_remote(
+    _mount_point: &Path,
+    _force: bool,
+) -> Result<bool, String> {
     Err("unmounting is not supported on this platform".to_string())
 }
 
@@ -202,6 +311,85 @@ fn parent_loop(member: &Path) -> PathBuf {
     .ok()
     .and_then(|devices| devices.into_iter().next_back())
     .unwrap_or_else(|| member.to_path_buf())
+}
+
+/// Unmounts every mounted member of the mapping on `device`, then frees the
+/// device itself: a loop device goes away only once nothing on it is mounted.
+#[cfg(target_os = "linux")]
+fn detach_loop(
+    device: &Path,
+    force: bool,
+) -> Result<(), String> {
+    for member in members(device) {
+        let points = mount_points(&member);
+        if points.is_empty() {
+            continue;
+        }
+        if let Err(err) = unmount_member(&member, force) {
+            if !force {
+                return Err(err);
+            }
+            // a busy filesystem refuses the forced unmount too; a lazy
+            // unmount detaches it from the namespace all the same
+            for point in points {
+                lazy_umount(&point)?;
+            }
+        }
+    }
+
+    run(udisksctl()
+        .args(["loop-delete", "-b"])
+        .arg(device)
+        .arg("--no-user-interaction"))?;
+    Ok(())
+}
+
+/// Unmounts `member` through udisks2, forcibly when asked.
+#[cfg(target_os = "linux")]
+fn unmount_member(
+    member: &Path,
+    force: bool,
+) -> Result<(), String> {
+    let mut unmount = udisksctl();
+    unmount.args(["unmount", "-b"]).arg(member);
+    if force {
+        unmount.arg("--force");
+    }
+    unmount.arg("--no-user-interaction");
+    run(&mut unmount).map(|_| ())
+}
+
+/// Detaches a mounted filesystem from the namespace without waiting for it to
+/// become idle.
+#[cfg(target_os = "linux")]
+fn lazy_umount(mount_point: &Path) -> Result<(), String> {
+    run(command("umount").arg("-l").arg(mount_point))?;
+    Ok(())
+}
+
+/// The `fusermount` family helper, which unmounts the FUSE mounts `umount`
+/// refuses: `fusermount3` when present, `fusermount` otherwise.
+#[cfg(target_os = "linux")]
+fn fusermount(
+    mount_point: &Path,
+    force: bool,
+) -> Option<Command> {
+    let tool = ["fusermount3", "fusermount"]
+        .into_iter()
+        .find(|tool| has(tool))?;
+
+    let mut fusermount = command(tool);
+    fusermount
+        .arg(if force { "-uz" } else { "-u" })
+        .arg(mount_point);
+    Some(fusermount)
+}
+
+/// Whether a tool's complaint means the mount point was not mounted at all.
+#[cfg(target_os = "linux")]
+fn not_mounted(error: &str) -> bool {
+    let error = error.to_ascii_lowercase();
+    error.contains("not mounted") || error.contains("not found in /etc/mtab")
 }
 
 /// The loop device `udisksctl loop-setup` reported: `Mapped file … as

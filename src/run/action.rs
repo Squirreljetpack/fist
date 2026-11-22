@@ -33,6 +33,11 @@ use crate::{
     mount,
     run::{
         item::short_display,
+        mounts::{
+            advance_file_mount, advance_mount_row, handle_mounts_unmount, handle_unmount_path,
+            in_mounts_pane, is_mounts_pane_action, mounts_accept, pop_mounts_pane,
+            reload_mounts_pane, remount_selected, toggle_mounts_pane,
+        },
         pane::FsPane,
         query_prompt::{enter_prompt, in_prompt, lock_prompt, refresh_prompt},
         queue::{
@@ -53,7 +58,6 @@ use crate::{
         confirm_overlay::ConfirmPrompt,
         menu_overlay::{capture_prompt_target, rename_prompt_for},
     },
-    unzip,
     utils::trash::trash,
 };
 use fist_types::When;
@@ -104,8 +108,12 @@ pub enum FsAction {
     Help,
     /// Display the queue overlay (the app view while in the app pane).
     ShowQueue,
-    /// Display the volume picker for a just-mounted image file.
+    /// Display the mounts pane (toggle when already current).
     ShowMounts,
+    /// Retry mounting the highlighted row in the mounts pane without navigating.
+    Remount,
+    /// Refresh the mounts pane when it is currently active.
+    ReloadMounts,
     /// Clear the queued operations selected by a queue-kind selector;
     /// `true` skips the confirmation.
     ClearQueue(QueueSelector, bool),
@@ -330,6 +338,12 @@ pub fn fsaction_aliaser(
                 fs_reload(state, false, false);
                 acs![]
             }
+            FsAction::ReloadMounts => {
+                if in_mounts_pane() {
+                    reload_mounts_pane(state);
+                }
+                acs![]
+            }
             // user sets sort => ::Refilter => set_sort_from_pane => fill_and_resort => ::ReSort => set_sort_from_pane
             // problem: we set global sort to tell what to inject, but rendered sizes may be stale, this is not a big problem as this only
             // conflates mtime/atime, the other sort modes don't depend on the Atomic metadata field.
@@ -417,10 +431,16 @@ pub fn fsaction_aliaser(
             FsAction::Delete(_) => acs![Action::Custom(fa)],
             FsAction::Trash(_) => acs![Action::Custom(fa)],
 
+            // The mounts pane opts in to a fixed set of actions. Everything
+            // else is dropped here, so a file action never runs against a
+            // mount row's destination directory (or an empty path).
+            fa if !raw_input && in_mounts_pane() && !is_mounts_pane_action(&fa) => {
+                acs![]
+            }
+
             //  ------------- Overlay aliases --------------
             FsAction::ShowQueue
             | FsAction::ShowOptions
-            | FsAction::ShowMounts
             | FsAction::Confirm
             | FsAction::ShowMenu
                 if state.overlay_index().is_some() =>
@@ -433,11 +453,6 @@ pub fn fsaction_aliaser(
             }
             FsAction::ShowOptions => {
                 acs![Action::Overlay(OverlayId::Options.index())]
-            }
-            FsAction::ShowMounts => {
-                // the volumes of a just-mounted image (or of an image that was
-                // already mounted), so one of them can be entered
-                acs![Action::Overlay(OverlayId::Mount.index())]
             }
             FsAction::Confirm => {
                 acs![Action::Overlay(OverlayId::Confirm.index())]
@@ -493,6 +508,10 @@ pub fn fsaction_aliaser(
                 {
                     if GLOBAL::cfg().interface.jump_or_advance {
                         acs![Action::Pos((digit - 1) as i32), FsAction::Advance.into()]
+                    } else if let Some(actions) = mounts_accept(state) {
+                        // emitted actions are not re-aliased: the mounts row
+                        // is resolved here instead of through a second Accept
+                        actions
                     } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
                         // the Pos jump lands before the overlay opens, so the
                         // re-dispatched accept picks the same item
@@ -567,6 +586,9 @@ pub fn fsaction_aliaser(
                     || state.overlay_index().is_some()
                 {
                     acs![a]
+                } else if let Some(actions) = mounts_accept(state) {
+                    // accept leaves the mounts pane only for a settled mount
+                    actions
                 } else {
                     let is_print = matches!(a, Action::Print(_));
                     let print_flavor = accept_print_flavor(is_print);
@@ -603,6 +625,12 @@ pub fn fsaction_aliaser(
                     && STACK::with_current(|c| matches!(c, FsPane::Custom { cmd: None, .. })) =>
             {
                 TOAST::msg("Cannot reload streams", false);
+                acs![]
+            }
+
+            // an explicit refresh also runs the discovery pass right away
+            Action::Reload(s) if s.is_empty() && in_mounts_pane() => {
+                mount::discovery::trigger_now();
                 acs![]
             }
 
@@ -832,22 +860,12 @@ pub fn fsaction_handler(
                 );
             }
         }
-        FsAction::Unmount(mount_point) => {
-            // panes inside the volume would outlive it, and the watcher follows
-            // the pane: drop them, then leave for the stack's cwd
-            if STACK::remove_within(&mount_point) {
-                // a surviving pane is now current, or every pane was inside and
-                // the placeholder was moved out of the volume
-                fs_reload(state, true, true);
-            }
-
-            TASKS::spawn_blocking("unmount image", move || {
-                if let Err(err) = mount::unmount(&mount_point) {
-                    TOAST::notice(ToastStyle::Error, format!("Failed to unmount: {err}"));
-                }
-            });
-        }
+        FsAction::Unmount(mount_point) => handle_unmount_path(state, mount_point),
         FsAction::Parent => {
+            if in_mounts_pane() {
+                pop_mounts_pane(state);
+                return;
+            }
             // If Nav, go to the parent of the cwd, otherwise go to the parent of the current item
 
             let mut current = if let Some(p) = STACK::nav_cwd() {
@@ -874,77 +892,34 @@ pub fn fsaction_handler(
         }
 
         FsAction::Advance => {
-            let Some(item) = &state.current_raw() else {
+            // mounts rows carry the registry id, not a path to enter
+            if in_mounts_pane() {
+                if let Some(id) = state.current_raw().and_then(|item| item.value()) {
+                    advance_mount_row(state, id);
+                }
+                return;
+            }
+
+            let Some(item) = state.current_raw() else {
                 return;
             };
+            let path = item.path.clone();
 
-            if item.path.is_dir() {
+            if path.is_dir() {
                 // pane
-                enter_dir_pane(state, item.path.clone())
-            } else if item.path.exists() {
+                enter_dir_pane(state, path);
+            } else if path.exists() {
                 // Mounting or navigating away from the file counts as a visit;
                 // the edit fallback records through lessfilter's tracked preset.
+                let is_file = path.is_file();
                 let record_source = || {
-                    if item.path.is_file() {
-                        db().bump_path(false, item.path.clone());
+                    if is_file {
+                        db().bump_path(false, path.clone());
                     }
                 };
 
-                if item.path.is_file() {
-                    // a file this process already materialized navigates into
-                    // its destination instead of mounting again
-                    match mount::MountRegistry::rows_for(item.path.as_path()).as_slice() {
-                        [] => {}
-                        [row] => {
-                            record_source();
-                            let failed = row.status == mount::MountStatus::Failed;
-                            enter_dir_pane(state, AbsPath::new_unchecked(row.dest.clone()));
-                            if failed {
-                                // after the switch: entering a pane clears the
-                                // toasts of the one left
-                                TOAST::push(
-                                    ToastStyle::Warning,
-                                    "Entering",
-                                    [Span::raw("failed extraction")],
-                                );
-                            }
-                            return;
-                        }
-                        _ => {
-                            record_source();
-                            GLOBAL::send_action(FsAction::ShowMounts);
-                            return;
-                        }
-                    }
-
-                    // images and archives are mounted into navigable
-                    // directories
-                    if let Some(strategy) = mount::MountStrategy::detect(item.path.as_path()) {
-                        record_source();
-                        match strategy.mount(&item.path) {
-                            Ok(Some(dest)) => {
-                                enter_dir_pane(state, dest.clone());
-                                // a preview extraction fills in entry by
-                                // entry: keep the watcher on it through the
-                                // event storm
-                                if strategy == mount::MountStrategy::Extract {
-                                    unzip::must_watch(dest.as_path());
-                                }
-                            }
-                            // in flight, or several destinations: the
-                            // strategy has reported it and the picker shows
-                            // the result
-                            Ok(None) => {}
-                            Err(err) => TOAST::notice(
-                                ToastStyle::Error,
-                                format!(
-                                    "Failed to mount {}: {err}",
-                                    short_display(&item.path).content
-                                ),
-                            ),
-                        }
-                        return;
-                    }
+                if is_file && advance_file_mount(state, &path, record_source) {
+                    return;
                 }
 
                 // todo: specialized
@@ -1008,6 +983,10 @@ pub fn fsaction_handler(
                 }
             };
         }
+
+        // Toggle the mounts pane: entering it from elsewhere saves the input;
+        // pressing it again leaves.
+        FsAction::ShowMounts => toggle_mounts_pane(state),
 
         // Switch to the named stash pane; does not add paths — adding the
         // selection is `PushStash`.
@@ -1103,6 +1082,12 @@ pub fn fsaction_handler(
         }
 
         FsAction::Trash(no_confirm) => {
+            // mount rows unmount (or drop dead rows); there is no path to send to the trash
+            if in_mounts_pane() {
+                handle_mounts_unmount(state, false, no_confirm);
+                return;
+            }
+
             let (stash_name, history_table) = STACK::with_current(|p| match p {
                 FsPane::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
                 FsPane::Files { .. } => (None, Some(DbTable::files)),
@@ -1191,6 +1176,12 @@ pub fn fsaction_handler(
             });
         }
         FsAction::Delete(no_confirm) => {
+            // mount rows force-unmount (or drop dead rows); never delete files on disk
+            if in_mounts_pane() {
+                handle_mounts_unmount(state, true, no_confirm);
+                return;
+            }
+
             let (stash_name, history_table) = STACK::with_current(|p| match p {
                 FsPane::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
                 FsPane::Files { .. } => (None, Some(DbTable::files)),
@@ -1304,11 +1295,13 @@ pub fn fsaction_handler(
         }
         FsAction::Confirm => {}
         FsAction::CopyPath => {
-            let paths = if !state.picker_ui.results.cursor_disabled() {
+            let mut paths = if !state.picker_ui.results.cursor_disabled() {
                 state.map_selected_to_vec(|_, s| s.path.inner())
             } else {
                 STACK::cwd().map(PathBuf::from).into_iter().collect()
             };
+            // mounts rows without a destination have no path to copy
+            paths.retain(|p| !p.as_os_str().is_empty());
 
             copy_paths(paths, Payload::Text, true);
         }
@@ -1660,6 +1653,13 @@ pub fn fsaction_handler(
                 state.set_interrupt(Interrupt::Execute, String::new());
                 return;
             }
+            if in_mounts_pane() {
+                // the pane's own document: no overlay to reopen afterwards
+                state.discriminant_payload =
+                    Some(crate::run::register::OverlayHelp::Mount.discriminant());
+                state.set_interrupt(Interrupt::Execute, String::new());
+                return;
+            }
             if STACK::in_app() {
                 return;
             }
@@ -1680,6 +1680,19 @@ pub fn fsaction_handler(
             if state.current_raw().is_none() && !state.picker_ui.results.cursor_disabled() {
                 return;
             };
+
+            if let Some(item) = state.current_raw()
+                && !state.picker_ui.results.cursor_disabled()
+                && !crate::utils::formatter::has_dest(item)
+            {
+                if item.mount_state() == Some(crate::mount::MountState::Unresponsive) {
+                    TOAST::notice(
+                        ToastStyle::Warning,
+                        "Mount unresponsive — Delete to force-unmount",
+                    );
+                }
+                return;
+            }
 
             // since in Nav pane, Advance is bound to edit cursor item, it's more useful to make the action always edit the menu item.
             if matches!(preset, Preset::Edit)
@@ -1867,6 +1880,11 @@ pub fn fsaction_handler(
             }
         }
 
+        // Retry the highlighted row's mount: the pane's discovery refresh
+        // shows the outcome, and the pane is never left.
+        FsAction::Remount => remount_selected(state),
+        // reloaded in place by `fsaction_aliaser`, which preserves the cursor
+        FsAction::ReloadMounts => {}
         _ => {
             log::error!("Encountered unreachable {a:?}");
             unreachable!()
@@ -2100,7 +2118,7 @@ enum_from_str_display! {
     units:
     Advance, Parent, Find, Search, History, App,
     Undo, Redo,
-    ShowOptions, Help, ShowQueue, ShowMounts,
+    ShowOptions, Help, ShowQueue, ShowMounts, Remount,
     ShowMenu, CycleFilter, ToggleFilter,
     Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename;
 
@@ -2186,7 +2204,7 @@ macro_rules! enum_from_str_display {
                                         write!(f, "ClearQueue({selector})")
                                     }
                                 }
-                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMenu => Ok(()), // internal
+                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMenu | ReloadMounts => Ok(()), // internal
                                 Lessfilter { preset, paging, .. } => {
                                     if *paging {
                                         write!(f, "LFPaged({preset})")

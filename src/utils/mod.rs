@@ -3,6 +3,7 @@ pub mod command;
 pub mod formatter;
 pub mod osc52;
 pub mod path;
+pub mod probe;
 pub mod prompt;
 pub mod serde;
 pub mod string;

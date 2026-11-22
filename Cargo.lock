@@ -1418,6 +1418,7 @@ dependencies = [
  "trash",
  "unicode-segmentation",
  "unicode-width",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]

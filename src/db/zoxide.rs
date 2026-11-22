@@ -178,12 +178,11 @@ impl HistoryConfig {
         self
     }
 
-    /// Filter an entry.
-    /// Returns `true` to keep, `false` to exclude.
-    pub fn filter(
+    /// Pure in-memory portion of [`Self::filter`] (`base_dir` and `keywords`),
+    /// without touching the filesystem.
+    pub fn filter_in_memory(
         &self,
         entry: &Entry,
-        table: DbTable,
     ) -> bool {
         let path = &entry.path;
 
@@ -197,8 +196,22 @@ impl HistoryConfig {
             return false;
         }
 
-        if !self.filter_by_exists(path, table) {
-            log::debug!("{path:?} filtered by: exist");
+        true
+    }
+
+    /// Filter an entry.
+    /// Returns `true` to keep, `false` to exclude.
+    pub fn filter(
+        &self,
+        entry: &Entry,
+        table: DbTable,
+    ) -> bool {
+        if !self.filter_in_memory(entry) {
+            return false;
+        }
+
+        if !self.filter_by_exists(&entry.path, table) {
+            log::debug!("{:?} filtered by: exist", entry.path);
             return false;
         }
 

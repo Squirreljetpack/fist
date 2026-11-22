@@ -59,6 +59,9 @@ prompt = "◷ > "
 prompt = "󰀻 > " # ⊞
 prompt_style.modifier = "ITALIC"
 
+[panes.mounts]
+prompt = "⏏ > "
+
 # === SETTINGS ===
 
 [smart_visibility]

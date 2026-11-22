@@ -119,9 +119,30 @@ pub fn set_sort_from_pane(
     unhide_meta: bool,
 ) {
     let SortMode { order, threshold } = set_global_sort_from_pane(unhide_meta);
+    let sort_fn = if STACK::with_current(FsPane::uses_sql_sort) {
+        Some(sql_rank_sort_fn())
+    } else {
+        sort_fn_for(order)
+    };
 
-    state.picker_ui.worker.nucleo.sort_with(sort_fn_for(order));
+    state.picker_ui.worker.nucleo.sort_with(sort_fn);
     state.picker_ui.worker.nucleo.set_stability(threshold);
+}
+
+/// Rank-based comparator for SQL-sorted DB panes: lets local items stream in
+/// immediately while remote items slot into their SQL rank order if/when they
+/// resolve.
+fn sql_rank_sort_fn() -> SortFn {
+    Arc::new(|(i, a), (j, b)| {
+        match a
+            .value()
+            .unwrap_or(u64::MAX)
+            .cmp(&b.value().unwrap_or(u64::MAX))
+        {
+            Ordering::Equal => i < j,
+            other => other.is_lt(),
+        }
+    })
 }
 
 pub type SortFn = Arc<dyn Fn((u32, &PathItem), (u32, &PathItem)) -> bool + Send + Sync>;
@@ -327,5 +348,21 @@ mod tests {
 
         set_global_sort_from_pane(true);
         assert!(STORE::contains::<HideMetadata>());
+    }
+
+    #[test]
+    fn test_sql_rank_sort_orders_by_rank_even_when_pushed_out_of_order() {
+        let local_first = PathItem::new_unchecked("/tmp/local_a".into());
+        local_first.set_value(5);
+        let remote_later = PathItem::new_unchecked("/tmp/remote_0".into());
+        remote_later.set_value(0);
+        let unset = PathItem::new_unchecked("/tmp/unset".into());
+
+        let cmp = sql_rank_sort_fn();
+        // Lower SQL rank sorts before higher rank regardless of injection index.
+        assert!(cmp((1, &remote_later), (0, &local_first)));
+        assert!(!cmp((0, &local_first), (1, &remote_later)));
+        assert!(cmp((0, &local_first), (2, &unset)));
+        assert_eq!(remote_later.loc(), None);
     }
 }

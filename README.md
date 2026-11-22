@@ -413,15 +413,7 @@ To disable any function/widget, just set its bind to an empty string.
 
 #### Additional
 
-Including the `--aliases` flag will add a few simple alias definitions into the initialization:
-
-- [lessfilter](#lessfilter)
-- `lz`: directory display
-- `l`: lessfilter (display preset)
-- `la`: lessfilter (extended preset)
-- `ll`: lessfilter (info preset)
-- `n`: edit (lessfilter with edit preset)
-- `o`: [open](#app)
+Including the `--aliases` flag will add a few [alias definitions](https://squirreljetpack.github.io/fist-docs/shell-integration#aliases-and-environment-assumptions) into the initialization.
 
 For speed and safety, it is recommended pass your actual shell through to `--shell`[^shell-cache].
 
@@ -565,7 +557,7 @@ fist integrates into [CommandSpace](https://github.com/Squirreljetpack/command-s
 
 Help is plentiful and always readily accessible: in the [user documentation](https://squirreljetpack.github.io/fist-docs/), from the command line via `--help`, or in-app via `alt-h`.
 
-## License
+### License
 
 F:st is licensed under the GNU Affero General Public License, version 3. See
 [LICENSE](./LICENSE).

@@ -94,7 +94,7 @@ impl MenuItem {
             MenuItem::Reveal => None,
             MenuItem::Extract => Some("E"),
             MenuItem::Unmount => None,
-            MenuItem::Mounts => None,
+            MenuItem::Mounts => Some("U"),
             MenuItem::Execute => Some("X"),
             MenuItem::Symlink => None,
             MenuItem::Jump => Some("J"),
@@ -132,13 +132,6 @@ impl MenuItem {
                     Ok(())
                 } else {
                     Err("Not inside a mounted archive")
-                }
-            }
-            MenuItem::Mounts => {
-                if !crate::mount::MountRegistry::is_empty() {
-                    Ok(())
-                } else {
-                    Err("No active mounts")
                 }
             }
             _ => Ok(()),
@@ -224,7 +217,7 @@ impl MenuItem {
             }
             MenuItem::Mounts => {
                 // queued so it is handled after the menu has closed; the
-                // mounts picker itself disables on its own action
+                // mounts pane itself disables on its own action
                 GLOBAL::send_action(FsAction::ShowMounts);
                 MenuOutcome::Close
             }

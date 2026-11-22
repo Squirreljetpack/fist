@@ -5,7 +5,7 @@ use std::{
     collections::VecDeque,
     fmt::Display,
     io::{self, Read},
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
     sync::{
         Arc,
@@ -29,16 +29,18 @@ use tokio::task::spawn_blocking;
 use crate::run::state::GLOBAL::db;
 use crate::{
     abspath::AbsPath,
-    db::{Connection, DbTable, Entry},
+    db::{DbTable, Entry},
     errors::DbError,
     find::{apps::collect_apps, fd::build_fd_args, walker::list_dir_entries},
     lua::call_transform,
+    mount::{MountRegistry, MountStrategy},
     run::{
         FsAction,
-        item::PathItem,
+        item::{EntryKind, PathItem},
         start::FsInjector,
         state::{GLOBAL, STACK, TASKS, TaskId, sort},
     },
+    utils::probe::{MountTable, ProbeOutcome, probe_path_guarded},
 };
 use crate::{
     config::{GlobalConfig, StashPaneKind},
@@ -50,7 +52,20 @@ use crate::{
     },
 };
 use fist_types::filters::SortOrder;
-use matchmaker::nucleo::{Line, Span};
+use matchmaker::nucleo::{Color, Line, Span, Style};
+
+/// Whether the current mounts-pane visit already reported an empty registry:
+/// the pane repopulates every couple of seconds while current, so an unguarded
+/// toast would never leave the screen. Process-wide rather than thread-local
+/// because populate runs on a blocking worker while the pane entry resets it on
+/// the render thread.
+static MOUNTS_EMPTY_TOASTED: AtomicBool = AtomicBool::new(false);
+
+/// Clear the empty-registry toast guard, so the next populate reports an empty
+/// mounts pane again (called when the pane is entered).
+pub fn reset_mounts_empty_toast() {
+    MOUNTS_EMPTY_TOASTED.store(false, Ordering::Relaxed);
+}
 
 // todo: when do we need be able to restart after STOP
 // todo: lowpri: this is like 1.2 slower than pure fd? Accept input is a bit sluggish? Cache to reduce disk reads?
@@ -399,11 +414,13 @@ impl FsPane {
                 let sort = *sort;
 
                 tokio::spawn(async move {
-                    let mut conn = db().get_conn(DbTable::files).await.elog()?;
-                    let count = Self::push_db_entries(&mut conn, sort, &injector, |e| {
-                        Some(PathItem::new_unchecked(e.path.into()))
-                    })
-                    .await?;
+                    let count =
+                        Self::push_db_entries(DbTable::files, sort, &injector, |e, kind| {
+                            let item = PathItem::new_unchecked(e.path.into());
+                            item.set_kind(kind);
+                            Some(item)
+                        })
+                        .await?;
                     if injector.is_closed() {
                         return Ok(());
                     }
@@ -419,16 +436,16 @@ impl FsPane {
                 let cwd = STACK::_cwd();
 
                 tokio::spawn(async move {
-                    let mut conn = db().get_conn(DbTable::dirs).await.elog()?;
-                    // in atime order the cwd leads the list and is dropped here
-                    let mut skip_cwd = matches!(sort, SortOrder::atime);
-                    let count = Self::push_db_entries(&mut conn, sort, &injector, move |e| {
-                        if std::mem::take(&mut skip_cwd) && e.path == cwd {
-                            return None;
-                        }
-                        Some(PathItem::new_unchecked(e.path.into()))
-                    })
-                    .await?;
+                    let count =
+                        Self::push_db_entries(DbTable::dirs, sort, &injector, move |e, kind| {
+                            if matches!(sort, SortOrder::atime) && e.path == cwd {
+                                return None;
+                            }
+                            let item = PathItem::new_unchecked(e.path.into());
+                            item.set_kind(kind);
+                            Some(item)
+                        })
+                        .await?;
                     if injector.is_closed() {
                         return Ok(());
                     }
@@ -450,15 +467,11 @@ impl FsPane {
                 tokio::spawn(async move {
                     // Transient stashes are in-memory; the other kinds are
                     // db-backed and prune/filter missing paths.
-                    let mut conn = if matches!(kind, StashPaneKind::Transient) {
-                        None
-                    } else {
-                        Some(db().get_conn(DbTable::stashes).await.elog()?)
-                    };
-                    let entries = if let Some(conn) = conn.as_mut() {
-                        conn.get_stash_entries(&stash_name).await.elog()?
-                    } else {
+                    let entries = if matches!(kind, StashPaneKind::Transient) {
                         crate::run::stash::mem_get(&stash_name)
+                    } else {
+                        let mut conn = db().get_conn(DbTable::stashes).await.elog()?;
+                        conn.get_stash_entries(&stash_name).await.elog()?
                     };
                     if entries.is_empty() && toast_on_empty {
                         TOAST::toast_empty();
@@ -469,22 +482,47 @@ impl FsPane {
                     let sort_order = sort::get_sort().order;
                     let inj = injector.clone();
                     let to_prune = spawn_blocking(move || {
+                        let mounts = MountTable::load();
                         let mut to_prune: Vec<AbsPath> = Vec::new();
                         for e in entries {
                             if inj.is_closed() {
                                 return anyhow::Ok(Vec::new());
                             }
-                            if !matches!(kind, StashPaneKind::Transient) && !e.stash.exists() {
-                                match kind {
-                                    StashPaneKind::Prune => {
-                                        to_prune.push(e.stash.clone());
+                            let entry_kind = if matches!(kind, StashPaneKind::Transient) {
+                                match probe_path_guarded(
+                                    &mounts,
+                                    e.stash.as_path(),
+                                    false,
+                                    None,
+                                    &|| inj.is_closed(),
+                                ) {
+                                    ProbeOutcome::Found(k) => k,
+                                    ProbeOutcome::Missing | ProbeOutcome::TimedOut => {
+                                        EntryKind::File
+                                    }
+                                    ProbeOutcome::Cancelled => return anyhow::Ok(Vec::new()),
+                                }
+                            } else {
+                                match probe_path_guarded(
+                                    &mounts,
+                                    e.stash.as_path(),
+                                    false,
+                                    None,
+                                    &|| inj.is_closed(),
+                                ) {
+                                    ProbeOutcome::Found(k) => k,
+                                    ProbeOutcome::Missing => {
+                                        if matches!(kind, StashPaneKind::Prune) {
+                                            to_prune.push(e.stash.clone());
+                                        }
                                         continue;
                                     }
-                                    // Filter hides missing entries
-                                    _ => continue,
+                                    ProbeOutcome::TimedOut => continue,
+                                    ProbeOutcome::Cancelled => return anyhow::Ok(Vec::new()),
                                 }
-                            }
+                            };
                             let mut item = PathItem::new_unchecked(e.stash.into());
+                            item.set_kind(entry_kind);
                             item.tail = Ok([e.tail, String::new()]);
                             sort::store_sort_value(&item, sort_order);
                             inj.push(item)?;
@@ -496,9 +534,8 @@ impl FsPane {
                     if injector.is_closed() {
                         return Ok(());
                     }
-                    if !to_prune.is_empty()
-                        && let Some(conn) = conn.as_mut()
-                    {
+                    if !to_prune.is_empty() && !matches!(kind, StashPaneKind::Transient) {
+                        let mut conn = db().get_conn(DbTable::stashes).await.elog()?;
                         conn.remove_stash_entries(&stash_name, &to_prune)
                             .await
                             .elog()?;
@@ -517,9 +554,10 @@ impl FsPane {
                 let require_icon = cfg.panes.app.require_icon;
                 let is_recaching = !STORE::contains::<RanRecache>();
                 let ret = tokio::spawn(async move {
-                    let mut conn = db().get_conn(DbTable::apps).await.elog()?;
-                    let count = Self::push_db_entries(&mut conn, sort, &injector, |e| {
-                        Some(PathItem::new_app(e))
+                    let count = Self::push_db_entries(DbTable::apps, sort, &injector, |e, kind| {
+                        let item = PathItem::new_app(e);
+                        item.set_kind(kind);
+                        Some(item)
                     })
                     .await?;
                     if injector.is_closed() {
@@ -558,6 +596,72 @@ impl FsPane {
 
                 ret
             }
+            // One row per registry entry, newest first. The status column
+            // draws the glyph from the row's `MountState`; the row id rides
+            // the payload so actions can resolve the registry row.
+            Self::Mounts { .. } => {
+                spawn_blocking(move || {
+                    let rows = MountRegistry::rows_with_state();
+                    if rows.is_empty() {
+                        if crate::mount::discovery::visit_scanned() {
+                            crate::mount::discovery::record_rendered(&rows);
+                            if toast_on_empty && !MOUNTS_EMPTY_TOASTED.swap(true, Ordering::Relaxed)
+                            {
+                                TOAST::msg(
+                                    Span::styled(
+                                        "Nothing mounted",
+                                        Style::new().fg(Color::DarkGray).italic(),
+                                    ),
+                                    true,
+                                );
+                            }
+                        }
+                        return anyhow::Ok(());
+                    }
+                    MOUNTS_EMPTY_TOASTED.store(false, Ordering::Relaxed);
+                    crate::mount::discovery::record_rendered(&rows);
+
+                    for (row, state) in rows {
+                        if injector.is_closed() {
+                            return anyhow::Ok(());
+                        }
+                        // pre-set the kind: the renderer must never stat a
+                        // destination that may be a hung remote mount. Failed
+                        // rows without a live directory keep an empty item path
+                        // so templating/preview fall back to mount info.
+                        let live_failed_extract = row.strategy == MountStrategy::Extract
+                            && state == crate::mount::MountState::Failed
+                            && row.dest.as_deref().is_some_and(crate::unzip::is_live);
+                        let has_path = row.dest.is_some()
+                            && (state != crate::mount::MountState::Failed || live_failed_extract);
+                        let mut item = match &row.dest {
+                            Some(dest) if has_path => {
+                                let item = PathItem::new_unchecked(dest.clone());
+                                item.set_kind(EntryKind::Dir);
+                                item
+                            }
+                            _ => {
+                                let item = PathItem::new_unchecked(PathBuf::new());
+                                item.set_kind(EntryKind::File);
+                                item
+                            }
+                        };
+
+                        if row.strategy == MountStrategy::Custom {
+                            item.tail = Ok([String::new(), row.name]);
+                        } else if !has_path {
+                            let label = row.dest.as_deref().unwrap_or(row.source.as_path());
+                            item.tail = Ok([String::new(), label.to_string_lossy().into_owned()]);
+                        }
+                        item.set_value(row.id);
+                        item.set_mount_state(state);
+                        injector.push(item)?;
+                    }
+
+                    anyhow::Ok(())
+                })
+            }
+
             Self::Nav {
                 cwd,
                 sort,
@@ -601,18 +705,22 @@ impl FsPane {
     }
 
     /// Streams a db-backed pane's rows into its injector as the existence
-    /// filter runs. `make_item` maps each kept row; `None` drops the row
-    /// without stopping the scan. Returns the number of rows accepted.
+    /// filter runs. `make_item` maps each kept row and its probed [`EntryKind`];
+    /// `None` drops the row without stopping the scan. Returns the number of
+    /// rows accepted.
     async fn push_db_entries(
-        conn: &mut Connection,
+        table: DbTable,
         sort: SortOrder,
         injector: &FsInjector,
-        mut make_item: impl FnMut(Entry) -> Option<PathItem> + Send + 'static,
+        mut make_item: impl FnMut(Entry, EntryKind) -> Option<PathItem> + Send + 'static,
     ) -> Result<usize, DbError> {
         let inj = injector.clone();
-        GLOBAL::stream_db_entries(conn, sort, injector, move |e| {
-            make_item(e)
-                .map(|item| inj.push(item).is_ok())
+        GLOBAL::stream_db_entries(table, sort, injector, move |rank, e, kind| {
+            make_item(e, kind)
+                .map(|item| {
+                    item.set_value(rank as u64);
+                    inj.push(item).is_ok()
+                })
                 .unwrap_or(true)
         })
         .await

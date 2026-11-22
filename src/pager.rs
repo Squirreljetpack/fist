@@ -47,21 +47,23 @@ fn configure_pager(pager: &Pager) {
 }
 
 /// Neutralize minus's pre-populated `PostPagerExit` id-1 hook (`process::exit`)
-/// and install id-2 to kill the paged child when the pager is quit early. The
-/// hook only kills; [`page_child`] reaps the child afterwards, which a
-/// take-and-reap in the hook would prevent.
+/// and, when paging a child process, install id-2 to kill it when the pager is
+/// quit early. The hook only kills; [`page_child`] reaps the child afterwards,
+/// which a take-and-reap in the hook would prevent.
 fn configure_hooks(
     pager: &Pager,
-    child: &Arc<Mutex<Option<Child>>>,
+    child: Option<&Arc<Mutex<Option<Child>>>>,
 ) {
     let _ = pager.remove_hook(Hook::PostPagerExit, 1);
     let _ = pager.add_hook(Hook::PostPagerExit, 1, Box::new(|_| {}));
-    let child_hook = Arc::clone(child);
-    let _ = pager.add_hook(
-        Hook::PostPagerExit,
-        2,
-        Box::new(move |_| kill_child(&child_hook)),
-    );
+    if let Some(child) = child {
+        let child_hook = Arc::clone(child);
+        let _ = pager.add_hook(
+            Hook::PostPagerExit,
+            2,
+            Box::new(move |_| kill_child(&child_hook)),
+        );
+    }
 }
 
 /// Kill a still-running child without reaping it, leaving the [`Child`] in
@@ -184,9 +186,7 @@ fn page_tty(
             return Ok(false);
         }
     }
-    if let Some(child) = child {
-        configure_hooks(&pager, &child);
-    }
+    configure_hooks(&pager, child.as_ref());
 
     let pager_for_thread = pager.clone();
     let pager_thread = thread::spawn(move || {

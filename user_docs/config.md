@@ -10,6 +10,7 @@ menu actions have their own files as well.
 | `mm.toml`                  | Columns, previews, TUI layout, overlays, key bindings — see [mm.toml](mm.md). |
 | `lessfilter.toml`          | Preview and handler presets.                                                  |
 | `actions.toml`, `actions/` | Menu actions — see [Menu Actions](menu-actions.md).                           |
+| `mounts.toml`              | Custom mounts for the mounts pane — see [Mounts](#mounts).                    |
 
 The config directory is the platform config directory (`~/.config/fist` on
 Linux). An existing `~/.config/fist` is preferred on every platform, even
@@ -99,6 +100,33 @@ common fields. The first three add:
 | `app`   | `require_icon`         | bool           | `true` on macOS | Only list applications whose icon can be resolved. |
 | `files` | `default_sort`         | sort order     | none            | Initial sort.                                      |
 | `dirs`  | `default_sort`         | sort order     | none            | Initial sort.                                      |
+
+### Mounts
+
+`[panes.mounts]` configures the mounts pane (`prompt`, `prompt_style`,
+`show_preview`, `lock_prompt`, `preview_layout_index`).
+
+Custom mounts live in `mounts.toml`, keyed at top level by mount name:
+
+```toml
+[nas]
+target = "findmnt -rn -o TARGET /mnt/nas || true"
+mount = "mount /mnt/nas"
+unmount = "umount /mnt/nas"
+cleanup = false
+```
+
+Each entry defines one mount made by shell commands:
+
+| Key             | Type   | Default | Meaning                                                                            |
+| --------------- | ------ | ------- | ---------------------------------------------------------------------------------- |
+| `target`        | string | `""`    | Command printing the mount point on stdout; no output means the mount is inactive. |
+| `mount`         | string | `""`    | Command that mounts it, run on `Remount` or when advancing an inactive row.        |
+| `unmount`       | string | `""`    | Command that unmounts it, run on `Trash`.                                          |
+| `force_unmount` | string | `""`    | Command that force-unmounts it, run on `Delete` (unsupported when empty).          |
+| `cleanup`       | bool   | `false` | Run `unmount` on exit when this session ran the `mount` command.                   |
+
+Commands run using your active shell (`$SHELL -c` on Unix; PowerShell / `cmd.exe` on Windows). `mount` and `unmount` run in the foreground terminal so interactive prompts (such as `sudo`) work directly, while `target` probes run in the background with a two-second timeout and must print full paths. A configured mount is listed as soon as `fs` starts — `Inactive` until a discovery pass resolves its target, which runs while the mounts pane is open — and a target that no longer exists leaves its row failed and retryable.
 
 ### Stashes
 

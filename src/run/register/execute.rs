@@ -41,6 +41,9 @@ pub enum ExecutionMode {
     ExecuteWait = 11,
     /// Wait for the menu action's Lua command and prompt for Enter before the TUI is redrawn.
     MenuActionWait = 12,
+    /// Run a custom mount or unmount command in the foreground terminal while
+    /// the TUI is suspended.
+    CustomMount = 13,
 }
 
 impl ExecutionMode {
@@ -262,7 +265,8 @@ pub(super) fn build_exec_command(
         | ExecutionMode::MenuAction
         | ExecutionMode::MenuActionWait
         | ExecutionMode::LuaCommandPaged
-        | ExecutionMode::Help => {
+        | ExecutionMode::Help
+        | ExecutionMode::CustomMount => {
             return None;
         }
     }

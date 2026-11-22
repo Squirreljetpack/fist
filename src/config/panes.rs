@@ -19,6 +19,7 @@ pub struct PanesConfig {
     pub search: SearchPaneSettings,
     pub custom: PaneSettings,
     pub stashes: StashPaneSettings,
+    pub mounts: MountPaneSettings,
 }
 
 // enter prompt by default because it is less surprising
@@ -45,6 +46,7 @@ impl Default for PanesConfig {
                 ..Default::default()
             },
             stashes: StashPaneSettings::default(),
+            mounts: MountPaneSettings::default(),
         }
     }
 }
@@ -442,6 +444,21 @@ impl Default for AppPaneSettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MountPaneSettings {
+    /// Input prompt
+    pub prompt: Option<String>,
+    /// Style of the input prompt
+    pub prompt_style: Option<StyleSetting>,
+    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    pub show_preview: Option<ShowCondition>,
+    #[serde(default = "default_never")]
+    pub lock_prompt: When,
+    /// Default preview layout index for this pane
+    pub preview_layout_index: u8,
+}
+
 // -------------------------------------------------------------------
 
 impl PanesConfig {
@@ -463,6 +480,7 @@ impl PanesConfig {
                     .clone()
                     .unwrap_or_else(|| format!("{stash_name}> ")),
             ),
+            FsPane::Mounts { .. } => self.mounts.prompt.clone(),
         }
     }
 
@@ -479,6 +497,7 @@ impl PanesConfig {
             FsPane::Nav { .. } => self.nav.prompt_style,
             FsPane::Search { .. } => self.search.prompt_style,
             FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).prompt_style,
+            FsPane::Mounts { .. } => self.mounts.prompt_style,
         }
     }
 
@@ -495,6 +514,7 @@ impl PanesConfig {
             FsPane::Nav { .. } => self.nav.lock_prompt,
             FsPane::Search { .. } => self.search.lock_prompt,
             FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).lock_prompt,
+            FsPane::Mounts { .. } => self.mounts.lock_prompt,
         }
     }
 
@@ -511,6 +531,7 @@ impl PanesConfig {
             FsPane::Nav { .. } => self.nav.show_preview,
             FsPane::Search { .. } => self.search.show_preview,
             FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).show_preview,
+            FsPane::Mounts { .. } => self.mounts.show_preview,
         }
     }
 
@@ -524,7 +545,8 @@ impl PanesConfig {
             | FsPane::Apps { .. }
             | FsPane::Files { .. }
             | FsPane::Folders { .. }
-            | FsPane::Stash { .. } => None,
+            | FsPane::Stash { .. }
+            | FsPane::Mounts { .. } => None,
             FsPane::Find { .. } => self.find.default_visibility,
             FsPane::Nav { .. } => self.nav.default_visibility,
             FsPane::Search { .. } => self.search.default_visibility,
@@ -559,6 +581,7 @@ impl PanesConfig {
             FsPane::Nav { .. } => self.nav.preview_layout_index,
             FsPane::Search { .. } => self.search.preview_layout_index,
             FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).preview_layout_index,
+            FsPane::Mounts { .. } => self.mounts.preview_layout_index,
         }
     }
 

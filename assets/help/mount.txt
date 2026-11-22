@@ -1,15 +1,16 @@
 F:st — Mounts
 =============
 
-The mounts picker lists every directory this process made navigable —
-mounted volumes and extractions — most recent first, with the image or
-archive path in the source column.
+The mounts pane lists discovered volumes and configured mounts in two
+columns: the mount name and its status.
 
-Enter visits the highlighted entry. Delete (or shift-delete) unmounts the
-highlighted volume, or stops tracking the extraction (preview directories
-are removed with the per-process extraction root on exit, destinations
-chosen through the extract menu are left alone). An entry whose directory
-is gone is reported and dropped from the registry.
+Status markers
+--------------
+- ● Mounted
+- ● Pending
+- ● Failed
+- ● Unresponsive
+- ○ Inactive
 
 Keys
 ----
@@ -17,8 +18,16 @@ Keys
 |--------|------|-------------|
 | Up(1) | | move up |
 | Down(1) | | move down |
-| Accept | | visit the highlighted entry |
-| Trash | | unmount the volume, or forget the extraction |
-| Delete | | unmount the volume, or forget the extraction |
+| Advance | | enter a mounted row (or partial extraction dir) inside f:st; retries inactive or failed rows |
+| Parent | | leave the mounts pane |
+| Accept | | open or print the destination of a mounted row; retries inactive or failed rows without exiting |
+| LFPaged(Extended) | | page the contents of a mounted directory |
+| Lessfilter(Open) | | open the destination of a mounted row through lessfilter |
+| Lessfilter(Edit) | | edit or open the destination directory in your editor |
+| Remount | | retry the mount of the highlighted row in place |
+| ReloadMounts | | run a discovery pass now; the highlighted row stays under the cursor |
+| Trash | | graceful unmount; removes dead rows |
+| Delete | | force unmount: reclaims stuck loop devices by source and lazy-unmounts busy external or remote volumes; removes dead rows |
+| ShowMounts | | close or toggle the mounts pane |
 | Help | | show this document |
-| Quit(1) | | close the picker |
+| Quit(1) | | exit |

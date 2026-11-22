@@ -100,12 +100,14 @@ fn tick(
         mirror(&item.status, &snap);
         match snap.state {
             TaskState::Pending | TaskState::Started => {}
-            TaskState::CompleteOk => finalize(item, QueueItemState::CompleteOk, |item| {
-                maybe_bump_dest(item);
-                if let Some(first) = item.src.first() {
-                    TOAST::push(ToastStyle::Success, "Complete", [short_display(first)]);
-                }
-            }),
+            TaskState::CompleteOk => {
+                finalize(item, QueueItemState::CompleteOk, String::new(), |item| {
+                    maybe_bump_dest(item);
+                    if let Some(first) = item.src.first() {
+                        TOAST::push(ToastStyle::Success, "Complete", [short_display(first)]);
+                    }
+                })
+            }
             TaskState::CompleteErr | TaskState::Canceled => {
                 let why = scheduler().fail_reason(id).unwrap_or_else(|| {
                     if snap.state == TaskState::Canceled {
@@ -116,7 +118,7 @@ fn tick(
                         "task failed".to_string()
                     }
                 });
-                finalize(item, QueueItemState::CompleteErr, |item| {
+                finalize(item, QueueItemState::CompleteErr, why.clone(), |item| {
                     if let Some(first) = item.src.first() {
                         TOAST::push(ToastStyle::Error, "Failed", [short_display(first)]);
                     }
@@ -189,6 +191,7 @@ fn mirror(
 fn finalize(
     item: &mut QueueItem,
     target: QueueItemState,
+    error: String,
     announce: impl FnOnce(&QueueItem),
 ) {
     if item
@@ -205,7 +208,7 @@ fn finalize(
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .push(item.clone());
     if item.kind == "extract" {
-        register_extraction(item, target);
+        register_extraction(item, target, error);
         if target == QueueItemState::CompleteErr {
             TOAST::notice(ToastStyle::Error, "Extraction failed");
         }
@@ -217,12 +220,13 @@ fn finalize(
 }
 
 /// Record the finished extraction in the mount registry: that is what makes it
-/// enterable (and visible in the mounts picker) once its contents are settled.
+/// enterable (and visible in the mounts pane) once its contents are settled.
 /// `data` carries the destination directory. The per-process extraction root
 /// is removed as a whole on exit, so no row claims cleanup.
 fn register_extraction(
     item: &QueueItem,
     target: QueueItemState,
+    error: String,
 ) {
     let Some(source) = item.src.first() else {
         return;
@@ -232,11 +236,12 @@ fn register_extraction(
     } else {
         crate::mount::MountStatus::Failed
     };
-    crate::mount::MountRegistry::register(crate::mount::MountRow::extraction(
-        source.inner(),
+    crate::mount::flight::complete_extract(
+        &source.inner(),
         PathBuf::from(item.data.as_os_str()),
         status,
-    ));
+        error,
+    );
 }
 
 fn percent_u8(snap: &fist_copy::TaskSnapshot) -> u8 {

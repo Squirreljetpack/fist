@@ -192,6 +192,11 @@ pub fn sync_mode() {
             pane.mode().to_string()
         }
     });
+    // the pane stack is thread-local: publish mounts-pane visibility so the
+    // discovery task wakes on entry and parks on exit
+    crate::mount::discovery::set_pane_active(STACK::with_current(|p| {
+        matches!(p, FsPane::Mounts { .. })
+    }));
     GLOBAL::send_bind(BindDirective::SetMode(mode));
 }
 
@@ -313,7 +318,7 @@ pub fn fs_post_reload(state: &mut MMState<'_>) {
                 // restore non-rg settings
                 {
                     let r = &mut state.picker_ui.results;
-                    // todo: save and restore
+                    r.config.right_align_last = !matches!(pane, FsPane::Mounts { .. });
                     r.config.separator = Default::default();
                     r.config.stacked_columns = false;
 

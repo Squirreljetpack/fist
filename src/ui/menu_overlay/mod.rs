@@ -567,6 +567,10 @@ mod tests {
             full.apply(partial);
             config.frame = Ok(full);
         }
+        // tall enough for every builtin item: which items are enabled depends
+        // on process-global state (the mount registry among it), and a clipped
+        // list would hide the label a test asserts on
+        config.min_height = 20;
         config
     }
 

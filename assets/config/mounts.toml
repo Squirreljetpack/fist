@@ -1,0 +1,17 @@
+# Custom mount definitions for the Mounts pane (`ShowMounts`), keyed by name.
+#
+# Each entry defines shell commands run under `/bin/sh -c`:
+# - `target`: prints the full active mount path on stdout (2s timeout);
+#             prints nothing when inactive.
+# - `mount`: command run on `Remount` / retry (`Accept` or `Advance` on Inactive).
+# - `unmount`: command run on `Trash`.
+# - `force_unmount`: command run on `Delete`; when empty, force unmount is unsupported.
+# - `cleanup`: when true, `unmount` runs on `fs` exit if this session mounted it.
+#
+# Example:
+# [nas]
+# target = "findmnt -rn -o TARGET /mnt/nas || true"
+# mount = "mount /mnt/nas"
+# unmount = "umount /mnt/nas"
+# force_unmount = "umount -l /mnt/nas"
+# cleanup = false

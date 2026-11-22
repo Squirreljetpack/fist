@@ -96,6 +96,12 @@ impl FsMatchmaker {
     /// (no discriminant = [`ExecutionMode::Normal`]). Waits for the child.
     pub fn register_execute_handler(&mut self) {
         self.register_interrupt_handler(Interrupt::Execute, move |state| {
+            if state.discriminant_payload == Some(ExecutionMode::CustomMount.discriminant()) {
+                state.discriminant_payload.take();
+                state.clear_interrupt();
+                crate::run::mounts::run_custom_fg();
+                return;
+            }
             if state.payload().is_empty() {
                 return;
             }

@@ -28,6 +28,9 @@ fs_status_template = '''
 {red:query: {}} \s\m/\t
 '''
 
+[panes.mounts]
+prompt = "⏏ > "
+
 ### STYLES ####
 #
 [styles]

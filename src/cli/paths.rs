@@ -138,3 +138,8 @@ expr_as_path_fn!(actions_path, config_dir().join("actions.dev.toml"));
 expr_as_path_fn!(actions_path, config_dir().join("actions.toml"));
 
 expr_as_path_fn!(actions_dir, config_dir().join("actions"));
+
+#[cfg(debug_assertions)]
+expr_as_path_fn!(mounts_path, config_dir().join("mounts.dev.toml"));
+#[cfg(not(debug_assertions))]
+expr_as_path_fn!(mounts_path, config_dir().join("mounts.toml"));

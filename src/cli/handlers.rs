@@ -24,7 +24,7 @@ use super::{
     mm_::mm_get,
     paths::{
         __cwd, actions_dir, actions_path, config_path, current_exe, lessfilter_cfg_path,
-        mm_cfg_path,
+        mm_cfg_path, mounts_path,
     },
 };
 use crate::{
@@ -752,6 +752,7 @@ async fn handle_tools(
                 lessfilter_cfg_path(),
                 actions_path(),
                 actions_dir(),
+                mounts_path(),
                 verbosity,
             );
             exit(code)

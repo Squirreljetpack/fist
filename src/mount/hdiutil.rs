@@ -24,7 +24,7 @@ use cba::broc::has;
 /// Extensions [`supported`] accepts; `hdiutil` treats all of them as disk
 /// images and mounts them if the filesystem inside is one macOS knows.
 #[cfg(any(target_os = "macos", test))]
-fn is_image_extension(path: &Path) -> bool {
+pub(super) fn is_image_extension(path: &Path) -> bool {
     const EXTENSIONS: [&str; 6] = ["dmg", "iso", "img", "image", "cdr", "toast"];
 
     path.extension().is_some_and(|ext| {
@@ -76,19 +76,118 @@ pub fn attached_at(source: &Path) -> Option<Vec<PathBuf>> {
     mount_points_from_info(&report, source)
 }
 
-/// Detaches the filesystem mounted at `mount_point`.
+/// Detaches `mount_point`, or, with `force`, the image at `source`, reporting
+/// whether there was anything to detach.
+///
+/// A mount point that is still there names the volume to detach. Forcing also
+/// covers a row whose mount points are gone: `hdiutil info` still names the
+/// whole disks of the image behind `source`, and detaching those frees the
+/// image.
 #[cfg(target_os = "macos")]
-pub fn detach(mount_point: &Path) -> Result<(), String> {
-    let output = hdiutil()
-        .args(["detach", "-quiet"])
-        .arg(mount_point)
-        .output()
-        .map_err(|err| format!("hdiutil: {err}"))?;
+pub fn detach_row(
+    mount_point: Option<&Path>,
+    source: &Path,
+    force: bool,
+) -> Result<bool, String> {
+    if let Some(mount_point) = mount_point {
+        match detach_point(mount_point, force) {
+            Ok(()) => return Ok(true),
+            Err(err) if !force => {
+                return if not_mounted(&err) {
+                    Ok(false)
+                } else {
+                    Err(err)
+                };
+            }
+            Err(_) => {}
+        }
+    }
 
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(failure(&output))
+    if !force {
+        return Ok(false);
+    }
+
+    let entries = run(hdiutil().args(["info", "-plist"]))
+        .map(|report| dev_entries_for_source(&report, source))
+        .unwrap_or_default();
+    let disks = whole_disks(&entries);
+    if disks.is_empty() {
+        return Ok(false);
+    }
+
+    for disk in disks {
+        run(hdiutil().args(["detach", "-force", "-quiet"]).arg(&disk))?;
+    }
+    Ok(true)
+}
+
+/// Every attached image with its mount points, in report order; an image
+/// without a mounted volume is left out.
+#[cfg(target_os = "macos")]
+pub fn all_attached_images() -> Vec<(PathBuf, Vec<PathBuf>)> {
+    run(hdiutil().args(["info", "-plist"]))
+        .map(|report| all_images_from_info(&report))
+        .unwrap_or_default()
+}
+
+/// The whole disks of the external devices `diskutil` reports, as `/dev/disk*`
+/// device paths.
+#[cfg(target_os = "macos")]
+pub fn external_devices() -> Vec<PathBuf> {
+    run(diskutil().args(["list", "-plist", "external"]))
+        .map(|report| parse_diskutil_whole_disks(&report))
+        .unwrap_or_default()
+}
+
+/// Mounts the filesystem on the external `device` and returns the mount point
+/// `diskutil` chose.
+#[cfg(target_os = "macos")]
+pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, String> {
+    run(diskutil().arg("mount").arg(device))?;
+
+    let report = run(diskutil().args(["info", "-plist"]).arg(device))?;
+    let point = report
+        .split("<key>MountPoint</key>")
+        .nth(1)
+        .and_then(plist_string)
+        .filter(|point| !point.is_empty());
+
+    match point {
+        Some(point) => Ok(vec![PathBuf::from(point)]),
+        None => Err(format!("diskutil mounted nothing for {}", device.display())),
+    }
+}
+
+/// Unmounts the filesystem at `mount_point`, which belongs to an external
+/// device rather than to an image this backend attached.
+#[cfg(target_os = "macos")]
+pub fn unmount_external(
+    mount_point: &Path,
+    force: bool,
+) -> Result<bool, String> {
+    unmount_point(mount_point, force)
+}
+
+/// Unmounts the filesystem at `mount_point`, which belongs to a remote or FUSE
+/// mount rather than to a local device: `diskutil` first, then a forced
+/// `umount` for what `diskutil` does not manage.
+#[cfg(target_os = "macos")]
+pub fn unmount_remote(
+    mount_point: &Path,
+    force: bool,
+) -> Result<bool, String> {
+    match unmount_point(mount_point, force) {
+        Ok(unmounted) => Ok(unmounted),
+        Err(_) if force => {
+            let mut umount = command("umount");
+            umount.arg("-f").arg(mount_point);
+            match run(&mut umount) {
+                Ok(_) => Ok(true),
+                Err(err) if not_mounted(&err) => Ok(false),
+                Err(err) => Err(err),
+            }
+        }
+        Err(err) => Err(err),
     }
 }
 
@@ -115,6 +214,121 @@ fn failure(output: &std::process::Output) -> String {
         .to_string()
 }
 
+/// `diskutil` with stdin closed: it never needs an answer either.
+#[cfg(target_os = "macos")]
+fn diskutil() -> std::process::Command {
+    let mut diskutil = std::process::Command::new("diskutil");
+    diskutil.stdin(std::process::Stdio::null());
+    diskutil
+}
+
+/// An arbitrary tool with stdin closed, so a prompt cannot read the terminal.
+#[cfg(target_os = "macos")]
+fn command(program: &str) -> std::process::Command {
+    let mut command = std::process::Command::new(program);
+    command.stdin(std::process::Stdio::null());
+    command
+}
+
+/// Runs `command` and returns its stdout, or its first diagnostic line.
+#[cfg(target_os = "macos")]
+fn run(command: &mut std::process::Command) -> Result<String, String> {
+    let output = command
+        .output()
+        .map_err(|err| format!("{}: {err}", command.get_program().to_string_lossy()))?;
+
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
+    Err(failure(&output))
+}
+
+/// Detaches the volume at `mount_point`, forcibly when asked.
+#[cfg(target_os = "macos")]
+fn detach_point(
+    mount_point: &Path,
+    force: bool,
+) -> Result<(), String> {
+    let mut detach = hdiutil();
+    detach.arg("detach");
+    if force {
+        detach.arg("-force");
+    }
+    detach.arg("-quiet").arg(mount_point);
+    run(&mut detach)?;
+    Ok(())
+}
+
+/// Unmounts `mount_point` through `diskutil`, reporting whether there was
+/// anything mounted there.
+#[cfg(target_os = "macos")]
+fn unmount_point(
+    mount_point: &Path,
+    force: bool,
+) -> Result<bool, String> {
+    let mut unmount = diskutil();
+    unmount.arg("unmount");
+    if force {
+        unmount.arg("force");
+    }
+    unmount.arg(mount_point);
+
+    match run(&mut unmount) {
+        Ok(_) => Ok(true),
+        Err(err) if not_mounted(&err) => Ok(false),
+        Err(err) => Err(err),
+    }
+}
+
+/// Whether a tool's complaint means the volume was not mounted or attached at
+/// all.
+#[cfg(target_os = "macos")]
+fn not_mounted(error: &str) -> bool {
+    let error = error.to_ascii_lowercase();
+    [
+        "not mounted",
+        "no such file",
+        "unable to find disk",
+        "could not find disk",
+    ]
+    .iter()
+    .any(|hint| error.contains(hint))
+}
+
+/// The whole disks behind `entries`, deduplicated: `/dev/disk4s2` names a slice
+/// of `/dev/disk4`, and detaching the disk takes all its slices down.
+#[cfg(target_os = "macos")]
+fn whole_disks(entries: &[PathBuf]) -> Vec<PathBuf> {
+    let mut disks: Vec<PathBuf> = Vec::new();
+    for disk in entries.iter().map(|entry| whole_disk(entry)) {
+        if !disks.contains(&disk) {
+            disks.push(disk);
+        }
+    }
+    disks
+}
+
+/// The whole disk a `dev-entry` belongs to, itself when it already names one.
+#[cfg(target_os = "macos")]
+fn whole_disk(entry: &Path) -> PathBuf {
+    let Some(name) = entry.file_name().and_then(|name| name.to_str()) else {
+        return entry.to_path_buf();
+    };
+    let Some(rest) = name.strip_prefix("disk") else {
+        return entry.to_path_buf();
+    };
+
+    match rest.split_once('s') {
+        // a slice, i.e. `disk4s2`, whose disk is `disk4`
+        Some((disk, slice))
+            if !slice.is_empty() && slice.bytes().all(|byte| byte.is_ascii_digit()) =>
+        {
+            Path::new("/dev").join(format!("disk{disk}"))
+        }
+        _ => entry.to_path_buf(),
+    }
+}
+
 /// Every `mount-point` in `hdiutil attach`'s report, in report order: one per
 /// mounted volume, so a single-volume image yields one.
 #[cfg(any(target_os = "macos", test))]
@@ -129,7 +343,8 @@ fn mount_points_from_plist(report: &str) -> Vec<PathBuf> {
 
 /// The mount points of the already-attached `source` in `hdiutil info`'s
 /// report. The entries of one image precede the next `image-path`, so the
-/// `mount-point`s after a matching `image-path` belong to that image.
+/// `mount-point`s after a matching `image-path` belong to that image; an
+/// attached but unmounted image reports an empty one.
 #[cfg(any(target_os = "macos", test))]
 fn mount_points_from_info(
     report: &str,
@@ -140,11 +355,85 @@ fn mount_points_from_info(
             continue;
         };
         if same_image(Path::new(&path), source) {
-            let points = mount_points_from_plist(image);
+            let points: Vec<PathBuf> = mount_points_from_plist(image)
+                .into_iter()
+                .filter(|point| !point.as_os_str().is_empty())
+                .collect();
             return (!points.is_empty()).then_some(points);
         }
     }
     None
+}
+
+/// Every attached image and its mount points, in report order; an image
+/// without a mounted volume has nothing to show and is left out.
+#[cfg(any(target_os = "macos", test))]
+fn all_images_from_info(report: &str) -> Vec<(PathBuf, Vec<PathBuf>)> {
+    report
+        .split("<key>image-path</key>")
+        .skip(1)
+        .filter_map(|image| {
+            let path = PathBuf::from(plist_string(image)?);
+            let points: Vec<PathBuf> = mount_points_from_plist(image)
+                .into_iter()
+                .filter(|point| !point.as_os_str().is_empty())
+                .collect();
+            (!points.is_empty()).then_some((path, points))
+        })
+        .collect()
+}
+
+/// The `dev-entry` device nodes of the attached `source` in `hdiutil info`'s
+/// report, for detaching an image whose mount points are already gone.
+#[cfg(any(target_os = "macos", test))]
+fn dev_entries_for_source(
+    report: &str,
+    source: &Path,
+) -> Vec<PathBuf> {
+    let mut entries = Vec::new();
+    for image in report.split("<key>image-path</key>").skip(1) {
+        let Some(path) = plist_string(image) else {
+            continue;
+        };
+        if same_image(Path::new(&path), source) {
+            entries.extend(dev_entries(image));
+        }
+    }
+    entries
+}
+
+/// Every `dev-entry` of a plist fragment, in report order.
+#[cfg(any(target_os = "macos", test))]
+fn dev_entries(fragment: &str) -> Vec<PathBuf> {
+    fragment
+        .split("<key>dev-entry</key>")
+        .skip(1)
+        .filter_map(plist_string)
+        .map(PathBuf::from)
+        .filter(|entry| !entry.as_os_str().is_empty())
+        .collect()
+}
+
+/// The external whole disks of a `diskutil list -plist external` report, as
+/// `/dev/disk*` device paths.
+#[cfg(any(target_os = "macos", test))]
+fn parse_diskutil_whole_disks(plist: &str) -> Vec<PathBuf> {
+    let Some((_, tail)) = plist.split_once("<key>WholeDisks</key>") else {
+        return Vec::new();
+    };
+    let Some((_, tail)) = tail.split_once("<array>") else {
+        return Vec::new();
+    };
+    let whole = tail.split_once("</array>").map_or(tail, |(whole, _)| whole);
+
+    whole
+        .split("<string>")
+        .skip(1)
+        .filter_map(|fragment| fragment.split_once("</string>"))
+        .map(|(disk, _)| unescape_xml(disk))
+        .filter(|disk| !disk.is_empty())
+        .map(|disk| Path::new("/dev").join(disk))
+        .collect()
 }
 
 /// Whether a reported image path names `source`, directly or resolved.
@@ -275,6 +564,8 @@ mod tests {
 				<dict>
 					<key>dev-entry</key>
 					<string>/dev/disk6</string>
+					<key>mount-point</key>
+					<string></string>
 				</dict>
 			</array>
 		</dict>
@@ -313,5 +604,171 @@ mod tests {
     fn xml_entities_decode_ampersands_last() {
         assert_eq!(unescape_xml("a &amp;lt; b"), "a &lt; b");
         assert_eq!(unescape_xml("plain"), "plain");
+    }
+
+    #[test]
+    fn info_report_lists_every_attached_image() {
+        let report = r#"<plist version="1.0">
+<dict>
+	<key>images</key>
+	<array>
+		<dict>
+			<key>image-path</key>
+			<string>/Users/me/Tools.dmg</string>
+			<key>system-entities</key>
+			<array>
+				<dict>
+					<key>dev-entry</key>
+					<string>/dev/disk4s1</string>
+					<key>mount-point</key>
+					<string>/Volumes/Tools</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>image-path</key>
+			<string>/Users/me/ejected.dmg</string>
+			<key>system-entities</key>
+			<array>
+				<dict>
+					<key>dev-entry</key>
+					<string>/dev/disk5</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>image-path</key>
+			<string>/Users/me/Two &amp; More.dmg</string>
+			<key>system-entities</key>
+			<array>
+				<dict>
+					<key>dev-entry</key>
+					<string>/dev/disk6s1</string>
+					<key>mount-point</key>
+					<string>/Volumes/First</string>
+				</dict>
+				<dict>
+					<key>dev-entry</key>
+					<string>/dev/disk6s2</string>
+					<key>mount-point</key>
+					<string>/Volumes/Second</string>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
+"#;
+
+        assert_eq!(
+            all_images_from_info(report),
+            vec![
+                (
+                    PathBuf::from("/Users/me/Tools.dmg"),
+                    vec![PathBuf::from("/Volumes/Tools")],
+                ),
+                (
+                    PathBuf::from("/Users/me/Two & More.dmg"),
+                    vec![
+                        PathBuf::from("/Volumes/First"),
+                        PathBuf::from("/Volumes/Second"),
+                    ],
+                ),
+            ]
+        );
+        assert!(all_images_from_info("<plist><dict/></plist>").is_empty());
+    }
+
+    #[test]
+    fn image_dev_entries_are_found_by_source() {
+        let report = r#"<plist version="1.0">
+<dict>
+	<key>images</key>
+	<array>
+		<dict>
+			<key>image-path</key>
+			<string>/Users/me/Tools.dmg</string>
+			<key>system-entities</key>
+			<array>
+				<dict>
+					<key>dev-entry</key>
+					<string>/dev/disk4</string>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>image-path</key>
+			<string>/Users/me/Two.dmg</string>
+			<key>system-entities</key>
+			<array>
+				<dict>
+					<key>dev-entry</key>
+					<string>/dev/disk5s1</string>
+				</dict>
+				<dict>
+					<key>dev-entry</key>
+					<string>/dev/disk5s2</string>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
+"#;
+
+        assert_eq!(
+            dev_entries_for_source(report, Path::new("/Users/me/Two.dmg")),
+            vec![PathBuf::from("/dev/disk5s1"), PathBuf::from("/dev/disk5s2"),]
+        );
+        assert_eq!(
+            dev_entries_for_source(report, Path::new("/Users/me/Tools.dmg")),
+            vec![PathBuf::from("/dev/disk4")]
+        );
+        assert!(dev_entries_for_source(report, Path::new("/Users/me/absent.dmg")).is_empty());
+    }
+
+    #[test]
+    fn external_whole_disks_are_read_from_diskutil() {
+        let plist = r#"<plist version="1.0">
+<dict>
+	<key>AllDisks</key>
+	<array>
+		<string>disk2</string>
+		<string>disk2s1</string>
+	</array>
+	<key>AllDisksAndPartitions</key>
+	<array>
+		<dict>
+			<key>DeviceIdentifier</key>
+			<string>disk2</string>
+			<key>Partitions</key>
+			<array>
+				<dict>
+					<key>DeviceIdentifier</key>
+					<string>disk2s1</string>
+				</dict>
+			</array>
+		</dict>
+	</array>
+	<key>VolumesFromDisks</key>
+	<array/>
+	<key>WholeDisks</key>
+	<array>
+		<string>disk2</string>
+		<string>disk3</string>
+	</array>
+</dict>
+</plist>
+"#;
+
+        assert_eq!(
+            parse_diskutil_whole_disks(plist),
+            vec![PathBuf::from("/dev/disk2"), PathBuf::from("/dev/disk3")]
+        );
+        assert!(parse_diskutil_whole_disks("<plist><dict/></plist>").is_empty());
+        assert!(
+            parse_diskutil_whole_disks("<plist><dict><key>WholeDisks</key><array/></dict></plist>")
+                .is_empty()
+        );
     }
 }

@@ -124,3 +124,22 @@ Status/footer/help lines are matchmaker display templates (`\m`, `\t`,
   literal `{}` to a program, escape it: `\{`…`}`.
 - Unmatched or nested `{` is emitted literally, as is any spec that does not
   parse.
+
+## Missing destinations
+
+An item whose path is empty, or whose mount is not live (an inactive, pending
+or unresponsive mounts-pane row), has no destination to hand to a command. A
+path-referencing placeholder on such an item fails the whole template: `render`
+returns the empty string instead of splicing nothing into the command around
+it, so a preview like `lessfilter --preview {}` is never run as
+`lessfilter --preview`.
+
+- `{}`, `S:E`, `S=E`, `S~E` abort the template when the current item has no
+  live destination.
+- `{+}`, `S+E` keep only the selected items that have one, and abort the
+  template when none remain. Falling back to the current item applies the same
+  filter.
+- Non-path placeholders (`{t}`, `{#}`, `{+t}`, `{+#}`, `S.E`) never abort.
+
+The mounts pane turns the empty result into a structured info preview of the
+row instead of running a command.

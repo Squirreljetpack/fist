@@ -26,8 +26,9 @@ use crate::{
     abspath::AbsPath,
     cli::paths::__unzip,
     run::{
+        item::short_display,
         queue::{QUEUE, QUEUE_STATE, scheduler},
-        state::GLOBAL,
+        state::{GLOBAL, TOAST, ToastStyle},
     },
     watcher::WatcherMessage,
 };
@@ -119,13 +120,45 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
         let _ = std::fs::remove_dir(&dest);
         return Err("extraction engine is shutting down".to_string());
     }
+    crate::mount::flight::begin_extract(&source, &dest);
     Ok(Some(AbsPath::new_unchecked(dest)))
 }
 
-/// Nothing to undo: preview directories are removed with the root on exit, and
-/// user-chosen destinations belong to the user.
-pub fn unmount(_dest: &Path) -> Result<(), String> {
+/// Retry the extraction of `source` without navigating: the mounts pane's
+/// refresh shows the outcome.
+pub fn remount(source: &Path) -> Result<(), String> {
+    TOAST::notice(
+        ToastStyle::Info,
+        format!("Remounting: {}", short_display(source).content),
+    );
+    mount(&AbsPath::new_unchecked(source))?;
     Ok(())
+}
+
+/// Undo the materialization of an extraction row: cancel the running
+/// extraction, and remove the preview directory when `dest` is one of ours.
+/// User-chosen destinations outside [`root`] are never removed.
+pub fn unmount(
+    dest: Option<&Path>,
+    source: &Path,
+    _force: bool,
+) -> Result<bool, String> {
+    // If an extraction is actively running, cancel only — removing its
+    // workdir immediately races the still-running extractor thread.
+    if cancel(source) {
+        return Ok(true);
+    }
+
+    let removed = match dest {
+        Some(dest) if dest.starts_with(root()) => match std::fs::remove_dir_all(dest) {
+            Ok(()) => true,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => false,
+            Err(err) => return Err(format!("cannot remove {}: {err}", dest.display())),
+        },
+        _ => false,
+    };
+
+    Ok(removed)
 }
 
 /// Whether `dest` still holds an extraction.
@@ -197,7 +230,9 @@ pub fn cancel(path: &Path) -> bool {
 fn running(
     probe: impl Fn(&crate::run::queue::QueueItem) -> bool
 ) -> Option<crate::run::queue::QueueItem> {
-    let state = QUEUE_STATE.lock().unwrap();
+    let state = QUEUE_STATE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     state
         .shared
         .iter()

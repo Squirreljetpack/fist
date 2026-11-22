@@ -15,9 +15,9 @@ use matchmaker::{
 
 use crate::{
     config::GlobalConfig,
-    db::{Connection, Pool},
+    db::{DbTable, Pool},
     errors::DbError,
-    run::{FsAction, pane::FsPane},
+    run::{FsAction, item::EntryKind, pane::FsPane},
     watcher::{WatcherMessage, WatcherSender},
 };
 use fist_types::filters::SortOrder;
@@ -130,20 +130,33 @@ pub fn db() -> &'static Pool {
     DB.get().expect("GLOBAL::init not called")
 }
 
-/// Table rows for a db-backed pane, handed to `on_entry` one at a time as the
-/// existence filter runs (see [`Connection::get_entries_while`]). The scan
-/// stops as soon as the pane's injector is closed or `on_entry` says so.
+/// Table rows for a db-backed pane, handed to `on_entry` along with their
+/// SQL rank (`0..`) and probed [`EntryKind`] as the existence filter runs.
+/// Local entries stream first while non-local mounts probe asynchronously.
+/// The SQLite connection is released before any filesystem probe runs, and the
+/// scan stops as soon as the pane's injector is closed or `on_entry` says so.
 /// Returns the number of rows `on_entry` accepted.
 pub async fn stream_db_entries(
-    conn: &mut Connection,
+    table: DbTable,
     sort: SortOrder,
     injector: &crate::run::start::FsInjector,
-    mut on_entry: impl FnMut(crate::db::Entry) -> bool + Send + 'static,
+    on_entry: impl FnMut(usize, crate::db::Entry, EntryKind) -> bool + Send + 'static,
 ) -> Result<usize, DbError> {
-    let config = DB_FILTER.get().expect("DB_FILTER not initialized");
+    let config = DB_FILTER.get().expect("DB_FILTER not initialized").clone();
+    let entries = {
+        let mut conn = db().get_conn(table).await.elog()?;
+        conn.entries_to_filter(sort, &config).await?
+    };
     let inj = injector.clone();
-    conn.get_entries_while(sort, config, conn.table, move |e| {
-        !inj.is_closed() && on_entry(e)
+    Ok(tokio::task::spawn_blocking(move || {
+        crate::utils::probe::filter_entries_while(
+            entries,
+            &config,
+            table,
+            move || inj.is_closed(),
+            on_entry,
+        )
     })
     .await
+    .expect("blocking entry filter failed"))
 }

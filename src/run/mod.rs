@@ -12,6 +12,7 @@ pub use start::*;
 // logic
 pub mod action;
 pub use action::FsAction;
+pub(crate) mod mounts;
 mod populate;
 mod populate_rg;
 pub mod selection;
