@@ -407,6 +407,7 @@ impl TableSelection {
                     return OverlayEffect::None;
                 }
             }
+            Action::Custom(FsAction::ShowQueue) => return OverlayEffect::Disable,
             Action::Quit(_) => return OverlayEffect::Disable,
             _ => {}
         };

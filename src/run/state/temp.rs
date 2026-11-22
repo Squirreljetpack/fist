@@ -88,6 +88,12 @@ pub struct SmartGitVisibility;
 #[derive(Debug)]
 pub struct AcceptAsPrint;
 
+/// Set by the queue-exit confirmation just before it re-dispatches the
+/// intercepted accept; session-ending accept paths take it to skip the
+/// in-flight-queue check that staged the confirmation.
+#[derive(Debug)]
+pub struct QueueExitConfirmed;
+
 /// Set by the Apps pane populate when it spawns the recache task; ensures
 /// recache isn't run more than once (thread-local, so only checked on the
 /// populating thread).

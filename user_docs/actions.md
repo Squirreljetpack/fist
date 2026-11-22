@@ -41,7 +41,7 @@ Menu actions (`actions.toml`) are a separate, Lua-based mechanism; see
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `ShowMenu`     | Open the menu of contextual and custom actions. The app pane has no filesystem items, so the menu reports that no actions apply.      |
 | `ShowOptions`  | Open the options overlay (visibility, sorting, pane settings).                                                                        |
-| `ShowQueue`    | Open the queue overlay. In the app pane, opens the pending-files view instead.                                                        |
+| `ShowQueue`    | Open the queue overlay (the pending-files view in the app pane); when the view is already open, close it.                             |
 | `Help`         | Show the keybinding help for the current context.                                                                                     |
 | `CycleFilter`  | Next filter: file/directory visibility in filesystem panes, sort order in history and stash panes, case mode in the search pane.      |
 | `ToggleFilter` | Toggle hidden-file visibility in filesystem panes, frecency/recency in history panes, regex/fixed-string matching in the search pane. |
@@ -128,7 +128,7 @@ action. The presets are `preview`, `display`, `extended`, `info`, `open`,
 | `ToggleSelection` / `Toggle` | Toggle the current item's selection state.                                                                                    |
 | `CycleSelections` / `Cycle`  | Toggle every visible item's selection state.                                                                                  |
 | `ClearSelections` / `Clear`  | Clear all selections.                                                                                                         |
-| `Accept`                     | Accept the current item or selection and exit.                                                                                |
+| `Accept`                     | Accept the current item or selection and exit. While queue operations are in flight, a confirmation prompt appears first.     |
 | `Quit([code])`               | Exit with an optional status code, default `0`.                                                                               |
 | `Print([text])`              | Print the current item or selection through the output template and exit. With a non-empty argument, print that text instead. |
 | `PrintKey`                   | Print the key that triggered the binding.                                                                                     |

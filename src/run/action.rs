@@ -43,8 +43,8 @@ use crate::{
         reload::{enter_dir_pane, fs_reload},
         state::{
             AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL, InPrompt,
-            MENU_ACTIONS, MenuPrompt, PromptKind, STACK, STORE, TASKS, TOAST, ToastStyle,
-            context::ActionContext, lessfilter_cfg, sort,
+            MENU_ACTIONS, MenuPrompt, PromptKind, QueueExitConfirmed, STACK, STORE, TASKS, TOAST,
+            ToastStyle, context::ActionContext, lessfilter_cfg, sort,
         },
     },
     spawn::{open_wrapped, reveal},
@@ -272,6 +272,48 @@ fn accept_print_flavor(is_print: bool) -> bool {
     (GLOBAL::cfg().interface.alt_accept ^ is_print) && !STACK::in_app()
 }
 
+/// Session-ending accepts funnel through here: while queue operations are
+/// in flight, stage the quit-anyway confirmation instead and run `on_yes`
+/// (re-dispatching the intercepted accept) when the user answers Yes.
+/// Returns whether the accept was intercepted.
+fn confirm_queue_exit(on_yes: impl FnOnce() + 'static) -> bool {
+    if STORE::take::<QueueExitConfirmed>().is_some() {
+        return false;
+    }
+    let started = QUEUE::started_len();
+    if started == 0 {
+        return false;
+    }
+    let prompt = Line::from_iter([
+        Span::styled("Quit", Color::Red),
+        Span::raw(format!(
+            " with {started} queue {} in flight?",
+            if started == 1 {
+                "operation"
+            } else {
+                "operations"
+            }
+        )),
+    ]);
+    STORE::set(ConfirmPrompt {
+        prompt,
+        options: vec![("Yes", 0), ("No", 0)],
+        option_handler: Box::new(move |idx| {
+            if idx == 0 {
+                STORE::set(QueueExitConfirmed);
+                on_yes();
+            }
+        }),
+        content: None,
+        content_above: false,
+        title_in_border: false,
+        cursor: 1, // default to No
+        scroll: 0,
+    });
+    GLOBAL::send_action(FsAction::Confirm);
+    true
+}
+
 pub fn fsaction_aliaser(
     a: Action<FsAction>,
     state: &mut MMState<'_>,
@@ -449,15 +491,18 @@ pub fn fsaction_aliaser(
                 } else if (digit - 1) as u32 == state.picker_ui.results.index()
                 // not in prompt + on pos => accept
                 {
-                    let accept: Action<FsAction> = if GLOBAL::cfg().interface.jump_or_advance {
-                        FsAction::Advance.into()
+                    if GLOBAL::cfg().interface.jump_or_advance {
+                        acs![Action::Pos((digit - 1) as i32), FsAction::Advance.into()]
+                    } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
+                        // the Pos jump lands before the overlay opens, so the
+                        // re-dispatched accept picks the same item
+                        acs![Action::Pos((digit - 1) as i32), FsAction::Confirm.into()]
                     } else {
                         if GLOBAL::cfg().interface.alt_accept && !STACK::in_app() {
                             STORE::set(AcceptAsPrint);
                         }
-                        Action::Accept
-                    };
-                    acs![Action::Pos((digit - 1) as i32), accept]
+                        acs![Action::Pos((digit - 1) as i32), Action::Accept]
+                    }
                 } else {
                     acs![Action::Pos((digit - 1) as i32),]
                 }
@@ -526,18 +571,24 @@ pub fn fsaction_aliaser(
                     let is_print = matches!(a, Action::Print(_));
                     let print_flavor = accept_print_flavor(is_print);
 
+                    // the emitted accepts end the session: confirm in-flight
+                    // queue operations first
                     if in_prompt() {
                         if state.picker_ui.results.cursor_disabled() {
                             acs![FsAction::AcceptPrompt(print_flavor)]
                         //                        } else if enter_prompt(state) {
                         // intermediate transition in_prompt -> cursor_disabled seems unnecessary
                         //                            acs![]
+                        } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
+                            acs![FsAction::Confirm]
                         } else {
                             if print_flavor {
                                 STORE::set(AcceptAsPrint);
                             }
                             acs![Action::Accept]
                         }
+                    } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
+                        acs![FsAction::Confirm]
                     } else {
                         if print_flavor {
                             STORE::set(AcceptAsPrint);
@@ -1709,6 +1760,15 @@ pub fn fsaction_handler(
 
         FsAction::AcceptPrompt(is_print) => {
             if let Some(p) = STACK::nav_cwd() {
+                // the print flavor always exits; the open flavor only when no
+                // selection keeps the session alive
+                if (is_print || state.selections().is_empty())
+                    && confirm_queue_exit(move || {
+                        GLOBAL::send_action(FsAction::AcceptPrompt(is_print))
+                    })
+                {
+                    return;
+                }
                 if is_print {
                     let s = p.display().to_string();
                     print_handle.push(s);
@@ -1733,6 +1793,11 @@ pub fn fsaction_handler(
             } else if let Some(cwd) = STACK::cwd() {
                 // explicitly requested the alternate accept
                 if is_print && !GLOBAL::cfg().interface.alt_accept {
+                    if confirm_queue_exit(move || {
+                        GLOBAL::send_action(FsAction::AcceptPrompt(is_print))
+                    }) {
+                        return;
+                    }
                     let s = cwd.display().to_string();
                     print_handle.push(s);
 

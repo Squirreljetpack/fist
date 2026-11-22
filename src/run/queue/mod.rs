@@ -357,6 +357,18 @@ impl QUEUE {
         }
     }
 
+    /// The number of shared rows currently executing: the count
+    /// session-ending accepts confirm against.
+    pub fn started_len() -> usize {
+        QUEUE_STATE
+            .lock()
+            .unwrap()
+            .shared
+            .iter()
+            .filter(|item| item.status.state.is_started())
+            .count()
+    }
+
     /// `(src, destination)` for the entry at `index`; app entries have no destination.
     pub fn view_get(
         view: QueueView,
