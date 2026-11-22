@@ -29,7 +29,8 @@ use tokio::task::spawn_blocking;
 use crate::run::state::GLOBAL::db;
 use crate::{
     abspath::AbsPath,
-    db::DbTable,
+    db::{Connection, DbTable, Entry},
+    errors::DbError,
     find::{apps::collect_apps, fd::build_fd_args, walker::list_dir_entries},
     lua::call_transform,
     run::{
@@ -399,14 +400,15 @@ impl FsPane {
 
                 tokio::spawn(async move {
                     let mut conn = db().get_conn(DbTable::files).await.elog()?;
-                    let entries = GLOBAL::get_db_entries(&mut conn, sort).await?;
-                    if entries.is_empty() && toast_on_empty {
-                        TOAST::toast_empty();
+                    let count = Self::push_db_entries(&mut conn, sort, &injector, |e| {
+                        Some(PathItem::new_unchecked(e.path.into()))
+                    })
+                    .await?;
+                    if injector.is_closed() {
+                        return Ok(());
                     }
-
-                    for e in entries {
-                        let item = PathItem::new_unchecked(e.path.into());
-                        injector.push(item)?;
+                    if count == 0 && toast_on_empty {
+                        TOAST::toast_empty();
                     }
 
                     Ok(())
@@ -418,26 +420,20 @@ impl FsPane {
 
                 tokio::spawn(async move {
                     let mut conn = db().get_conn(DbTable::dirs).await.elog()?;
-                    let entries = GLOBAL::get_db_entries(&mut conn, sort).await?;
-                    if entries.is_empty() && toast_on_empty {
-                        TOAST::toast_empty();
-                    }
-
-                    let mut entries = entries.into_iter();
-
-                    // skip the first cwd item
-                    if matches!(sort, SortOrder::atime) {
-                        if let Some(e) = entries.next()
-                            && e.path != cwd
-                        {
-                            let item = PathItem::new_unchecked(e.path.into());
-                            injector.push(item)?
+                    // in atime order the cwd leads the list and is dropped here
+                    let mut skip_cwd = matches!(sort, SortOrder::atime);
+                    let count = Self::push_db_entries(&mut conn, sort, &injector, move |e| {
+                        if std::mem::take(&mut skip_cwd) && e.path == cwd {
+                            return None;
                         }
+                        Some(PathItem::new_unchecked(e.path.into()))
+                    })
+                    .await?;
+                    if injector.is_closed() {
+                        return Ok(());
                     }
-
-                    for e in entries {
-                        let item = PathItem::new_unchecked(e.path.into());
-                        injector.push(item)?
+                    if count == 0 && toast_on_empty {
+                        TOAST::toast_empty();
                     }
 
                     Ok(())
@@ -471,9 +467,13 @@ impl FsPane {
                     // with prune, nonexistent entries are collected and
                     // removed from the db after the loop
                     let sort_order = sort::get_sort().order;
+                    let inj = injector.clone();
                     let to_prune = spawn_blocking(move || {
                         let mut to_prune: Vec<AbsPath> = Vec::new();
                         for e in entries {
+                            if inj.is_closed() {
+                                return anyhow::Ok(Vec::new());
+                            }
                             if !matches!(kind, StashPaneKind::Transient) && !e.stash.exists() {
                                 match kind {
                                     StashPaneKind::Prune => {
@@ -487,12 +487,15 @@ impl FsPane {
                             let mut item = PathItem::new_unchecked(e.stash.into());
                             item.tail = Ok([e.tail, String::new()]);
                             sort::store_sort_value(&item, sort_order);
-                            injector.push(item)?;
+                            inj.push(item)?;
                         }
                         anyhow::Ok(to_prune)
                     })
                     .await??;
 
+                    if injector.is_closed() {
+                        return Ok(());
+                    }
                     if !to_prune.is_empty()
                         && let Some(conn) = conn.as_mut()
                     {
@@ -515,9 +518,15 @@ impl FsPane {
                 let is_recaching = !STORE::contains::<RanRecache>();
                 let ret = tokio::spawn(async move {
                     let mut conn = db().get_conn(DbTable::apps).await.elog()?;
-                    let entries = GLOBAL::get_db_entries(&mut conn, sort).await?;
+                    let count = Self::push_db_entries(&mut conn, sort, &injector, |e| {
+                        Some(PathItem::new_app(e))
+                    })
+                    .await?;
+                    if injector.is_closed() {
+                        return Ok(());
+                    }
 
-                    if toast_on_empty && entries.is_empty() {
+                    if toast_on_empty && count == 0 {
                         TOAST::toast_empty();
                         if is_recaching {
                             TOAST::msg(
@@ -528,11 +537,6 @@ impl FsPane {
                                 false,
                             );
                         }
-                    }
-
-                    for e in entries {
-                        let item = PathItem::new_app(e);
-                        injector.push(item)?
                     }
 
                     Ok(())
@@ -573,6 +577,9 @@ impl FsPane {
                     let mut empty = toast_on_empty;
 
                     for (path, kind) in list_dir_entries(&cwd, vis, depth, &ignore_patterns) {
+                        if injector.is_closed() {
+                            return anyhow::Ok(());
+                        }
                         empty = false;
                         let item = PathItem::new_unchecked(path);
                         item.set_kind(kind);
@@ -591,6 +598,24 @@ impl FsPane {
             }
         };
         Some(ret)
+    }
+
+    /// Streams a db-backed pane's rows into its injector as the existence
+    /// filter runs. `make_item` maps each kept row; `None` drops the row
+    /// without stopping the scan. Returns the number of rows accepted.
+    async fn push_db_entries(
+        conn: &mut Connection,
+        sort: SortOrder,
+        injector: &FsInjector,
+        mut make_item: impl FnMut(Entry) -> Option<PathItem> + Send + 'static,
+    ) -> Result<usize, DbError> {
+        let inj = injector.clone();
+        GLOBAL::stream_db_entries(conn, sort, injector, move |e| {
+            make_item(e)
+                .map(|item| inj.push(item).is_ok())
+                .unwrap_or(true)
+        })
+        .await
     }
 }
 

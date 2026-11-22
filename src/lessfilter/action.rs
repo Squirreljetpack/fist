@@ -68,10 +68,7 @@ pub enum CommandStrategy {
     ///
     /// `interactive = false` sets `PG_IMAGE=false`; `interactive = true` sets
     /// `PG_INTERACTIVE=true` so `mm pager` renders images and markdown natively.
-    Pager {
-        path: PathBuf,
-        interactive: bool,
-    },
+    Pager { path: PathBuf, interactive: bool },
     /// Print the `<MM_IMAGE>` header for [PathBuf], with optional header options
     /// (e.g. `hfit=fill:16`): the previewer loads it natively.
     Image(PathBuf, Option<String>),
@@ -204,11 +201,7 @@ impl Action {
                         )
                     } else {
                         (
-                            arr![
-                                Header,
-                                CommandStrategy::pager(path),
-                                Metadata(path.into())
-                            ],
+                            arr![Header, CommandStrategy::pager(path), Metadata(path.into())],
                             [true, false, false],
                         )
                     }

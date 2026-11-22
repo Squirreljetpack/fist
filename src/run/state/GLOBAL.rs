@@ -130,10 +130,20 @@ pub fn db() -> &'static Pool {
     DB.get().expect("GLOBAL::init not called")
 }
 
-pub async fn get_db_entries(
+/// Table rows for a db-backed pane, handed to `on_entry` one at a time as the
+/// existence filter runs (see [`Connection::get_entries_while`]). The scan
+/// stops as soon as the pane's injector is closed or `on_entry` says so.
+/// Returns the number of rows `on_entry` accepted.
+pub async fn stream_db_entries(
     conn: &mut Connection,
     sort: SortOrder,
-) -> Result<Vec<crate::db::Entry>, DbError> {
+    injector: &crate::run::start::FsInjector,
+    mut on_entry: impl FnMut(crate::db::Entry) -> bool + Send + 'static,
+) -> Result<usize, DbError> {
     let config = DB_FILTER.get().expect("DB_FILTER not initialized");
-    conn.get_entries(sort, config, conn.table).await
+    let inj = injector.clone();
+    conn.get_entries_while(sort, config, conn.table, move |e| {
+        !inj.is_closed() && on_entry(e)
+    })
+    .await
 }

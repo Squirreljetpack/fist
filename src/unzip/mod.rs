@@ -14,7 +14,10 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use cba::blaim::{ClaimPolicy, reserve_dir};
@@ -51,11 +54,16 @@ fn arm_exit_hook() {
 #[cfg(not(unix))]
 fn arm_exit_hook() {}
 
+static ROOT_CREATED: AtomicBool = AtomicBool::new(false);
+
 /// Removes the whole extraction root and its per-process parent (the latter
 /// only when it holds nothing else). Registered with `atexit` so hard exits
 /// also clean up; best effort, as extraction tasks may still be running.
 #[cfg(unix)]
 extern "C" fn cleanup_on_exit() {
+    if !ROOT_CREATED.swap(false, Ordering::AcqRel) {
+        return;
+    }
     let _ = std::fs::remove_dir_all(root());
     remove_temp_parent();
 }
@@ -63,6 +71,9 @@ extern "C" fn cleanup_on_exit() {
 /// Removes the extraction root synchronously. The scheduler's own shutdown has
 /// already cancelled in-flight extractions by then.
 pub fn shutdown() {
+    if !ROOT_CREATED.swap(false, Ordering::AcqRel) {
+        return;
+    }
     match std::fs::remove_dir_all(root()) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -128,6 +139,7 @@ fn reserve_workdir(source: &Path) -> Result<PathBuf, String> {
     let Some(stem) = source.file_stem().filter(|stem| !stem.is_empty()) else {
         return Err(format!("no directory name for {}", source.display()));
     };
+    ROOT_CREATED.store(true, Ordering::Release);
     let root = root();
     std::fs::create_dir_all(&root).map_err(|e| format!("cannot create {}: {e}", root.display()))?;
     let claim = reserve_dir(&root.join(stem), ClaimPolicy::default())

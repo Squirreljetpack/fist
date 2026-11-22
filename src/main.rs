@@ -29,8 +29,19 @@ use matchmaker::MatchError;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-#[tokio::main(flavor = "multi_thread")]
-async fn main() {
+fn main() {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("Failed to build Tokio runtime");
+
+    runtime.block_on(async_main());
+    // Bound teardown so abandoned blocking I/O (e.g. network stat/readdir)
+    // cannot stall TTY return after explicit cleanup has finished.
+    runtime.shutdown_timeout(std::time::Duration::from_millis(50));
+}
+
+async fn async_main() {
     let cli = Cli::parse_custom();
     #[allow(unused)]
     let mut verbosity = cli.opts.verbosity();
