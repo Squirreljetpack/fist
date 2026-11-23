@@ -60,7 +60,7 @@ also decoded.
 context, a database alias, the output of `--transform`, and so on.
 
 `{t}` needs an item, so it stays literal wherever a template is expanded
-without one: listing (`--list`, `fs :info`), lessfilter, the cwd prompt, and
+without one: listing (`--list`, `fs :tool info`), lessfilter, the cwd prompt, and
 command templates while the results cursor is disabled. `{#}` additionally
 needs the live result list, so printed output has it literal too.
 
@@ -110,7 +110,7 @@ against a single path.
 | Command actions | `[bind]` payloads of `Execute`, `ExecPaged`, `ExecTTY`, `ExecDetached`, `ExecSilent`, `CopyCommand`, `CopyCommandAsync`; `[actions]`/`[rules]` custom commands | shell context: `{}` is the resolved target (the current item, its parent for parent-processing actions, or the cwd while the cursor is locked), quoted |
 | Previews        | preview `command`/`layout.command`, `Preview(...)`, `SetPreview`                                                                                               | shell context; environment (`MM_*`, `HIGHLIGHT_*`, …) is supplied by matchmaker                                                                        |
 | Output          | `--format` (interactive accept-print and `Print` action)                                                                                                       | raw path values; expanded **once per printed item**: `{t}` is that item's tail, `{+}` sees only that item, `{#}` is literal                            |
-| Listing         | `--list`, `fs :info --format`                                                                                                                                  | raw path values; path only: `{t}`/`{#}` stay literal                                                                                                   |
+| Listing         | `--list`, `fs :tool info --format`                                                                                                                             | raw path values; path only: `{t}`/`{#}` stay literal                                                                                                   |
 | lessfilter      | action commands in the lessfilter config                                                                                                                       | shell context, so `{}` is quoted; path only                                                                                                            |
 | cwd prompt      | `interface.cwd_prompt`                                                                                                                                         | `{}` is the cwd (with `~` collapsed), raw; use `{:}` to quote                                                                                          |
 

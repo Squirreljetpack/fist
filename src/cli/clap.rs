@@ -117,9 +117,8 @@ pub struct CliOpts {
     #[arg(long, global = true)]
     pub alt_accept: bool,
 
-    /// Start the interface with a minimal keymap: navigation, selection,
-    /// accept/quit, preview, help, and query editing only.
-    #[arg(short = 'o', long = "simple-ui", global = true)]
+    /// Start the interface with a minimal keymap.
+    #[arg(long = "simple-ui", global = true)]
     pub simple_ui: bool,
 
     #[command(flatten)]
@@ -192,11 +191,9 @@ pub enum SubCmd {
     Rg(SearchCommand),
     #[command(name =  ":tool", visible_aliases = [":t"])]
     Tools(ToolsCmd),
-    #[command(name = ":info")]
-    Info(InfoCmd),
 }
 
-/// Stats and database records
+/// Stats and database records (parsed by `:tool info`)
 #[derive(Debug, Parser, Default, Clone)]
 pub struct InfoCmd {
     /// history sort order.
@@ -211,8 +208,6 @@ pub struct InfoCmd {
     #[arg(short, long)]
     pub minimal: bool,
     // intro: slideshow showing some important keys in a table?
-    #[arg(long, action = ArgAction::Help)]
-    pub help: (),
 }
 
 /// Launch apps and files

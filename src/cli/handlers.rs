@@ -88,7 +88,6 @@ pub async fn handle_subcommand(
         SubCmd::Default(cmd) => handle_default(cli.opts, cmd, cfg).await,
         SubCmd::Custom(cmd) => handle_custom(cli.opts, cmd, cfg).await,
         SubCmd::Tools(cmd) => handle_tools(cli.opts, cmd, cfg).await,
-        SubCmd::Info(cmd) => handle_info(cli.opts, cmd, cfg).await,
         SubCmd::Rg(cmd) => handle_rg(cli.opts, cmd, cfg).await,
     }
 }
@@ -745,6 +744,7 @@ async fn handle_tools(
             SubTool::Trash { args: args.clone() },
             SubTool::Types { args: args.clone() },
             SubTool::DiskSpace { args: args.clone() },
+            SubTool::Info { args: args.clone() },
         ])
         .await?
     };
@@ -778,6 +778,14 @@ async fn handle_tools(
                 },
             );
             exit(code)
+        }
+        SubTool::Info { mut args } => {
+            let path = current_exe().basename();
+            args.insert(0, format!("{path} :tool info").into());
+
+            let cmd = InfoCmd::parse_from(args);
+
+            handle_info(cli, cmd, cfg).await
         }
         SubTool::Colors => {
             display_ratatui_styles()?;
