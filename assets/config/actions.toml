@@ -101,3 +101,49 @@ end
 local item = #paths == 1 and path.base(paths[1]) or (#paths .. " items")
 toast_push("success", "set " .. mode, item)
 """
+
+# swap: exchange the names of exactly two selected paths with rename(2), so
+# neither side is ever rewritten through a copy. Both paths must live on the
+# same filesystem: a pair that spans two of them is left untouched.
+["swap"]
+prefix = ""
+help = "Select exactly two paths to exchange their names; both must live on the same filesystem."
+
+condition = ["*", "*"]
+command = """
+local a, b = paths[1], paths[2]
+if a == b then
+  toast("info", "swap: both targets are the same path")
+  return
+end
+-- a path cannot trade places with something it contains
+if b:sub(1, #a + 1) == a .. "/" or a:sub(1, #b + 1) == b .. "/" then
+  error("cannot swap " .. path.base(a) .. " with " .. path.base(b) .. ": one contains the other")
+end
+
+-- stage a aside so the second rename can take its name
+local tmp = path.join(path.parent(a), ".fist-swap-" .. util.uuid())
+local ok, err = pcall(fs.rename, a, tmp)
+if not ok then
+  error("cannot move " .. path.base(a) .. " aside: " .. tostring(err))
+end
+
+ok, err = pcall(fs.rename, b, a)
+if not ok then
+  pcall(fs.rename, tmp, a)
+  error("swap failed, nothing moved: " .. tostring(err))
+end
+
+local ok3, err3 = pcall(fs.rename, tmp, b)
+if not ok3 then
+  -- a holds what used to be b: put both names back when the rollback can run
+  if pcall(fs.rename, a, b) then
+    if pcall(fs.rename, tmp, a) then
+      error("swap failed, nothing moved: " .. tostring(err3))
+    end
+  end
+  error("swap incomplete, check " .. a .. " and " .. tmp .. ": " .. tostring(err3))
+end
+
+toast_push("success", "Swapped", path.base(a) .. " <-> " .. path.base(b))
+"""
