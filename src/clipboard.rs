@@ -89,7 +89,8 @@ enum Written {
 
 /// Copy `paths` to the clipboard in `payload` form. Building a bitmap or
 /// waiting on a clipboard server must not block the event loop, so the work
-/// runs on the task pool.
+/// runs on the task pool. `toast` decides whether the outcome is reported: a
+/// silent caller has already toasted the operation the reference belongs to.
 pub fn copy_paths(
     paths: Vec<PathBuf>,
     payload: Payload,
@@ -121,6 +122,7 @@ pub fn copy_paths(
 }
 
 /// Copy one complete text payload (command output) through the active backend.
+/// `toast` reports the outcome, as in [`copy_paths`].
 pub fn copy_text(
     text: String,
     toast: bool,
@@ -186,8 +188,9 @@ fn write(mut text: String) -> Result<Written, String> {
     }
 }
 
-/// Report a finished copy: the optional success toast, the repaint an OSC 52
-/// write needs, or the error toast.
+/// Report a finished copy: the success or error toast when the caller asked for
+/// one — a silent copy just logs the failure — and the repaint an OSC 52 write
+/// needs.
 fn report(
     result: Result<Written, String>,
     spans: Vec<Span<'static>>,
@@ -205,7 +208,9 @@ fn report(
         }
         Err(e) => {
             log::error!("Clipboard write failed: {e}");
-            TOAST::push(ToastStyle::Error, "Failed to copy", spans);
+            if toast {
+                TOAST::push(ToastStyle::Error, "Failed to copy", spans);
+            }
         }
     }
 }
