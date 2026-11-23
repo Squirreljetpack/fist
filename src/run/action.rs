@@ -1216,7 +1216,7 @@ pub fn fsaction_handler(
             if !no_confirm {
                 let prompt = if items.len() == 1 {
                     Line::from_iter([
-                        Span::styled("Delete", Color::Red),
+                        Span::styled("Permanently delete", Color::Red),
                         Span::raw(format!(
                             " {}?",
                             short_display(&AbsPath::new_unchecked(&items[0]))
@@ -1224,7 +1224,7 @@ pub fn fsaction_handler(
                     ])
                 } else {
                     Line::from_iter([
-                        Span::styled("Delete", Color::Red),
+                        Span::styled("Permanently delete", Color::Red),
                         Span::raw(format!(" {} items?", items.len())),
                     ])
                 };
@@ -2071,14 +2071,14 @@ fn handle_db_record_removal(
 
         let prompt = match remove_from {
             Some(remove_from) if items.len() == 1 => Line::from_iter([
-                Span::styled("Remove", Color::Red),
+                Span::styled("Remove", Color::LightRed),
                 Span::raw(format!(
                     " {} from {remove_from}?",
                     short_display(&AbsPath::new_unchecked(&items[0]))
                 )),
             ]),
             Some(remove_from) => Line::from_iter([
-                Span::styled("Remove", Color::Red),
+                Span::styled("Remove", Color::LightRed),
                 Span::raw(format!(" {} items from {remove_from}?", items.len())),
             ]),
             None => return,
