@@ -15,6 +15,8 @@ use matchmaker::{
 };
 use ratatui::style::Modifier;
 
+const LABEL_WIDTH: usize = 12;
+
 /// Build a structured info preview for the highlighted mounts-pane row when
 /// preview templating fails (no live destination on disk).
 fn mount_info_preview(state: &MMState<'_>) -> Option<Text<'static>> {
@@ -54,7 +56,10 @@ pub(crate) fn format_mount_info(
     lines.push(Line::default());
 
     let label = |name: &'static str| {
-        Span::styled(format!("{name:<12}"), Style::default().fg(Color::DarkGray))
+        Span::styled(
+            format!("{name:<width$}", width = LABEL_WIDTH),
+            Style::default().fg(Color::DarkGray),
+        )
     };
 
     // Status
@@ -105,7 +110,7 @@ pub(crate) fn format_mount_info(
                 if idx == 0 {
                     label("Error")
                 } else {
-                    Span::raw(" ".repeat(12))
+                    Span::raw(" ".repeat(LABEL_WIDTH))
                 },
                 Span::styled(line.to_string(), Style::default().fg(Color::Red)),
             ]));

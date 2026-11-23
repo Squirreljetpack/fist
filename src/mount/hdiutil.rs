@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use cba::broc::has;
 
 #[cfg(target_os = "macos")]
-use super::{MountError, extract_process_error};
+use super::{MountError, output_error};
 
 /// Extensions [`supported`] accepts; `hdiutil` treats all of them as disk
 /// images and mounts them if the filesystem inside is one macOS knows.
@@ -55,7 +55,7 @@ pub fn mount(source: &Path) -> Result<Vec<PathBuf>, MountError> {
         .map_err(|err| MountError::msg(format!("hdiutil: {err}")))?;
 
     if !output.status.success() {
-        return Err(failure(&output));
+        return Err(output_error(&output));
     }
 
     let report = String::from_utf8_lossy(&output.stdout);
@@ -214,14 +214,6 @@ fn hdiutil() -> std::process::Command {
     hdiutil
 }
 
-/// Diagnostic message and exit code from a failed mount helper invocation.
-#[cfg(target_os = "macos")]
-fn failure(output: &std::process::Output) -> MountError {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    extract_process_error(&stderr, &stdout, output.status)
-}
-
 /// `diskutil` with stdin closed: it never needs an answer either.
 #[cfg(target_os = "macos")]
 fn diskutil() -> std::process::Command {
@@ -251,7 +243,7 @@ fn run(command: &mut std::process::Command) -> Result<String, MountError> {
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
     }
-    Err(failure(&output))
+    Err(output_error(&output))
 }
 
 /// Detaches the volume at `mount_point`, forcibly when asked.
@@ -349,6 +341,7 @@ fn mount_points_from_plist(report: &str) -> Vec<PathBuf> {
         .skip(1)
         .filter_map(plist_string)
         .map(PathBuf::from)
+        .filter(|point| !point.as_os_str().is_empty())
         .collect()
 }
 
@@ -366,10 +359,7 @@ fn mount_points_from_info(
             continue;
         };
         if same_image(Path::new(&path), source) {
-            let points: Vec<PathBuf> = mount_points_from_plist(image)
-                .into_iter()
-                .filter(|point| !point.as_os_str().is_empty())
-                .collect();
+            let points = mount_points_from_plist(image);
             return (!points.is_empty()).then_some(points);
         }
     }
@@ -385,10 +375,7 @@ fn all_images_from_info(report: &str) -> Vec<(PathBuf, Vec<PathBuf>)> {
         .skip(1)
         .filter_map(|image| {
             let path = PathBuf::from(plist_string(image)?);
-            let points: Vec<PathBuf> = mount_points_from_plist(image)
-                .into_iter()
-                .filter(|point| !point.as_os_str().is_empty())
-                .collect();
+            let points = mount_points_from_plist(image);
             (!points.is_empty()).then_some((path, points))
         })
         .collect()

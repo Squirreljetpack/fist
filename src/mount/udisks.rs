@@ -16,7 +16,7 @@ use std::{
 
 use cba::broc::has;
 
-use super::{MountError, extract_process_error};
+use super::{MountError, output_error};
 
 /// Extensions [`supported`] accepts.
 #[cfg(any(target_os = "linux", test))]
@@ -68,15 +68,18 @@ pub fn mount(source: &Path) -> Result<Vec<PathBuf>, MountError> {
     // otherwise; a member without one is skipped, its error kept in case
     // nothing at all could be mounted
     let mut failure = None;
+    let mut points = Vec::new();
     for member in members(&device) {
-        if mount_points(&member).is_empty()
-            && let Err(err) = mount_member(&member)
-        {
-            failure = failure.or(Some(err));
+        let mut member_points = mount_points(&member);
+        if member_points.is_empty() {
+            match mount_member(&member) {
+                Ok(()) => member_points = mount_points(&member),
+                Err(err) => failure = failure.or(Some(err)),
+            }
         }
+        points.extend(member_points);
     }
 
-    let points = mounted_points(&device);
     if points.is_empty() {
         return Err(failure.unwrap_or_else(|| MountError::msg("udisksctl mounted nothing")));
     }
@@ -476,14 +479,7 @@ fn run(command: &mut Command) -> Result<String, MountError> {
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
     }
-    Err(failure(&output))
-}
-
-/// Diagnostic message and exit code from a failed mount helper invocation.
-fn failure(output: &std::process::Output) -> MountError {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    extract_process_error(&stderr, &stdout, output.status)
+    Err(output_error(&output))
 }
 
 #[cfg(test)]

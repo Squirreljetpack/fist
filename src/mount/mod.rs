@@ -153,7 +153,7 @@ impl MountError {
         code: Option<i32>,
     ) -> Self {
         Self {
-            message: truncate_chars(message.into(), MAX_ERROR_CHARS),
+            message: truncate_chars(message.into()),
             code,
         }
     }
@@ -177,11 +177,8 @@ impl std::fmt::Display for MountError {
     }
 }
 
-fn truncate_chars(
-    mut s: String,
-    max_chars: usize,
-) -> String {
-    if let Some((idx, _)) = s.char_indices().nth(max_chars) {
+fn truncate_chars(mut s: String) -> String {
+    if let Some((idx, _)) = s.char_indices().nth(MAX_ERROR_CHARS - 1) {
         s.truncate(idx);
         s.push('…');
     }
@@ -201,8 +198,7 @@ pub(super) fn extract_process_error(
             .filter_map(|line| {
                 // Handle carriage-return progress overwrites within a line.
                 let last = line.split('\r').rfind(|part| !part.trim().is_empty())?;
-                let trimmed = last.trim();
-                (!trimmed.is_empty()).then_some(trimmed)
+                Some(last.trim())
             })
             .collect()
     }
@@ -223,6 +219,13 @@ pub(super) fn extract_process_error(
     };
 
     MountError::new(message, status.code())
+}
+
+/// Failure from a completed subprocess, using its captured output.
+pub(super) fn output_error(output: &std::process::Output) -> MountError {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    extract_process_error(&stderr, &stdout, output.status)
 }
 
 /// How a mount ended.
@@ -582,9 +585,7 @@ impl MountRow {
 /// user's call, only detaching on exit is limited to our own attaches.
 pub fn unmountable(path: &Path) -> Option<PathBuf> {
     let table = sys::cached_mount_table();
-    // candidates clone out first: liveness derivation can stat, and a stat
-    // on a dead remote mount must not hold the registry
-    let candidates: Vec<MountRow> = lock(&REGISTRY)
+    let destinations: Vec<PathBuf> = lock(&REGISTRY)
         .iter()
         .filter(|row| {
             matches!(
@@ -595,10 +596,6 @@ pub fn unmountable(path: &Path) -> Option<PathBuf> {
                     | MountStrategy::Custom
             )
         })
-        .cloned()
-        .collect();
-    let destinations: Vec<PathBuf> = candidates
-        .iter()
         .filter(|row| row.is_live_with(&table))
         .filter_map(|row| row.dest.clone())
         .collect();

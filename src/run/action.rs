@@ -1681,16 +1681,11 @@ pub fn fsaction_handler(
                 return;
             };
 
+            // dont run thru the tui exit dance for undetermined cursor items
             if let Some(item) = state.current_raw()
                 && !state.picker_ui.results.cursor_disabled()
                 && !crate::utils::formatter::has_dest(item)
             {
-                if item.mount_state() == Some(crate::mount::MountState::Unresponsive) {
-                    TOAST::notice(
-                        ToastStyle::Warning,
-                        "Mount unresponsive — Delete to force-unmount",
-                    );
-                }
                 return;
             }
 

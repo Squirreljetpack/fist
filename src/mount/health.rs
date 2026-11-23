@@ -43,18 +43,7 @@ fn lock() -> MutexGuard<'static, HashMap<PathBuf, MountCooldown>> {
 /// that is still stuck in the kernel. A probe on it must be skipped rather
 /// than started, and the mounts pane shows it as unresponsive.
 pub fn is_blocked(mount: &Path) -> bool {
-    let mut guard = lock();
-    let Some(state) = guard.get_mut(mount) else {
-        return false;
-    };
-    // A flag that has been cleared means its thread came back out of the
-    // kernel, so it no longer blocks the mount.
-    state.stuck.retain(|stuck| stuck.load(Ordering::Acquire));
-    if !state.stuck.is_empty() || Instant::now() < state.dead_until {
-        return true;
-    }
-    guard.remove(mount);
-    false
+    remaining_cooldown(mount).is_some()
 }
 
 /// Remaining quarantine cooldown for `mount`, if it is currently blocked.

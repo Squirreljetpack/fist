@@ -97,12 +97,7 @@ impl MountTable {
     ) -> Option<&str> {
         self.mounts
             .iter()
-            .find(|mount| mount.mount_point == path)
-            .or_else(|| {
-                self.mounts
-                    .iter()
-                    .find(|mount| path.starts_with(&mount.mount_point))
-            })
+            .find(|mount| path.starts_with(&mount.mount_point))
             .map(|mount| mount.fstype.as_str())
     }
 

@@ -105,11 +105,15 @@ impl MountRegistry {
     /// live, or in flight.
     pub fn find_dest(dest: &Path) -> Option<MountRow> {
         let table = sys::cached_mount_table();
-        let rows: Vec<MountRow> = lock(&REGISTRY).iter().rev().cloned().collect();
-        rows.into_iter().find(|row| {
-            row.dest.as_deref() == Some(dest)
-                && (row.status == MountStatus::Pending || row.is_live_with(&table))
-        })
+        let candidates: Vec<MountRow> = lock(&REGISTRY)
+            .iter()
+            .rev()
+            .filter(|row| row.dest.as_deref() == Some(dest))
+            .cloned()
+            .collect();
+        candidates
+            .into_iter()
+            .find(|row| row.status == MountStatus::Pending || row.is_live_with(&table))
     }
 
     /// The source that materialized `dest`: a settled registry row, or the

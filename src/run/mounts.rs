@@ -28,6 +28,8 @@ use crate::{
     unzip,
 };
 
+const UNRESPONSIVE_TOAST: &str = "Mount unresponsive — Delete to force-unmount";
+
 /// Queued foreground custom-mount operation executed inside `Interrupt::Execute`
 /// while the TUI alternate screen and raw mode are suspended.
 #[derive(Debug)]
@@ -149,10 +151,7 @@ pub(crate) fn mounts_accept(state: &MMState<'_>) -> Option<Actions<FsAction>> {
             Some(acs![FsAction::Remount])
         }
         Some(mount::MountState::Unresponsive) => {
-            TOAST::notice(
-                ToastStyle::Warning,
-                "Mount unresponsive — Delete to force-unmount",
-            );
+            TOAST::notice(ToastStyle::Warning, UNRESPONSIVE_TOAST);
             Some(acs![])
         }
         Some(mount::MountState::Pending) | None => Some(acs![]),
@@ -209,10 +208,7 @@ pub(crate) fn remount_selected(state: &mut MMState<'_>) {
         // image that is already mapped
         mount::MountState::Mounted => TOAST::notice(ToastStyle::Normal, "Already mounted"),
         mount::MountState::Pending => {}
-        mount::MountState::Unresponsive => TOAST::notice(
-            ToastStyle::Warning,
-            "Mount unresponsive — Delete to force-unmount",
-        ),
+        mount::MountState::Unresponsive => TOAST::notice(ToastStyle::Warning, UNRESPONSIVE_TOAST),
         _ => retry_mount_row(state, row),
     }
 }
@@ -251,10 +247,7 @@ pub(crate) fn advance_mount_row(
         }
         mount::MountState::Inactive => retry_mount_row(state, row),
         mount::MountState::Pending => TOAST::notice(ToastStyle::Info, "Mount in progress"),
-        mount::MountState::Unresponsive => TOAST::notice(
-            ToastStyle::Warning,
-            "Mount unresponsive — Delete to force-unmount",
-        ),
+        mount::MountState::Unresponsive => TOAST::notice(ToastStyle::Warning, UNRESPONSIVE_TOAST),
     }
 }
 
@@ -356,22 +349,20 @@ pub(crate) fn advance_file_mount(
     // first attempt
     if let Some((row, _)) = rows.first() {
         let strategy = row.strategy;
-        let path = path.clone();
         record_source();
         TOAST::notice(
             ToastStyle::Info,
-            format!("Remounting: {}", short_display(&path).content),
+            format!("Remounting: {}", short_display(path).content),
         );
-        mount_and_enter(state, strategy, &path);
+        mount_and_enter(state, strategy, path);
         return true;
     }
 
     // nothing is known about the file: images and archives are mounted into
     // navigable directories
     if let Some(strategy) = mount::MountStrategy::detect(path.as_path()) {
-        let path = path.clone();
         record_source();
-        mount_and_enter(state, strategy, &path);
+        mount_and_enter(state, strategy, path);
         return true;
     }
 
