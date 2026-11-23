@@ -25,6 +25,7 @@ use cba::blaim::{ClaimPolicy, reserve_dir};
 use crate::{
     abspath::AbsPath,
     cli::paths::__unzip,
+    mount::MountError,
     run::{
         item::short_display,
         queue::{QUEUE, QUEUE_STATE, scheduler},
@@ -103,11 +104,11 @@ pub fn supported(path: &Path) -> bool {
 /// already running for it, or reserve a free-named directory under [`root`]
 /// and submit a fresh extraction. Submission is synchronous — it either starts
 /// the work or fails — so there is always a directory to enter.
-pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
+pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
     arm_exit_hook();
-    let source = source
-        .canonicalize()
-        .map_err(|e| format!("cannot resolve {}: {e}", source.to_string_lossy()))?;
+    let source = source.canonicalize().map_err(|e| {
+        MountError::msg(format!("cannot resolve {}: {e}", source.to_string_lossy()))
+    })?;
 
     // a running extraction wins: entering its workdir is also how the user
     // watches it fill in
@@ -118,7 +119,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
     let dest = reserve_workdir(&source)?;
     if QUEUE::start_extract(AbsPath::new_unchecked(source.clone()), dest.clone()).is_none() {
         let _ = std::fs::remove_dir(&dest);
-        return Err("extraction engine is shutting down".to_string());
+        return Err(MountError::msg("extraction engine is shutting down"));
     }
     crate::mount::flight::begin_extract(&source, &dest);
     Ok(Some(AbsPath::new_unchecked(dest)))
@@ -126,7 +127,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
 
 /// Retry the extraction of `source` without navigating: the mounts pane's
 /// refresh shows the outcome.
-pub fn remount(source: &Path) -> Result<(), String> {
+pub fn remount(source: &Path) -> Result<(), MountError> {
     TOAST::notice(
         ToastStyle::Info,
         format!("Remounting: {}", short_display(source).content),
@@ -142,7 +143,7 @@ pub fn unmount(
     dest: Option<&Path>,
     source: &Path,
     _force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     // If an extraction is actively running, cancel only — removing its
     // workdir immediately races the still-running extractor thread.
     if cancel(source) {
@@ -153,7 +154,12 @@ pub fn unmount(
         Some(dest) if dest.starts_with(root()) => match std::fs::remove_dir_all(dest) {
             Ok(()) => true,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => false,
-            Err(err) => return Err(format!("cannot remove {}: {err}", dest.display())),
+            Err(err) => {
+                return Err(MountError::msg(format!(
+                    "cannot remove {}: {err}",
+                    dest.display()
+                )));
+            }
         },
         _ => false,
     };
@@ -168,18 +174,29 @@ pub fn is_live(dest: &Path) -> bool {
 
 /// Reserve the extraction directory for `source`: `<root>/<archive stem>`,
 /// with the first free `_N` variant on collisions.
-fn reserve_workdir(source: &Path) -> Result<PathBuf, String> {
+fn reserve_workdir(source: &Path) -> Result<PathBuf, MountError> {
     let Some(stem) = source.file_stem().filter(|stem| !stem.is_empty()) else {
-        return Err(format!("no directory name for {}", source.display()));
+        return Err(MountError::msg(format!(
+            "no directory name for {}",
+            source.display()
+        )));
     };
     ROOT_CREATED.store(true, Ordering::Release);
     let root = root();
-    std::fs::create_dir_all(&root).map_err(|e| format!("cannot create {}: {e}", root.display()))?;
-    let claim = reserve_dir(&root.join(stem), ClaimPolicy::default())
-        .map_err(|e| format!("cannot reserve a directory for {}: {e}", source.display()))?;
-    claim
-        .into_path()
-        .ok_or_else(|| format!("cannot reserve a directory for {}", source.display()))
+    std::fs::create_dir_all(&root)
+        .map_err(|e| MountError::msg(format!("cannot create {}: {e}", root.display())))?;
+    let claim = reserve_dir(&root.join(stem), ClaimPolicy::default()).map_err(|e| {
+        MountError::msg(format!(
+            "cannot reserve a directory for {}: {e}",
+            source.display()
+        ))
+    })?;
+    claim.into_path().ok_or_else(|| {
+        MountError::msg(format!(
+            "cannot reserve a directory for {}",
+            source.display()
+        ))
+    })
 }
 
 // -------------------------- user extractions --------------------------

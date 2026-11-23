@@ -418,7 +418,7 @@ pub(crate) fn handle_mounts_unmount(
             && rows[0].dest.is_some()
             && let Err(err) = mount::custom::validate_unmount(&rows[0].name, force)
         {
-            TOAST::notice(ToastStyle::Warning, err);
+            TOAST::notice(ToastStyle::Warning, err.to_string());
             return;
         }
         let all_dead_removable = rows.iter().all(|row| {
@@ -484,7 +484,7 @@ pub(crate) fn handle_mounts_unmount(
                     }
                     fg_custom.push((row_id, force));
                 }
-                Err(err) => TOAST::notice(ToastStyle::Warning, err),
+                Err(err) => TOAST::notice(ToastStyle::Warning, err.to_string()),
             }
         } else {
             if let Some(dest) = &row.dest {

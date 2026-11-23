@@ -8,7 +8,8 @@ use std::{
 };
 
 use super::{
-    MountRow, MountState, MountStatus, MountStrategy, arm_exit_hook, lock, source_key, sys,
+    MountError, MountRow, MountState, MountStatus, MountStrategy, arm_exit_hook, lock, source_key,
+    sys,
 };
 
 /// Every known mount row, oldest first. The pane reads it, mount completions
@@ -137,7 +138,7 @@ impl MountRegistry {
                     row.fs_type = fs_type.to_string();
                 }
                 if status == MountStatus::Success && row.dest.is_some() {
-                    row.last_error.clear();
+                    row.last_error = None;
                 }
                 return true;
             }
@@ -163,19 +164,19 @@ impl MountRegistry {
             row.fs_type = fs_type.unwrap_or_default().to_string();
             row.ours = true;
             row.cleanup = cleanup;
-            row.last_error.clear();
+            row.last_error = None;
         }
     }
 
     /// Record a failed custom mount attempt on row `id`.
     pub fn fail_custom(
         id: u64,
-        error: &str,
+        error: MountError,
     ) {
         let mut registry = lock(&REGISTRY);
         if let Some(row) = registry.iter_mut().find(|row| row.id == id) {
             row.status = MountStatus::Failed;
-            row.last_error = error.to_string();
+            row.last_error = Some(error);
         }
     }
 
@@ -193,11 +194,11 @@ impl MountRegistry {
     /// Record or clear the last error diagnostic on row `id`.
     pub fn set_error(
         id: u64,
-        error: &str,
+        error: Option<MountError>,
     ) {
         let mut registry = lock(&REGISTRY);
         if let Some(row) = registry.iter_mut().find(|row| row.id == id) {
-            row.last_error = error.to_string();
+            row.last_error = error;
         }
     }
 
@@ -206,7 +207,7 @@ impl MountRegistry {
     pub fn clear_failure(id: u64) {
         let mut registry = lock(&REGISTRY);
         if let Some(row) = registry.iter_mut().find(|row| row.id == id) {
-            row.last_error.clear();
+            row.last_error = None;
             if row.status == MountStatus::Failed {
                 row.status = MountStatus::Success;
             }

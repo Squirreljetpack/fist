@@ -16,6 +16,8 @@ use std::{
 
 use cba::broc::has;
 
+use super::{MountError, extract_process_error};
+
 /// Extensions [`supported`] accepts.
 #[cfg(any(target_os = "linux", test))]
 const EXTENSIONS: [&str; 5] = ["iso", "img", "image", "cdr", "toast"];
@@ -52,14 +54,14 @@ pub fn supported(_path: &Path) -> bool {
 /// Maps `source` and mounts every filesystem the mapping exposes, returning the
 /// mount points udisks2 chose, in device order.
 #[cfg(target_os = "linux")]
-pub fn mount(source: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn mount(source: &Path) -> Result<Vec<PathBuf>, MountError> {
     let output = run(udisksctl()
         .args(["loop-setup", "-f"])
         .arg(source)
         .args(["-r", "--no-user-interaction"]))?;
 
     let Some(device) = parse_loop_device(&output) else {
-        return Err("udisksctl mapped nothing".to_string());
+        return Err(MountError::msg("udisksctl mapped nothing"));
     };
 
     // the loop device itself when it holds a filesystem, its partitions
@@ -76,14 +78,16 @@ pub fn mount(source: &Path) -> Result<Vec<PathBuf>, String> {
 
     let points = mounted_points(&device);
     if points.is_empty() {
-        return Err(failure.unwrap_or_else(|| "udisksctl mounted nothing".to_string()));
+        return Err(failure.unwrap_or_else(|| MountError::msg("udisksctl mounted nothing")));
     }
     Ok(points)
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn mount(_source: &Path) -> Result<Vec<PathBuf>, String> {
-    Err("mounting is not supported on this platform".to_string())
+pub fn mount(_source: &Path) -> Result<Vec<PathBuf>, MountError> {
+    Err(MountError::msg(
+        "mounting is not supported on this platform",
+    ))
 }
 
 /// Where `source` is already mounted, if it is: the answer covers mappings this
@@ -115,7 +119,7 @@ pub fn detach_row(
     mount_point: Option<&Path>,
     source: &Path,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     if let Some(device) = mount_point.and_then(mounted_device) {
         detach_loop(&parent_loop(&device), force)?;
         return Ok(true);
@@ -141,14 +145,16 @@ pub fn detach_row(
     _mount_point: Option<&Path>,
     _source: &Path,
     _force: bool,
-) -> Result<bool, String> {
-    Err("unmounting is not supported on this platform".to_string())
+) -> Result<bool, MountError> {
+    Err(MountError::msg(
+        "unmounting is not supported on this platform",
+    ))
 }
 
 /// Mounts the filesystem on the external `device`, or reports the mount points
 /// it already has.
 #[cfg(target_os = "linux")]
-pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, MountError> {
     let points = mount_points(device);
     if !points.is_empty() {
         return Ok(points);
@@ -161,17 +167,19 @@ pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, String> {
 
     let points = mount_points(device);
     if points.is_empty() {
-        return Err(format!(
+        return Err(MountError::msg(format!(
             "udisksctl mounted nothing for {}",
             device.display()
-        ));
+        )));
     }
     Ok(points)
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn mount_external(_device: &Path) -> Result<Vec<PathBuf>, String> {
-    Err("mounting is not supported on this platform".to_string())
+pub fn mount_external(_device: &Path) -> Result<Vec<PathBuf>, MountError> {
+    Err(MountError::msg(
+        "mounting is not supported on this platform",
+    ))
 }
 
 /// Unmounts the filesystem at `mount_point`, which belongs to an external
@@ -180,7 +188,7 @@ pub fn mount_external(_device: &Path) -> Result<Vec<PathBuf>, String> {
 pub fn unmount_external(
     mount_point: &Path,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     let Some(device) = mounted_device(mount_point) else {
         return Ok(false);
     };
@@ -198,8 +206,10 @@ pub fn unmount_external(
 pub fn unmount_external(
     _mount_point: &Path,
     _force: bool,
-) -> Result<bool, String> {
-    Err("unmounting is not supported on this platform".to_string())
+) -> Result<bool, MountError> {
+    Err(MountError::msg(
+        "unmounting is not supported on this platform",
+    ))
 }
 
 /// Unmounts the filesystem at `mount_point`, which belongs to a remote or FUSE
@@ -209,7 +219,7 @@ pub fn unmount_external(
 pub fn unmount_remote(
     mount_point: &Path,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     let mut umount = command("umount");
     if force {
         umount.arg("-l");
@@ -227,8 +237,8 @@ pub fn unmount_remote(
         }
     }
 
-    let failure = failure.unwrap_or_else(|| "unmounting failed".to_string());
-    if not_mounted(&failure) {
+    let failure = failure.unwrap_or_else(|| MountError::msg("unmounting failed"));
+    if not_mounted(&failure.message) {
         return Ok(false);
     }
     Err(failure)
@@ -238,8 +248,10 @@ pub fn unmount_remote(
 pub fn unmount_remote(
     _mount_point: &Path,
     _force: bool,
-) -> Result<bool, String> {
-    Err("unmounting is not supported on this platform".to_string())
+) -> Result<bool, MountError> {
+    Err(MountError::msg(
+        "unmounting is not supported on this platform",
+    ))
 }
 
 /// The loop devices backing `source`, so a mapping made elsewhere is found.
@@ -252,7 +264,7 @@ fn loop_devices(source: &Path) -> Vec<PathBuf> {
 
 /// Mounts one member of the mapping read-only through udisks2.
 #[cfg(target_os = "linux")]
-fn mount_member(member: &Path) -> Result<(), String> {
+fn mount_member(member: &Path) -> Result<(), MountError> {
     run(udisksctl()
         .args(["mount", "-b"])
         .arg(member)
@@ -319,7 +331,7 @@ fn parent_loop(member: &Path) -> PathBuf {
 fn detach_loop(
     device: &Path,
     force: bool,
-) -> Result<(), String> {
+) -> Result<(), MountError> {
     for member in members(device) {
         let points = mount_points(&member);
         if points.is_empty() {
@@ -349,7 +361,7 @@ fn detach_loop(
 fn unmount_member(
     member: &Path,
     force: bool,
-) -> Result<(), String> {
+) -> Result<(), MountError> {
     let mut unmount = udisksctl();
     unmount.args(["unmount", "-b"]).arg(member);
     if force {
@@ -362,7 +374,7 @@ fn unmount_member(
 /// Detaches a mounted filesystem from the namespace without waiting for it to
 /// become idle.
 #[cfg(target_os = "linux")]
-fn lazy_umount(mount_point: &Path) -> Result<(), String> {
+fn lazy_umount(mount_point: &Path) -> Result<(), MountError> {
     run(command("umount").arg("-l").arg(mount_point))?;
     Ok(())
 }
@@ -452,11 +464,14 @@ fn command(program: &str) -> Command {
     command
 }
 
-/// Runs `command` and returns its stdout, or its first diagnostic line.
-fn run(command: &mut Command) -> Result<String, String> {
-    let output = command
-        .output()
-        .map_err(|err| format!("{}: {err}", command.get_program().to_string_lossy()))?;
+/// Runs `command` and returns its stdout, or its diagnostic and exit code.
+fn run(command: &mut Command) -> Result<String, MountError> {
+    let output = command.output().map_err(|err| {
+        MountError::msg(format!(
+            "{}: {err}",
+            command.get_program().to_string_lossy()
+        ))
+    })?;
 
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
@@ -464,17 +479,11 @@ fn run(command: &mut Command) -> Result<String, String> {
     Err(failure(&output))
 }
 
-/// A tool's first non-empty diagnostic line.
-fn failure(output: &std::process::Output) -> String {
+/// Diagnostic message and exit code from a failed mount helper invocation.
+fn failure(output: &std::process::Output) -> MountError {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stdout = String::from_utf8_lossy(&output.stdout);
-    stderr
-        .lines()
-        .chain(stdout.lines())
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("the mount helper failed")
-        .to_string()
+    extract_process_error(&stderr, &stdout, output.status)
 }
 
 #[cfg(test)]

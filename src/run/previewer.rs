@@ -98,11 +98,18 @@ pub(crate) fn format_mount_info(
     }
 
     // Last error diagnostic
-    if !row.last_error.is_empty() {
-        lines.push(Line::from(vec![
-            label("Error"),
-            Span::styled(row.last_error.clone(), Style::default().fg(Color::Red)),
-        ]));
+    if let Some(err) = &row.last_error {
+        let formatted = err.to_string();
+        for (idx, line) in formatted.lines().enumerate() {
+            lines.push(Line::from(vec![
+                if idx == 0 {
+                    label("Error")
+                } else {
+                    Span::raw(" ".repeat(12))
+                },
+                Span::styled(line.to_string(), Style::default().fg(Color::Red)),
+            ]));
+        }
     }
 
     // Source / device / remote spec
@@ -309,6 +316,7 @@ pub fn make_previewer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mount::MountError;
     use std::path::PathBuf;
 
     #[test]
@@ -318,13 +326,13 @@ mod tests {
             PathBuf::from("/run/media/me/ARCH"),
         )
         .with_fs_type("iso9660")
-        .with_error("target is busy");
+        .with_error(Some(MountError::new("target is busy", Some(1))));
         let text = format_mount_info(&row, MountState::Inactive).to_string();
         assert!(text.contains("ARCH"));
         assert!(text.contains("Inactive"));
         assert!(text.contains("Disk image"));
         assert!(text.contains("iso9660"));
-        assert!(text.contains("target is busy"));
+        assert!(text.contains("target is busy (exit 1)"));
         assert!(text.contains("/tmp/arch.iso"));
         assert!(text.contains("/run/media/me/ARCH"));
         assert!(!text.contains("cleanup"));

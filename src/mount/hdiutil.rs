@@ -21,6 +21,9 @@ use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
 use cba::broc::has;
 
+#[cfg(target_os = "macos")]
+use super::{MountError, extract_process_error};
+
 /// Extensions [`supported`] accepts; `hdiutil` treats all of them as disk
 /// images and mounts them if the filesystem inside is one macOS knows.
 #[cfg(any(target_os = "macos", test))]
@@ -44,12 +47,12 @@ pub fn supported(path: &Path) -> bool {
 /// Attaches `source` read-only and returns the mount points `hdiutil` chose,
 /// in report order.
 #[cfg(target_os = "macos")]
-pub fn mount(source: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn mount(source: &Path) -> Result<Vec<PathBuf>, MountError> {
     let output = hdiutil()
         .args(["attach", "-readonly", "-nobrowse", "-noautoopen", "-plist"])
         .arg(source)
         .output()
-        .map_err(|err| format!("hdiutil: {err}"))?;
+        .map_err(|err| MountError::msg(format!("hdiutil: {err}")))?;
 
     if !output.status.success() {
         return Err(failure(&output));
@@ -58,7 +61,7 @@ pub fn mount(source: &Path) -> Result<Vec<PathBuf>, String> {
     let report = String::from_utf8_lossy(&output.stdout);
     let points = mount_points_from_plist(&report);
     if points.is_empty() {
-        return Err("hdiutil mounted nothing".to_string());
+        return Err(MountError::msg("hdiutil mounted nothing"));
     }
     Ok(points)
 }
@@ -88,18 +91,23 @@ pub fn detach_row(
     mount_point: Option<&Path>,
     source: &Path,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
+    let mut point_err = None;
     if let Some(mount_point) = mount_point {
         match detach_point(mount_point, force) {
             Ok(()) => return Ok(true),
             Err(err) if !force => {
-                return if not_mounted(&err) {
+                return if not_mounted(&err.message) {
                     Ok(false)
                 } else {
                     Err(err)
                 };
             }
-            Err(_) => {}
+            Err(err) => {
+                if !not_mounted(&err.message) {
+                    point_err = Some(err);
+                }
+            }
         }
     }
 
@@ -112,7 +120,10 @@ pub fn detach_row(
         .unwrap_or_default();
     let disks = whole_disks(&entries);
     if disks.is_empty() {
-        return Ok(false);
+        return match point_err {
+            Some(err) => Err(err),
+            None => Ok(false),
+        };
     }
 
     for disk in disks {
@@ -142,7 +153,7 @@ pub fn external_devices() -> Vec<PathBuf> {
 /// Mounts the filesystem on the external `device` and returns the mount point
 /// `diskutil` chose.
 #[cfg(target_os = "macos")]
-pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, MountError> {
     run(diskutil().arg("mount").arg(device))?;
 
     let report = run(diskutil().args(["info", "-plist"]).arg(device))?;
@@ -154,7 +165,10 @@ pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, String> {
 
     match point {
         Some(point) => Ok(vec![PathBuf::from(point)]),
-        None => Err(format!("diskutil mounted nothing for {}", device.display())),
+        None => Err(MountError::msg(format!(
+            "diskutil mounted nothing for {}",
+            device.display()
+        ))),
     }
 }
 
@@ -164,7 +178,7 @@ pub fn mount_external(device: &Path) -> Result<Vec<PathBuf>, String> {
 pub fn unmount_external(
     mount_point: &Path,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     unmount_point(mount_point, force)
 }
 
@@ -175,7 +189,7 @@ pub fn unmount_external(
 pub fn unmount_remote(
     mount_point: &Path,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     match unmount_point(mount_point, force) {
         Ok(unmounted) => Ok(unmounted),
         Err(_) if force => {
@@ -183,7 +197,7 @@ pub fn unmount_remote(
             umount.arg("-f").arg(mount_point);
             match run(&mut umount) {
                 Ok(_) => Ok(true),
-                Err(err) if not_mounted(&err) => Ok(false),
+                Err(err) if not_mounted(&err.message) => Ok(false),
                 Err(err) => Err(err),
             }
         }
@@ -200,18 +214,12 @@ fn hdiutil() -> std::process::Command {
     hdiutil
 }
 
-/// `hdiutil`'s first non-empty diagnostic line.
+/// Diagnostic message and exit code from a failed mount helper invocation.
 #[cfg(target_os = "macos")]
-fn failure(output: &std::process::Output) -> String {
+fn failure(output: &std::process::Output) -> MountError {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stdout = String::from_utf8_lossy(&output.stdout);
-    stderr
-        .lines()
-        .chain(stdout.lines())
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("hdiutil failed")
-        .to_string()
+    extract_process_error(&stderr, &stdout, output.status)
 }
 
 /// `diskutil` with stdin closed: it never needs an answer either.
@@ -230,12 +238,15 @@ fn command(program: &str) -> std::process::Command {
     command
 }
 
-/// Runs `command` and returns its stdout, or its first diagnostic line.
+/// Runs `command` and returns its stdout, or its diagnostic and exit code.
 #[cfg(target_os = "macos")]
-fn run(command: &mut std::process::Command) -> Result<String, String> {
-    let output = command
-        .output()
-        .map_err(|err| format!("{}: {err}", command.get_program().to_string_lossy()))?;
+fn run(command: &mut std::process::Command) -> Result<String, MountError> {
+    let output = command.output().map_err(|err| {
+        MountError::msg(format!(
+            "{}: {err}",
+            command.get_program().to_string_lossy()
+        ))
+    })?;
 
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
@@ -248,7 +259,7 @@ fn run(command: &mut std::process::Command) -> Result<String, String> {
 fn detach_point(
     mount_point: &Path,
     force: bool,
-) -> Result<(), String> {
+) -> Result<(), MountError> {
     let mut detach = hdiutil();
     detach.arg("detach");
     if force {
@@ -265,7 +276,7 @@ fn detach_point(
 fn unmount_point(
     mount_point: &Path,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     let mut unmount = diskutil();
     unmount.arg("unmount");
     if force {
@@ -275,7 +286,7 @@ fn unmount_point(
 
     match run(&mut unmount) {
         Ok(_) => Ok(true),
-        Err(err) if not_mounted(&err) => Ok(false),
+        Err(err) if not_mounted(&err.message) => Ok(false),
         Err(err) => Err(err),
     }
 }

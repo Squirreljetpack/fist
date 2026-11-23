@@ -99,13 +99,13 @@ impl MountStrategy {
     pub fn mount(
         self,
         source: &AbsPath,
-    ) -> Result<Option<AbsPath>, String> {
+    ) -> Result<Option<AbsPath>, MountError> {
         match self {
             Self::Dmg => dmg::mount(source),
             Self::Extract => crate::unzip::mount(source),
-            Self::External | Self::Remote | Self::Custom => {
-                Err("this mount is not entered by advancing into a file".to_string())
-            }
+            Self::External | Self::Remote | Self::Custom => Err(MountError::msg(
+                "this mount is not entered by advancing into a file",
+            )),
         }
     }
 
@@ -117,7 +117,7 @@ impl MountStrategy {
         source: &Path,
         name: &str,
         force: bool,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, MountError> {
         match self {
             Self::Dmg => backend::detach_row(dest, source, force),
             Self::Extract => crate::unzip::unmount(dest, source, force),
@@ -132,6 +132,97 @@ impl MountStrategy {
             Self::Custom => custom::unmount(name, dest, force),
         }
     }
+}
+
+/// Maximum number of Unicode scalar values kept in a [`MountError::message`].
+pub const MAX_ERROR_CHARS: usize = 4096;
+
+/// Failure diagnostic captured from a mount, extraction, or unmount attempt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MountError {
+    /// Human-readable error text (truncated to [`MAX_ERROR_CHARS`]).
+    pub message: String,
+    /// Subprocess exit code when the failure came from a non-zero exit status.
+    pub code: Option<i32>,
+}
+
+impl MountError {
+    /// Construct a [`MountError`], truncating `message` to [`MAX_ERROR_CHARS`].
+    pub fn new(
+        message: impl Into<String>,
+        code: Option<i32>,
+    ) -> Self {
+        Self {
+            message: truncate_chars(message.into(), MAX_ERROR_CHARS),
+            code,
+        }
+    }
+
+    /// Construct a [`MountError`] with no process exit code.
+    pub fn msg(message: impl Into<String>) -> Self {
+        Self::new(message, None)
+    }
+}
+
+impl std::fmt::Display for MountError {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        match self.code {
+            Some(code) if !self.message.is_empty() => write!(f, "{} (exit {code})", self.message),
+            Some(code) => write!(f, "exited with code {code}"),
+            None => f.write_str(&self.message),
+        }
+    }
+}
+
+fn truncate_chars(
+    mut s: String,
+    max_chars: usize,
+) -> String {
+    if let Some((idx, _)) = s.char_indices().nth(max_chars) {
+        s.truncate(idx);
+        s.push('…');
+    }
+    s
+}
+
+/// Build a [`MountError`] from captured subprocess output and exit status.
+/// Prefers non-empty `stderr` lines, falling back to `stdout` when `stderr`
+/// is empty, and preserves `status.code()`.
+pub(super) fn extract_process_error(
+    stderr: &str,
+    stdout: &str,
+    status: std::process::ExitStatus,
+) -> MountError {
+    fn collect_lines(text: &str) -> Vec<&str> {
+        text.lines()
+            .filter_map(|line| {
+                // Handle carriage-return progress overwrites within a line.
+                let last = line.split('\r').rfind(|part| !part.trim().is_empty())?;
+                let trimmed = last.trim();
+                (!trimmed.is_empty()).then_some(trimmed)
+            })
+            .collect()
+    }
+
+    let mut lines = collect_lines(stderr);
+    if lines.is_empty() {
+        lines = collect_lines(stdout);
+    }
+
+    let message = if lines.is_empty() {
+        if status.code().is_some() {
+            String::new()
+        } else {
+            format!("terminated by {status}")
+        }
+    } else {
+        lines.join("\n")
+    };
+
+    MountError::new(message, status.code())
 }
 
 /// How a mount ended.
@@ -206,8 +297,8 @@ pub struct MountRow {
     /// mount has landed.
     pub fs_type: String,
     /// Diagnostic from the most recent failed mount, extraction, or unmount
-    /// attempt; empty when healthy.
-    pub last_error: String,
+    /// attempt; `None` when healthy.
+    pub last_error: Option<MountError>,
     /// Whether this process materialized the destination, as opposed to
     /// adopting a mount someone else made. Authorship is tracked separately
     /// from [`Self::cleanup`] because the exit policy is per entry: an adopted
@@ -238,7 +329,7 @@ impl MountRow {
             strategy: MountStrategy::Dmg,
             status: MountStatus::Success,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: true,
             cleanup: true,
         }
@@ -272,7 +363,7 @@ impl MountRow {
             strategy: MountStrategy::Extract,
             status,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: true,
             cleanup: false,
         }
@@ -291,7 +382,7 @@ impl MountRow {
             strategy: MountStrategy::External,
             status: MountStatus::Success,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: false,
             cleanup: false,
         }
@@ -310,7 +401,7 @@ impl MountRow {
             strategy: MountStrategy::Remote,
             status: MountStatus::Success,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: false,
             cleanup: false,
         }
@@ -326,7 +417,7 @@ impl MountRow {
             strategy: MountStrategy::Custom,
             status: MountStatus::Success,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: false,
             cleanup: false,
         }
@@ -343,7 +434,7 @@ impl MountRow {
             strategy: MountStrategy::Dmg,
             status: MountStatus::Pending,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: false,
             cleanup: false,
         }
@@ -362,7 +453,7 @@ impl MountRow {
             strategy: MountStrategy::Extract,
             status: MountStatus::Pending,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: true,
             cleanup: false,
         }
@@ -378,7 +469,7 @@ impl MountRow {
             strategy: MountStrategy::External,
             status: MountStatus::Pending,
             fs_type: String::new(),
-            last_error: String::new(),
+            last_error: None,
             ours: false,
             cleanup: false,
         }
@@ -396,9 +487,9 @@ impl MountRow {
     /// Attach a failure diagnostic to this row.
     pub fn with_error(
         mut self,
-        error: impl Into<String>,
+        error: Option<MountError>,
     ) -> Self {
-        self.last_error = error.into();
+        self.last_error = error;
         self
     }
 
@@ -525,7 +616,7 @@ pub fn unmountable(path: &Path) -> Option<PathBuf> {
 
 /// Unmount the volume mounted at `mount_point`, keeping its registry row: it
 /// flips to inactive, and its history stays available for a retry.
-pub fn unmount(mount_point: &Path) -> Result<bool, String> {
+pub fn unmount(mount_point: &Path) -> Result<bool, MountError> {
     let row = lock(&REGISTRY)
         .iter()
         .rev()
@@ -568,12 +659,13 @@ pub enum UnmountOutcome {
 pub fn unmount_row(
     id: u64,
     force: bool,
-) -> Result<UnmountOutcome, String> {
-    let row = MountRegistry::get(id).ok_or_else(|| "mount is no longer registered".to_string())?;
+) -> Result<UnmountOutcome, MountError> {
+    let row =
+        MountRegistry::get(id).ok_or_else(|| MountError::msg("mount is no longer registered"))?;
 
     if row.status == MountStatus::Pending {
         if row.strategy != MountStrategy::Extract {
-            return Err("mount is still in progress".to_string());
+            return Err(MountError::msg("mount is still in progress"));
         }
         // Cancel only: removal while the extractor is still unwinding races
         // the worker thread. Once cancelled, a follow-up unmount removes the
@@ -595,7 +687,7 @@ pub fn unmount_row(
                 row.strategy
                     .unmount_row_with(row.dest.as_deref(), &row.source, &row.name, true)
             {
-                MountRegistry::set_error(id, &err);
+                MountRegistry::set_error(id, Some(err.clone()));
                 return Err(err);
             }
         }
@@ -611,9 +703,9 @@ pub fn unmount_row(
         .strategy
         .unmount_row_with(row.dest.as_deref(), &row.source, &row.name, force);
     match &result {
-        Ok(true) if row.strategy == MountStrategy::Custom => MountRegistry::set_error(id, ""),
+        Ok(true) if row.strategy == MountStrategy::Custom => MountRegistry::set_error(id, None),
         Ok(true) => MountRegistry::clear_failure(id),
-        Err(err) => MountRegistry::set_error(id, err),
+        Err(err) => MountRegistry::set_error(id, Some(err.clone())),
         Ok(false) => {}
     }
     let unmounted = result?;
@@ -630,16 +722,17 @@ pub fn unmount_row(
 
 /// Retry the mount of the row `id` without navigating anywhere: the pane's
 /// refresh shows the outcome.
-pub fn remount_row(id: u64) -> Result<(), String> {
-    let row = MountRegistry::get(id).ok_or_else(|| "mount is no longer registered".to_string())?;
+pub fn remount_row(id: u64) -> Result<(), MountError> {
+    let row =
+        MountRegistry::get(id).ok_or_else(|| MountError::msg("mount is no longer registered"))?;
     match row.strategy {
         MountStrategy::Dmg => dmg::remount(&row.source),
         MountStrategy::Extract => crate::unzip::remount(&row.source),
         MountStrategy::External => dmg::mount_external_async(&row.source),
         MountStrategy::Custom => custom::mount_fg(id, &row.name),
-        MountStrategy::Remote => {
-            Err("cannot remount discovered remote volume automatically".to_string())
-        }
+        MountStrategy::Remote => Err(MountError::msg(
+            "cannot remount discovered remote volume automatically",
+        )),
     }
 }
 
@@ -768,13 +861,16 @@ mod tests {
     fn complete_err_stamps_the_pending_row_failed() {
         let src = source("err/disk.img");
         assert!(flight::begin_dmg(&src).is_some());
-        flight::complete_dmg_err(&src, "udisksctl: no such file".into());
+        flight::complete_dmg_err(&src, MountError::new("udisksctl: no such file", Some(1)));
 
         let rows = MountRegistry::rows_for(&src);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].0.status, MountStatus::Failed);
         assert_eq!(rows[0].0.dest, None);
-        assert_eq!(rows[0].0.last_error, "udisksctl: no such file");
+        assert_eq!(
+            rows[0].0.last_error,
+            Some(MountError::new("udisksctl: no such file", Some(1)))
+        );
     }
 
     #[test]
@@ -787,7 +883,7 @@ mod tests {
             MountStatus::Pending
         );
 
-        flight::complete_extract(&src, workdir.clone(), MountStatus::Success, String::new());
+        flight::complete_extract(&src, workdir.clone(), MountStatus::Success, None);
 
         let rows = MountRegistry::rows_for(&src);
         assert_eq!(rows.len(), 1);
@@ -808,5 +904,27 @@ mod tests {
 
         health::clear(&dest);
         assert_eq!(row.state_with(&table), MountState::Mounted);
+    }
+
+    #[test]
+    fn extract_process_error_prefers_stderr_and_keeps_exit_code() {
+        let status = std::process::Command::new("sh")
+            .args([
+                "-c",
+                "echo stdout_msg; echo 'macOS: Error: disk /dev/disk4s1 not found.' >&2; exit 1",
+            ])
+            .status()
+            .unwrap();
+        let err = extract_process_error(
+            "macOS: Error: disk /dev/disk4s1 not found.\n",
+            "stdout_msg\n",
+            status,
+        );
+        assert_eq!(err.message, "macOS: Error: disk /dev/disk4s1 not found.");
+        assert_eq!(err.code, Some(1));
+
+        let fallback = extract_process_error("", "line one\nprogress\rline two\n", status);
+        assert_eq!(fallback.message, "line one\nline two");
+        assert_eq!(fallback.code, Some(1));
     }
 }

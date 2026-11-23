@@ -20,7 +20,7 @@ use crate::{
     },
 };
 
-use super::{MountRegistry, MountRow, backend, flight, sys};
+use super::{MountError, MountRegistry, MountRow, backend, flight, sys};
 
 /// Whether `path` is an image file mountable on this platform.
 pub fn supported(path: &Path) -> bool {
@@ -29,7 +29,7 @@ pub fn supported(path: &Path) -> bool {
 
 /// Make the image at `source` navigable: adopt an existing external attach,
 /// or start one and let its completion register the mount points.
-pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
+pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
     let source = super::source_key(source.as_path());
 
     // already attached by someone else (Finder, another fist, an earlier run):
@@ -59,7 +59,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, String> {
 
 /// Retry the attach of `source` without navigating: the mounts pane's refresh
 /// shows the outcome.
-pub fn remount(source: &Path) -> Result<(), String> {
+pub fn remount(source: &Path) -> Result<(), MountError> {
     let source = super::source_key(source);
     TOAST::notice(
         ToastStyle::Info,
@@ -70,7 +70,7 @@ pub fn remount(source: &Path) -> Result<(), String> {
 
 /// Mount the external volume `device` on the blocking pool, reporting the
 /// mount points the backend found.
-pub fn mount_external_async(device: &Path) -> Result<(), String> {
+pub fn mount_external_async(device: &Path) -> Result<(), MountError> {
     if flight::begin_external(device).is_none() {
         return Ok(());
     }
@@ -101,7 +101,7 @@ pub fn mount_external_async(device: &Path) -> Result<(), String> {
 
 /// The asynchronous half of [`mount`]: attach `source` on the blocking pool.
 /// A mount of the same image already in flight makes this a no-op.
-fn submit(source: &Path) -> Result<(), String> {
+fn submit(source: &Path) -> Result<(), MountError> {
     if flight::begin_dmg(source).is_none() {
         return Ok(());
     }

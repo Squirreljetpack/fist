@@ -23,7 +23,10 @@ use cba::broc::{CommandExt, tty_or_inherit};
 
 use crate::config::CustomMount;
 
-use super::{MountRegistry, MountRow, MountStatus, MountTable, discovery, health, sys};
+use super::{
+    MountError, MountRegistry, MountRow, MountStatus, MountTable, discovery, extract_process_error,
+    health, sys,
+};
 
 /// The configured custom mounts, by name.
 static CUSTOMS: LazyLock<Mutex<HashMap<String, CustomMount>>> =
@@ -45,6 +48,16 @@ const TIMEOUT_POLL: Duration = Duration::from_millis(20);
 /// How long the one `exists` check on a target under a non-local mount may
 /// block in the kernel before the mount is quarantined.
 const EXISTS_PROBE_TIMEOUT: Duration = Duration::from_millis(1200);
+
+/// Maximum bytes captured per stream (`stdout` / `stderr`) from a foreground
+/// custom command. Larger than [`super::MAX_ERROR_CHARS`] bytes so whitespace
+/// does not truncate a 4096-char diagnostic prematurely.
+const FG_CAPTURE_MAX_BYTES: usize = 32 * 1024;
+
+/// How long [`run_shell_fg`] waits for piped `stdout` / `stderr` readers to
+/// reach EOF after the foreground command exits, so a daemonized descendant
+/// holding the pipes open cannot hang the UI.
+const FG_DRAIN_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// Install the configured custom mounts and register one row per entry, in
 /// alphabetical order, in the state before the first probe (`Inactive`).
@@ -73,13 +86,13 @@ pub fn get_config(name: &str) -> Option<CustomMount> {
 pub fn run_shell(
     cmd: &str,
     timeout: Option<Duration>,
-) -> Result<String, String> {
+) -> Result<String, MountError> {
     let mut child = Command::from_script(cmd, &[])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|err| format!("cannot run `{cmd}`: {err}"))?;
+        .map_err(|err| MountError::msg(format!("cannot run `{cmd}`: {err}")))?;
 
     if let Some(timeout) = timeout {
         let deadline = Instant::now() + timeout;
@@ -87,12 +100,12 @@ pub fn run_shell(
             match child.try_wait() {
                 Ok(Some(_)) => break,
                 Ok(None) => {}
-                Err(err) => return Err(format!("`{cmd}` failed: {err}")),
+                Err(err) => return Err(MountError::msg(format!("`{cmd}` failed: {err}"))),
             }
             if Instant::now() >= deadline {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("timed out".to_string());
+                return Err(MountError::msg("timed out"));
             }
             std::thread::sleep(TIMEOUT_POLL);
         }
@@ -100,25 +113,95 @@ pub fn run_shell(
 
     let output = child
         .wait_with_output()
-        .map_err(|err| format!("`{cmd}` failed: {err}"))?;
+        .map_err(|err| MountError::msg(format!("`{cmd}` failed: {err}")))?;
     if !output.status.success() {
-        return Err(format!("`{cmd}` exited with {}", output.status));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return Err(extract_process_error(&stderr, &stdout, output.status));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+struct PipeCapture {
+    buf: Arc<Mutex<Vec<u8>>>,
+    done: mpsc::Receiver<()>,
+}
+
+impl PipeCapture {
+    fn finish(self) -> String {
+        let _ = self.done.recv_timeout(FG_DRAIN_TIMEOUT);
+        let bytes = self.buf.lock().unwrap_or_else(|p| p.into_inner());
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+}
+
+fn open_fg_sink(to_stderr: bool) -> Box<dyn std::io::Write + Send> {
+    if let Ok(tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty") {
+        return Box::new(tty);
+    }
+    if to_stderr {
+        Box::new(std::io::stderr())
+    } else {
+        Box::new(std::io::stdout())
+    }
+}
+
+fn tee_pipe(
+    mut reader: impl std::io::Read + Send + 'static,
+    to_stderr: bool,
+) -> PipeCapture {
+    let buf = Arc::new(Mutex::new(Vec::new()));
+    let buf_thread = Arc::clone(&buf);
+    let (tx, rx) = mpsc::sync_channel(1);
+
+    std::thread::spawn(move || {
+        let mut sink = open_fg_sink(to_stderr);
+        let mut chunk = [0u8; 4096];
+        loop {
+            match reader.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    let _ = sink.write_all(&chunk[..n]);
+                    let _ = sink.flush();
+
+                    let mut guard = buf_thread.lock().unwrap_or_else(|p| p.into_inner());
+                    if guard.len() < FG_CAPTURE_MAX_BYTES {
+                        let take = n.min(FG_CAPTURE_MAX_BYTES - guard.len());
+                        guard.extend_from_slice(&chunk[..take]);
+                    }
+                }
+            }
+        }
+        let _ = tx.send(());
+    });
+
+    PipeCapture { buf, done: rx }
+}
+
 /// Run `cmd` in the foreground terminal using the user's current shell
-/// (`SHELL`), inheriting `/dev/tty` (when available) so interactive prompts
-/// (`sudo`, passphrases, etc.) work without touching captured stdout.
-fn run_shell_fg(cmd: &str) -> Result<(), String> {
-    let status = Command::from_script(cmd, &[])
+/// (`SHELL`), inheriting `/dev/tty` on stdin so interactive prompts (`sudo`,
+/// passphrases, etc.) work while teeing stdout/stderr to the terminal and
+/// capturing diagnostics on failure.
+fn run_shell_fg(cmd: &str) -> Result<(), MountError> {
+    let mut child = Command::from_script(cmd, &[])
         .stdin(tty_or_inherit())
-        .stdout(tty_or_inherit())
-        .stderr(tty_or_inherit())
-        .status()
-        .map_err(|err| format!("cannot run `{cmd}`: {err}"))?;
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|err| MountError::msg(format!("cannot run `{cmd}`: {err}")))?;
+
+    let stdout_cap = child.stdout.take().map(|r| tee_pipe(r, false));
+    let stderr_cap = child.stderr.take().map(|r| tee_pipe(r, true));
+
+    let status = child
+        .wait()
+        .map_err(|err| MountError::msg(format!("`{cmd}` failed: {err}")))?;
+
+    let stderr = stderr_cap.map(PipeCapture::finish).unwrap_or_default();
+    let stdout = stdout_cap.map(PipeCapture::finish).unwrap_or_default();
+
     if !status.success() {
-        return Err(format!("`{cmd}` exited with {status}"));
+        return Err(extract_process_error(&stderr, &stdout, status));
     }
     Ok(())
 }
@@ -201,7 +284,7 @@ pub fn probe_all(table: &MountTable) -> Vec<PathBuf> {
         if dest.is_none()
             && status == MountStatus::Success
             && row.status == MountStatus::Failed
-            && !row.last_error.is_empty()
+            && row.last_error.is_some()
         {
             continue;
         }
@@ -215,10 +298,13 @@ pub fn probe_all(table: &MountTable) -> Vec<PathBuf> {
 }
 
 /// Validate that custom mount `name` has a configured `mount` command.
-pub fn validate_mount(name: &str) -> Result<CustomMount, String> {
-    let cfg = get_config(name).ok_or_else(|| format!("no custom mount named {name}"))?;
+pub fn validate_mount(name: &str) -> Result<CustomMount, MountError> {
+    let cfg =
+        get_config(name).ok_or_else(|| MountError::msg(format!("no custom mount named {name}")))?;
     if cfg.mount.trim().is_empty() {
-        return Err(format!("no mount command configured for {name}"));
+        return Err(MountError::msg(format!(
+            "no mount command configured for {name}"
+        )));
     }
     Ok(cfg)
 }
@@ -228,7 +314,7 @@ pub fn validate_mount(name: &str) -> Result<CustomMount, String> {
 pub fn mount_fg(
     id: u64,
     name: &str,
-) -> Result<(), String> {
+) -> Result<(), MountError> {
     let cfg = validate_mount(name)?;
     match run_shell_fg(&cfg.mount) {
         Ok(()) => {
@@ -244,7 +330,7 @@ pub fn mount_fg(
             Ok(())
         }
         Err(err) => {
-            MountRegistry::fail_custom(id, &err);
+            MountRegistry::fail_custom(id, err.clone());
             discovery::reload_if_active();
             Err(err)
         }
@@ -256,19 +342,20 @@ pub fn mount_fg(
 pub fn validate_unmount(
     name: &str,
     force: bool,
-) -> Result<String, String> {
-    let cfg = get_config(name).ok_or_else(|| format!("no custom mount named {name}"))?;
+) -> Result<String, MountError> {
+    let cfg =
+        get_config(name).ok_or_else(|| MountError::msg(format!("no custom mount named {name}")))?;
     let cmd = if force {
         &cfg.force_unmount
     } else {
         &cfg.unmount
     };
     if cmd.trim().is_empty() {
-        return Err(if force {
+        return Err(MountError::msg(if force {
             format!("force unmount is not supported for {name}")
         } else {
             format!("no unmount command configured for {name}")
-        });
+        }));
     }
     Ok(cmd.clone())
 }
@@ -279,11 +366,12 @@ pub fn unmount(
     name: &str,
     dest: Option<&Path>,
     force: bool,
-) -> Result<bool, String> {
+) -> Result<bool, MountError> {
     let Some(dest) = dest else {
         return Ok(false);
     };
-    let cfg = get_config(name).ok_or_else(|| format!("no custom mount named {name}"))?;
+    let cfg =
+        get_config(name).ok_or_else(|| MountError::msg(format!("no custom mount named {name}")))?;
     let cmd = validate_unmount(name, force)?;
 
     run_shell_fg(&cmd)?;
@@ -331,5 +419,25 @@ fn exists_on_non_local(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_shell_captures_stderr_and_exit_code() {
+        let err = run_shell("echo 'probe failed' >&2; exit 3", None).unwrap_err();
+        assert_eq!(err.message, "probe failed");
+        assert_eq!(err.code, Some(3));
+    }
+
+    #[test]
+    fn run_shell_fg_captures_stderr_and_exit_code() {
+        let err = run_shell_fg("echo 'macOS: Error: disk /dev/disk4s1 not found.' >&2; exit 1")
+            .unwrap_err();
+        assert_eq!(err.message, "macOS: Error: disk /dev/disk4s1 not found.");
+        assert_eq!(err.code, Some(1));
     }
 }

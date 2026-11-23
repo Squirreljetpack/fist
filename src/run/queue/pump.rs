@@ -236,6 +236,7 @@ fn register_extraction(
     } else {
         crate::mount::MountStatus::Failed
     };
+    let error = (!error.is_empty()).then(|| crate::mount::MountError::msg(error));
     crate::mount::flight::complete_extract(
         &source.inner(),
         PathBuf::from(item.data.as_os_str()),

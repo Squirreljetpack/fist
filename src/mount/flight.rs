@@ -15,7 +15,8 @@ use std::path::{Path, PathBuf};
 use crate::run::{action::FsAction, state::GLOBAL};
 
 use super::{
-    MountRegistry, MountRow, MountStatus, MountStrategy, MountTable, discovery, health, lock,
+    MountError, MountRegistry, MountRow, MountStatus, MountStrategy, MountTable, discovery, health,
+    lock,
     registry::{REGISTRY, push_replacing},
     source_key, sys,
 };
@@ -173,7 +174,7 @@ pub fn complete_ok(
 pub fn complete_err(
     key: FlightKey,
     err_dest: Option<PathBuf>,
-    error: String,
+    error: MountError,
 ) {
     {
         let mut registry = lock(&REGISTRY);
@@ -181,7 +182,7 @@ pub fn complete_err(
             if row.status == MountStatus::Pending && key.identifies(row) {
                 row.status = MountStatus::Failed;
                 row.dest = err_dest.clone();
-                row.last_error = error.clone();
+                row.last_error = Some(error.clone());
             }
         }
     }
@@ -221,7 +222,7 @@ pub fn complete_extract(
     source: &Path,
     dest: PathBuf,
     status: MountStatus,
-    error: String,
+    error: Option<MountError>,
 ) {
     let source = source_key(source);
     complete_ok(
@@ -260,7 +261,7 @@ pub fn complete_dmg_ok(
 /// Fail an image attach: the source's row stays as the retry affordance.
 pub fn complete_dmg_err(
     source: &Path,
-    error: String,
+    error: MountError,
 ) {
     complete_err(FlightKey::Dmg(source_key(source)), None, error);
 }
@@ -290,7 +291,7 @@ pub fn complete_external_ok(
 /// Fail an external-volume mount.
 pub fn complete_external_err(
     device: &Path,
-    error: String,
+    error: MountError,
 ) {
     complete_err(FlightKey::External(source_key(device)), None, error);
 }
