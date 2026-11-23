@@ -37,6 +37,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--dump-config', '--dump-config', [CompletionResultType]::ParameterName, 'If piped, prints the current configuration. Otherwise, writes default settings to disk, skipping existing files')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Show hidden files and folders')
             [CompletionResult]::new('-H', '-H ', [CompletionResultType]::ParameterName, 'Hide hidden files and folders')
             [CompletionResult]::new('-i', '-i', [CompletionResultType]::ParameterName, 'Show ignored files')
@@ -75,12 +77,12 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterName, 'Output template for printed results')
             [CompletionResult]::new('--opener', '--opener', [CompletionResultType]::ParameterName, 'Program used to open files on accept')
             [CompletionResult]::new('--list', '--list', [CompletionResultType]::ParameterName, 'list')
-            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start with a minimal keymap: navigation, selection, accept/quit, preview, and query editing only')
-            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start with a minimal keymap: navigation, selection, accept/quit, preview, and query editing only')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'initial query')
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:o' {
@@ -93,12 +95,12 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterName, 'Output template for printed results')
             [CompletionResult]::new('--opener', '--opener', [CompletionResultType]::ParameterName, 'Program used to open files on accept')
             [CompletionResult]::new('--list', '--list', [CompletionResultType]::ParameterName, 'list')
-            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start with a minimal keymap: navigation, selection, accept/quit, preview, and query editing only')
-            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start with a minimal keymap: navigation, selection, accept/quit, preview, and query editing only')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'initial query')
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:file' {
@@ -119,6 +121,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:dir' {
@@ -139,6 +143,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:fd' {
@@ -168,6 +174,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;::' {
@@ -197,6 +205,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:custom' {
@@ -226,6 +236,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:c' {
@@ -255,6 +267,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:rg' {
@@ -304,6 +318,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:' {
@@ -353,6 +369,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool' {
@@ -368,6 +386,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             [CompletionResult]::new('colors', 'colors', [CompletionResultType]::ParameterValue, 'colors')
             [CompletionResult]::new('liza', 'liza', [CompletionResultType]::ParameterValue, 'List directory (eza wrapper)')
             [CompletionResult]::new('shell', 'shell', [CompletionResultType]::ParameterValue, 'Dump the initialization code for your shell')
@@ -394,6 +414,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             [CompletionResult]::new('colors', 'colors', [CompletionResultType]::ParameterValue, 'colors')
             [CompletionResult]::new('liza', 'liza', [CompletionResultType]::ParameterValue, 'List directory (eza wrapper)')
             [CompletionResult]::new('shell', 'shell', [CompletionResultType]::ParameterValue, 'Dump the initialization code for your shell')
@@ -419,6 +441,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;colors' {
@@ -433,6 +457,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;liza' {
@@ -447,6 +473,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;liza' {
@@ -461,6 +489,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;shell' {
@@ -475,6 +505,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;shell' {
@@ -489,6 +521,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;lessfilter' {
@@ -503,6 +537,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;lessfilter' {
@@ -517,6 +553,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;bump' {
@@ -531,6 +569,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;bump' {
@@ -545,6 +585,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;trash' {
@@ -559,6 +601,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;trash' {
@@ -573,6 +617,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;showbinds' {
@@ -587,6 +633,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;showbinds' {
@@ -601,6 +649,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;types' {
@@ -615,6 +665,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;types' {
@@ -629,6 +681,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;diskspace' {
@@ -643,6 +697,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;diskspace' {
@@ -657,6 +713,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;check' {
@@ -671,6 +729,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;check' {
@@ -685,6 +745,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:tool;action' {
@@ -700,6 +762,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:t;action' {
@@ -715,6 +779,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
         'fs;:info' {
@@ -735,6 +801,8 @@ Register-ArgumentCompleter -Native -CommandName 'fs' -ScriptBlock {
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Reduce the verbosity level')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase the verbosity level')
             [CompletionResult]::new('--alt-accept', '--alt-accept', [CompletionResultType]::ParameterName, 'alt-accept')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
+            [CompletionResult]::new('--simple-ui', '--simple-ui', [CompletionResultType]::ParameterName, 'Start the interface with a minimal keymap: navigation, selection, accept/quit, preview, help, and query editing only')
             break
         }
     })

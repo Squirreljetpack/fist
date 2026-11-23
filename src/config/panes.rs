@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use cba::vec_;
 
-use crate::run::FsPane;
+use crate::run::{FsPane, mm_config::PromptLockedConfig};
 use fist_types::{When, filters::*};
 use matchmaker::config::{ShowCondition, StyleSetting};
 use ratatui::style::Color;
@@ -425,6 +425,11 @@ pub struct AppPaneSettings {
     /// Default preview layout index for this pane
     pub preview_layout_index: u8,
     // ----------------------------
+    /// Locked-prompt overrides for the app pane, layered over the global
+    /// `[prompt_locked]` config.
+    #[serde(default)]
+    pub prompt_locked: PromptLockedConfig,
+    // ----------------------------
     pub app_scan_directories: Vec<PathBuf>,
     /// Only list apps whose icon file can be resolved. Defaults to true on macOS.
     pub require_icon: bool,
@@ -438,6 +443,7 @@ impl Default for AppPaneSettings {
             show_preview: None,
             lock_prompt: When::Never,
             preview_layout_index: 0,
+            prompt_locked: PromptLockedConfig::default(),
             app_scan_directories: Vec::new(),
             require_icon: cfg!(target_os = "macos"),
         }

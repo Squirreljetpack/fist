@@ -83,7 +83,7 @@ style = { modifier = "DIM | ITALIC", fg = "Gray" }
 frame.sides = ""
 max_height = 16
 
-[query_locked.query]
+[prompt_locked.query]
 # Frame while the prompt is locked.
 frame = { sides = "BOTTOM", fg = "red" }
 
@@ -160,6 +160,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-n" = "New"
 "ctrl-shift-n" = "NewFolder"
 "alt-x" = "CopyPath"
+"alt-d" = "Reveal"
 "delete" = "Trash"
 "shift-delete" = "Delete"
 "f2" = "Rename"

@@ -63,7 +63,7 @@ pub struct MMConfig {
 
     /// Query bar frame while the prompt is locked.
     #[serde(default)]
-    pub query_locked: QueryLockedConfig,
+    pub prompt_locked: PromptLockedConfig,
 
     /// Preview command handling (`<MM_IMAGE>` parsing, shell, debounce, ...)
     #[serde(default)]
@@ -84,9 +84,9 @@ impl Default for MMConfig {
 /// Render configuration overrides while the prompt is locked.
 #[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct QueryLockedConfig {
-    pub query: PartialQueryConfig,
-    pub status: PartialStatusConfig,
+pub struct PromptLockedConfig {
+    pub query: Option<PartialQueryConfig>,
+    pub status: Option<PartialStatusConfig>,
 }
 
 pub const MATCHER_CONFIG: nucleo::Config = const { nucleo::Config::DEFAULT.match_paths() };

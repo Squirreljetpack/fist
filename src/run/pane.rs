@@ -135,13 +135,6 @@ impl FsPane {
         }
     }
 
-    pub fn new_launch() -> Self {
-        Self::Apps {
-            sort: SortOrder::none,
-            pending: Vec::new(),
-        }
-    }
-
     /// App pane preloaded with the files to open once a program is picked.
     pub fn new_apps(pending: Vec<AbsPath>) -> Self {
         Self::Apps {

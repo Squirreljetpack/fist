@@ -4,8 +4,10 @@
 
 use cba::_trace;
 use matchmaker::config::RenderConfig;
+use matchmaker_partial::Apply;
 use ratatui::text::Line;
 
+use crate::run::mm_config::PromptLockedConfig;
 use crate::run::state::GLOBAL::cfg;
 use crate::{
     aliases::MMState,
@@ -16,16 +18,33 @@ use crate::{
     utils::formatter::format_prompt,
 };
 
-/// Swap query and status configs between default (unlocked) and locked styles.
-fn swap_config(state: &mut MMState<'_>) {
-    STORE::with_mut::<RenderConfig, _>(|stored| {
-        std::mem::swap(&mut state.picker_ui.query.config, &mut stored.query);
-        std::mem::swap(
-            &mut state.picker_ui.status.status_config,
-            &mut stored.status,
-        );
-    })
-    .unwrap();
+/// Rebuild the query and status configs from the fixed base and the locked
+/// overrides. The app pane's nested `prompt_locked` layers over the global one.
+fn apply_config(state: &mut MMState<'_>) {
+    let base = STORE::get::<RenderConfig>().expect("base render config must be stored");
+    let mut query = base.query.clone();
+    let mut status = base.status.clone();
+    if STORE::contains::<InPrompt>() {
+        let mut overrides =
+            STORE::get::<PromptLockedConfig>().expect("locked render overrides must be stored");
+        if STACK::in_app() {
+            let app = &GLOBAL::cfg().panes.app.prompt_locked;
+            if let Some(q) = &app.query {
+                overrides.query = Some(q.clone());
+            }
+            if let Some(s) = &app.status {
+                overrides.status = Some(s.clone());
+            }
+        }
+        if let Some(q) = overrides.query {
+            query.apply(q);
+        }
+        if let Some(s) = overrides.status {
+            status.apply(s);
+        }
+    }
+    state.picker_ui.query.config = query;
+    state.picker_ui.status.status_config = status;
     state.picker_ui.status.init();
     state.picker_ui.status.set(None);
 }
@@ -114,8 +133,8 @@ pub fn lock_prompt(
     // mirror only on real transitions so the mode stack stays balanced
     if was_in_prompt != enter {
         sync_mode();
-        swap_config(state);
     }
+    apply_config(state);
     if !enter {
         state.stash_preview_visibility(None);
         // leaving the prompt restores the cursor (the caller may still move
@@ -154,8 +173,8 @@ pub fn enter_prompt(state: &mut MMState<'_>) -> bool {
     STORE::set(InPrompt);
     if !was_in_prompt {
         sync_mode();
-        swap_config(state);
     }
+    apply_config(state);
     state.picker_ui.results.disable_cursor(true);
     refresh_prompt(state);
     true

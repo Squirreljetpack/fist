@@ -95,7 +95,7 @@ _fs() {
 
     case "${cmd}" in
         fs)
-            opts="-q -v -h -H -i -I -u -U -F -f -t -V --config --mm-config --dump-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener --sort --cd --types --transform --list --help --version :open :o :file :dir :fd :: :custom :c :rg : :tool :t :info"
+            opts="-q -v -o -h -H -i -I -u -U -F -f -t -V --config --mm-config --dump-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener --sort --cd --types --transform --list --help --version :open :o :file :dir :fd :: :custom :c :rg : :tool :t :info"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -157,7 +157,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:custom)
-            opts="-h -H -i -I -u -U -F -f -q -v --cd --sort --transform --tail-sep --input-sep --no-store --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-h -H -i -I -u -U -F -f -q -v -o --cd --sort --transform --tail-sep --input-sep --no-store --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -219,7 +219,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:dir)
-            opts="-l -q -v --sort --list --cd --initial-input --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-l -q -v -o --sort --list --cd --initial-input --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -281,7 +281,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:fd)
-            opts="-h -H -i -I -u -U -F -f -t -q -v --sort --cd --types --transform --list --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-h -H -i -I -u -U -F -f -t -q -v -o --sort --cd --types --transform --list --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -343,7 +343,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:file)
-            opts="-l -q -v --sort --list --cd --query --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-l -q -v -o --sort --list --cd --query --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -405,7 +405,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:info)
-            opts="-l -m -q -v --sort --limit --minimal --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener apps files dirs"
+            opts="-l -m -q -v -o --sort --limit --minimal --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener apps files dirs"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -463,7 +463,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:open)
-            opts="-o -q -v --list --simple-ui --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --list --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -509,7 +509,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:rg)
-            opts="-h -H -i -I -u -U -F -f -p -c -s -S -A -B -C -1 -q -v --sort --path --ignore-case --case-sensitive --smart-case --after-context --before-context --context --one-line --fixed-strings --no-fixed-strings --preserve-whitespace --rebase --filtering --no-heading --list --query --no-read --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-h -H -i -I -u -U -F -f -p -c -s -S -A -B -C -1 -q -v -o --sort --path --ignore-case --case-sensitive --smart-case --after-context --before-context --context --one-line --fixed-strings --no-fixed-strings --preserve-whitespace --rebase --filtering --no-heading --list --query --no-read --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -599,7 +599,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool)
-            opts="-q -v --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener colors liza shell lessfilter bump trash showbinds types diskspace check action"
+            opts="-q -v -o --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener colors liza shell lessfilter bump trash showbinds types diskspace check action"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -645,7 +645,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__action)
-            opts="-q -v --to --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --to --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -695,7 +695,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__bump)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -741,7 +741,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__check)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -787,7 +787,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__colors)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -833,7 +833,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__diskspace)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -879,7 +879,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__lessfilter)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -925,7 +925,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__liza)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -971,7 +971,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__shell)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1017,7 +1017,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__showbinds)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1063,7 +1063,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__trash)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1109,7 +1109,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__types)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --output-sep --format --opener"
+            opts="-q -v -o --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

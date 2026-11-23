@@ -31,6 +31,8 @@ _fs() {
 '(-q)*-v[Increase the verbosity level]' \
 '--dump-config[If piped, prints the current configuration. Otherwise, writes default settings to disk, skipping existing files]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '-h[Show hidden files and folders]' \
 '-H[Hide hidden files and folders]' \
 '-i[Show ignored files]' \
@@ -66,12 +68,12 @@ _arguments "${_arguments_options[@]}" : \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
 '--list[]' \
-'-o[Start with a minimal keymap\: navigation, selection, accept/quit, preview, and query editing only]' \
-'--simple-ui[Start with a minimal keymap\: navigation, selection, accept/quit, preview, and query editing only]' \
 '--help[initial query]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::files -- files to open:_default' \
 && ret=0
 ;;
@@ -86,12 +88,12 @@ _arguments "${_arguments_options[@]}" : \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
 '--list[]' \
-'-o[Start with a minimal keymap\: navigation, selection, accept/quit, preview, and query editing only]' \
-'--simple-ui[Start with a minimal keymap\: navigation, selection, accept/quit, preview, and query editing only]' \
 '--help[initial query]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::files -- files to open:_default' \
 && ret=0
 ;;
@@ -114,6 +116,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 && ret=0
 ;;
 (:dir)
@@ -135,6 +139,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::query -- initial query:_default' \
 && ret=0
 ;;
@@ -166,6 +172,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::paths -- Paths to search in. Searches the current directory if none specified (and not otherwise configured):_default' \
 && ret=0
 ;;
@@ -197,6 +205,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::paths -- Paths to search in. Searches the current directory if none specified (and not otherwise configured):_default' \
 && ret=0
 ;;
@@ -228,6 +238,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::cmd -- Command to run and read from; empty = read stdin:_default' \
 && ret=0
 ;;
@@ -259,6 +271,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::cmd -- Command to run and read from; empty = read stdin:_default' \
 && ret=0
 ;;
@@ -310,6 +324,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::patterns -- Patterns to search (`rg -e`):_default' \
 && ret=0
 ;;
@@ -361,6 +377,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::patterns -- Patterns to search (`rg -e`):_default' \
 && ret=0
 ;;
@@ -378,6 +396,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '::args:_default' \
 ":: :_fs__subcmd__:tool_commands" \
 "*::: :->:tool" \
@@ -402,6 +422,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 && ret=0
 ;;
 (liza)
@@ -417,6 +439,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -433,6 +457,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -449,6 +475,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -465,6 +493,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -481,6 +511,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -497,6 +529,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 && ret=0
 ;;
 (types)
@@ -512,6 +546,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -528,6 +564,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -544,6 +582,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 && ret=0
 ;;
 (action)
@@ -560,6 +600,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 ':name -- Menu label, prefix included (`image\: to png`, `flatten`):_default' \
 '*::paths -- Paths to pass to the action; defaults to the current directory. Use `--` before paths that look like options:_files' \
 && ret=0
@@ -582,6 +624,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '::args:_default' \
 ":: :_fs__subcmd__:tool_commands" \
 "*::: :->:tool" \
@@ -606,6 +650,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 && ret=0
 ;;
 (liza)
@@ -621,6 +667,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -637,6 +685,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -653,6 +703,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -669,6 +721,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -685,6 +739,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -701,6 +757,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 && ret=0
 ;;
 (types)
@@ -716,6 +774,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -732,6 +792,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '*::args:_default' \
 && ret=0
 ;;
@@ -748,6 +810,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 && ret=0
 ;;
 (action)
@@ -764,6 +828,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 ':name -- Menu label, prefix included (`image\: to png`, `flatten`):_default' \
 '*::paths -- Paths to pass to the action; defaults to the current directory. Use `--` before paths that look like options:_files' \
 && ret=0
@@ -791,6 +857,8 @@ _arguments "${_arguments_options[@]}" : \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[]' \
+'-o[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
+'--simple-ui[Start the interface with a minimal keymap\: navigation, selection, accept/quit, preview, help, and query editing only]' \
 '::table -- history table to display:(apps files dirs)' \
 && ret=0
 ;;

@@ -42,7 +42,7 @@ use crate::{
     run::{
         FsPane,
         binds::retain_simple_ui,
-        mm_config::{get_mm_binds, get_mm_cfg},
+        mm_config::{MMConfig, get_mm_binds, get_mm_cfg},
         start,
         state::{InitialNoRelative, InitialPreserveWhitespaceInSearch, STORE},
     },
@@ -61,6 +61,19 @@ use fist_types::{
     filetypes::{FileType, FileTypeArg},
     filters::PartialVisibility,
 };
+
+/// The matchmaker config for this run, with `--simple-ui` restricting the
+/// binds to the low-risk set.
+fn resolve_mm_cfg(
+    cli: &CliOpts,
+    cfg: &Config,
+) -> MMConfig {
+    let mut mm_cfg = get_mm_cfg(&cli.mm_config, cfg);
+    if cli.simple_ui {
+        retain_simple_ui(&mut mm_cfg.binds);
+    }
+    mm_cfg
+}
 
 pub async fn handle_subcommand(
     cli: Cli,
@@ -91,13 +104,9 @@ async fn handle_open(
     if cmd.files.is_empty() {
         cfg.global.interface.no_multi_print = true;
         // the files ride on the app pane; the program picked there opens them
-        let simple_ui = cmd.simple_ui;
         let pane = FsPane::new_apps(cmd.files.into_iter().map(AbsPath::new_unchecked).collect());
 
-        let mut mm_cfg = get_mm_cfg(&cli.mm_config, &cfg);
-        if simple_ui {
-            retain_simple_ui(&mut mm_cfg.binds);
-        }
+        let mm_cfg = resolve_mm_cfg(&cli, &cfg);
 
         start(pane, cfg, mm_cfg, pool, cli).await
     } else {
@@ -263,7 +272,7 @@ async fn handle_files(
             .unwrap_or(cfg.global.panes.files.default_sort.unwrap_or_default()),
     )?;
 
-    let mm_cfg = get_mm_cfg(&cli.mm_config, &cfg);
+    let mm_cfg = resolve_mm_cfg(&cli, &cfg);
     start(pane, cfg, mm_cfg, pool, cli).await
 }
 
@@ -356,7 +365,7 @@ async fn handle_rg(
         cmd.rg,
     );
 
-    let mm_cfg = get_mm_cfg(&cli.mm_config, &cfg);
+    let mm_cfg = resolve_mm_cfg(&cli, &cfg);
     start(pane, cfg, mm_cfg, pool, cli).await
 }
 
@@ -439,7 +448,7 @@ async fn handle_dirs(
             .unwrap_or(cfg.global.panes.dirs.default_sort.unwrap_or_default()),
     )?;
 
-    let mm_cfg = get_mm_cfg(&cli.mm_config, &cfg);
+    let mm_cfg = resolve_mm_cfg(&cli, &cfg);
     start(pane, cfg, mm_cfg, pool, cli).await
 }
 
@@ -672,7 +681,7 @@ async fn handle_default(
         )
     };
 
-    let mm_cfg = get_mm_cfg(&cli.mm_config, &cfg);
+    let mm_cfg = resolve_mm_cfg(&cli, &cfg);
     start(pane, cfg, mm_cfg, pool, cli).await
 }
 
@@ -714,7 +723,7 @@ async fn handle_custom(
         cmd.input_sep,
     );
 
-    let mm_cfg = get_mm_cfg(&cli.mm_config, &cfg);
+    let mm_cfg = resolve_mm_cfg(&cli, &cfg);
     start(pane, cfg, mm_cfg, pool, cli).await
 }
 

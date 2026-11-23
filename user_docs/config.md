@@ -94,12 +94,17 @@ The default `base_args` are `--trim --color=ansi --no-context-separator
 `[panes.app]`, `[panes.files]`, `[panes.dirs]`, and `[panes.custom]` share the
 common fields. The first three add:
 
-| Table   | Key                    | Type           | Default         | Meaning                                            |
-| ------- | ---------------------- | -------------- | --------------- | -------------------------------------------------- |
-| `app`   | `app_scan_directories` | array of paths | `[]`            | Extra directories to scan for applications.        |
-| `app`   | `require_icon`         | bool           | `true` on macOS | Only list applications whose icon can be resolved. |
-| `files` | `default_sort`         | sort order     | none            | Initial sort.                                      |
-| `dirs`  | `default_sort`         | sort order     | none            | Initial sort.                                      |
+| Table   | Key                    | Type           | Default         | Meaning                                                            |
+| ------- | ---------------------- | -------------- | --------------- | ------------------------------------------------------------------ |
+| `app`   | `app_scan_directories` | array of paths | `[]`            | Extra directories to scan for applications.                        |
+| `app`   | `require_icon`         | bool           | `true` on macOS | Only list applications whose icon can be resolved.                 |
+| `app`   | `prompt_locked`        | locked config  | empty           | Locked-prompt overrides layered over the global `[prompt_locked]`. |
+| `files` | `default_sort`         | sort order     | none            | Initial sort.                                                      |
+| `dirs`  | `default_sort`         | sort order     | none            | Initial sort.                                                      |
+
+`[panes.app.prompt_locked]` takes the same `query` and `status` partial tables as
+the global `[prompt_locked]`; its fields override the global ones while the app
+pane's prompt is locked.
 
 ### Mounts
 
@@ -163,8 +168,8 @@ A stash with no table of its own falls back to a white prompt.
 
 | Key                                 | Type                               | Default                | Meaning                                                                                                                                                     |
 | ----------------------------------- | ---------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allow_nav_in_app`                  | bool                               | `false`                | Run `Trash`, `Delete`, `Parent`, and `Advance` in the app pane; when false they remap to `DeleteWord`, `BackwardChar`, and `ForwardChar`, as under `--simple-ui`. |
 | `advance_command`                   | output template                    | lessfilter edit preset | Command run when `Advance` targets a file.                                                                                                                  |
-| `allow_advance_in_app`              | bool                               | `false`                | Run `Advance` and `Parent` in the app pane; when false they move the query cursor as `ForwardChar` and `BackwardChar`.                                      |
 | `alt_accept`                        | bool                               | `false`                | Swap the accept and print flavors of the accept keys.                                                                                                       |
 | `no_multi_print`                    | bool                               | `false`                | Print only the current item, not the whole selection.                                                                                                       |
 | `always_paste`                      | bool                               | `false`                | Treat paste as text entry even outside the query bar.                                                                                                       |

@@ -35,10 +35,20 @@ pub fn default_binds() -> BindMap<FsAction> {
     fs
 }
 
-/// Keep only the low-risk bindings used by `fs :o --simple-ui`: navigation,
+/// Keep only the low-risk bindings used by `--simple-ui`: navigation,
 /// selection, accept/quit, preview control, query editing, help, and JumpOrAccept.
 /// File operations and pane switching are dropped.
 pub fn retain_simple_ui(binds: &mut BindMap<FsAction>) {
+    for actions in binds.values_mut() {
+        for a in &mut actions.0 {
+            match a {
+                Action::Custom(FsAction::Trash(_) | FsAction::Delete(_)) => *a = Action::DeleteWord,
+                Action::Custom(FsAction::Parent) => *a = Action::BackwardChar,
+                Action::Custom(FsAction::Advance) => *a = Action::ForwardChar,
+                _ => {}
+            }
+        }
+    }
     binds.filter_action(is_simple_ui_action);
 }
 
@@ -92,6 +102,7 @@ fn is_simple_ui_action(a: &Action<FsAction>) -> bool {
             | ToggleWrap
             | Redraw
             | Trace(_)
+            | Custom(FsAction::Help)
             | Custom(FsAction::JumpOrAccept(_))
     )
 }

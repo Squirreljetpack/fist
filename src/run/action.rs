@@ -280,6 +280,12 @@ fn accept_print_flavor(is_print: bool) -> bool {
     (GLOBAL::cfg().interface.alt_accept ^ is_print) && !STACK::in_app()
 }
 
+/// Whether filesystem nav actions are remapped in the current pane: the app
+/// pane remaps them the way `--simple-ui` does unless `allow_nav_in_app` opts out.
+fn nav_gated_in_app() -> bool {
+    STACK::in_app() && !GLOBAL::cfg().interface.allow_nav_in_app
+}
+
 /// Session-ending accepts funnel through here: while queue operations are
 /// in flight, stage the quit-anyway confirmation instead and run `on_yes`
 /// (re-dispatching the intercepted accept) when the user answers Yes.
@@ -415,21 +421,33 @@ pub fn fsaction_aliaser(
             // Actions which only trigger when not in the prompt:
             // -------------------------------------------------
             FsAction::Parent => {
-                if raw_input || (STACK::in_app() && !GLOBAL::cfg().interface.allow_advance_in_app) {
+                if raw_input || nav_gated_in_app() {
                     acs![Action::BackwardChar]
                 } else {
                     acs![Action::Custom(fa)]
                 }
             }
             FsAction::Advance => {
-                if raw_input || (STACK::in_app() && !GLOBAL::cfg().interface.allow_advance_in_app) {
+                if raw_input || nav_gated_in_app() {
                     acs![Action::ForwardChar]
                 } else {
                     acs![Action::Custom(fa)]
                 }
             }
-            FsAction::Delete(_) => acs![Action::Custom(fa)],
-            FsAction::Trash(_) => acs![Action::Custom(fa)],
+            FsAction::Delete(_) => {
+                if nav_gated_in_app() {
+                    acs![Action::DeleteWord]
+                } else {
+                    acs![Action::Custom(fa)]
+                }
+            }
+            FsAction::Trash(_) => {
+                if nav_gated_in_app() {
+                    acs![Action::DeleteWord]
+                } else {
+                    acs![Action::Custom(fa)]
+                }
+            }
 
             // The mounts pane opts in to a fixed set of actions. Everything
             // else is dropped here, so a file action never runs against a
@@ -791,7 +809,7 @@ pub fn fsaction_handler(
             let (content, index) = state.get_content_and_index();
             STACK::save_input(content, index);
 
-            let pane = FsPane::new_launch();
+            let pane = FsPane::new_apps(vec![]);
             if STACK::set_or_push(pane) {
                 fs_reload(state, true, false);
             } else {
@@ -1658,9 +1676,6 @@ pub fn fsaction_handler(
                 state.discriminant_payload =
                     Some(crate::run::register::OverlayHelp::Mount.discriminant());
                 state.set_interrupt(Interrupt::Execute, String::new());
-                return;
-            }
-            if STACK::in_app() {
                 return;
             }
             state.discriminant_payload = Some(ExecutionMode::Help.discriminant());

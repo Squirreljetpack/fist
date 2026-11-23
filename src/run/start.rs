@@ -254,16 +254,12 @@ pub async fn start(
         tui,
         overlay,
         help,
-        query_locked,
+        prompt_locked,
     } = mm_cfg;
     _trace!(cfg);
 
-    use matchmaker_partial::Apply;
-
-    let mut locked_render = render.clone();
-    locked_render.query.apply(query_locked.query);
-    locked_render.status.apply(query_locked.status);
-    STORE::set(locked_render);
+    STORE::set(render.clone());
+    STORE::set(prompt_locked);
 
     let print_handle = AppendOnly::new();
     let UiConfig {

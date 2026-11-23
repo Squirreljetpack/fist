@@ -122,19 +122,19 @@ panes inside the overlay. Each accepts `frame` and `alignment`.
 
 ### Locked prompt
 
-`[query_locked]` overrides the query-bar and status-line appearance while the
+`[prompt_locked]` overrides the query-bar and status-line appearance while the
 prompt is locked:
 
 ```toml
-[query_locked.query]
+[prompt_locked.query]
 frame = { sides = "BOTTOM", fg = "red" }
 
-[query_locked.status]
+[prompt_locked.status]
 # any partial [status] settings
 ```
 
-`[query_locked.query]` accepts a partial `[query]` config and
-`[query_locked.status]` a partial `[status]` config; the fields are matchmaker
+`[prompt_locked.query]` accepts a partial `[query]` config and
+`[prompt_locked.status]` a partial `[status]` config; the fields are matchmaker
 settings.
 
 ## Defaults applied by f:st

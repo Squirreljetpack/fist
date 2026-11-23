@@ -117,6 +117,11 @@ pub struct CliOpts {
     #[arg(long, global = true)]
     pub alt_accept: bool,
 
+    /// Start the interface with a minimal keymap: navigation, selection,
+    /// accept/quit, preview, help, and query editing only.
+    #[arg(short = 'o', long = "simple-ui", global = true)]
+    pub simple_ui: bool,
+
     #[command(flatten)]
     pub output: OutputOpts,
 }
@@ -219,10 +224,6 @@ pub struct OpenCmd {
     #[arg(long)]
     pub list: bool,
 
-    /// Start with a minimal keymap: navigation, selection, accept/quit,
-    /// preview, and query editing only.
-    #[arg(short = 'o', long = "simple-ui")]
-    pub simple_ui: bool,
     /// initial query.
     // #[arg(long, default_value_t)]
     // pub query: String,

@@ -221,6 +221,7 @@ fn pane_extra_help(binds: &ResolvedBindMap<FsAction>) -> Option<String> {
     STACK::with_current(|pane| match pane {
         FsPane::Nav { .. } => Some(nav_extra_help(binds)),
         FsPane::Search { .. } => Some(search_extra_help(binds)),
+        FsPane::Apps { .. } => Some(apps_extra_help(binds)),
         _ => None,
     })
 }
@@ -276,6 +277,15 @@ fn search_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
         "{toggle} toggles between searching for a new pattern and filtering \
          the matches already found. Filtering narrows the existing results \
          without rerunning rg."
+    )
+}
+
+fn apps_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
+    let accept = keys_or_unbound(Action::Accept, binds);
+
+    format!(
+        "Lists the apps on your system, most frecent first. {accept} runs the \
+         highlighted one on the items the pane was opened with."
     )
 }
 
