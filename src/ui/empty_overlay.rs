@@ -55,7 +55,7 @@ impl Overlay<FsAction, PathItem, ()> for EmptyOverlay {
     ) -> OverlayEffect {
         match action {
             Action::Quit(_) | Action::Custom(FsAction::ShowMenu) => OverlayEffect::Disable,
-            _ => OverlayEffect::None,
+            _ => crate::run::action::overlay_fallback(action),
         }
     }
 

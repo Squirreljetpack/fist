@@ -432,7 +432,7 @@ impl TableSelection {
             }
             Action::Custom(FsAction::ShowQueue) => return OverlayEffect::Disable,
             Action::Quit(_) => return OverlayEffect::Disable,
-            _ => {}
+            _ => return crate::run::action::overlay_fallback(action),
         };
         OverlayEffect::None
     }
@@ -715,7 +715,7 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
                 );
                 return OverlayEffect::Disable;
             }
-            return OverlayEffect::None;
+            return crate::run::action::overlay_fallback(action);
         }
         if let Action::Custom(FsAction::Help) = action {
             self.suspending = true;

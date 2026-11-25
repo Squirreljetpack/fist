@@ -330,6 +330,54 @@ fn confirm_queue_exit(on_yes: impl FnOnce() + 'static) -> bool {
     true
 }
 
+fn is_custom_passthrough(fa: &FsAction) -> bool {
+    matches!(
+        fa,
+        FsAction::Reload
+            | FsAction::ReloadMounts
+            | FsAction::ReSort
+            | FsAction::ResortSizes
+            | FsAction::ApplyDirStates
+            | FsAction::Refilter
+            | FsAction::SaveInput
+            | FsAction::SetHeader(_)
+            | FsAction::Filtering(_)
+            | FsAction::SetStatus(_)
+    )
+}
+
+/// Fallback [`matchmaker::ui::OverlayEffect`] for actions an overlay did not
+/// handle itself: passes background/internal updates through to
+/// [`fsaction_handler`] instead of swallowing them.
+pub fn overlay_fallback(action: &Action<FsAction>) -> matchmaker::ui::OverlayEffect {
+    let passthrough = match action {
+        Action::Custom(fa) => is_custom_passthrough(fa),
+        Action::Redraw
+        | Action::NextPreview
+        | Action::PrevPreview
+        | Action::Preview(_)
+        | Action::Help(_)
+        | Action::SetPreview(_)
+        | Action::SwitchPreview(_)
+        | Action::TogglePreviewWrap
+        | Action::PreviewUp(_)
+        | Action::PreviewDown(_)
+        | Action::ExpandPreview(_)
+        | Action::ShrinkPreview(_)
+        | Action::PreviewHalfPageUp
+        | Action::PreviewHalfPageDown
+        | Action::PreviewHScroll(_)
+        | Action::PreviewScroll(_)
+        | Action::PreviewJump => true,
+        _ => false,
+    };
+    if passthrough {
+        matchmaker::ui::OverlayEffect::Passthrough
+    } else {
+        matchmaker::ui::OverlayEffect::None
+    }
+}
+
 pub fn fsaction_aliaser(
     a: Action<FsAction>,
     state: &mut MMState<'_>,
@@ -340,121 +388,6 @@ pub fn fsaction_aliaser(
 
     match a {
         Action::Custom(fa) => match fa {
-            // handle nonbindable events here so that overlays don't intercept them.
-            // -------------------------------------------------
-            FsAction::Reload => {
-                fs_reload(state, false, false);
-                acs![]
-            }
-            FsAction::ReloadMounts => {
-                if in_mounts_pane() {
-                    reload_mounts_pane(state);
-                }
-                acs![]
-            }
-            // user sets sort => ::Refilter => set_sort_from_pane => fill_and_resort => ::ReSort => set_sort_from_pane
-            // problem: we set global sort to tell what to inject, but rendered sizes may be stale, this is not a big problem as this only
-            // conflates mtime/atime, the other sort modes don't depend on the Atomic metadata field.
-            FsAction::ReSort => {
-                // sort explicitly set: unhide the metadata column (or set HideMetadata if sort is none)
-                sort::set_sort_from_pane(state, true);
-                state.worker_resort();
-                state.picker_ui.results.set_dirty();
-                acs![]
-            }
-            FsAction::ResortSizes => {
-                if sort::get_sort().order == SortOrder::size
-                    && STACK::with_current(FsPane::sort_order) == SortOrder::size
-                {
-                    state.worker_resort();
-                    state.picker_ui.results.set_dirty();
-                }
-                acs![]
-            }
-            FsAction::ApplyDirStates => {
-                use crate::run::item::{DirState, EntryKind};
-                use crate::run::state::dir_probe::{ProbeOutcome, take_results};
-
-                let batch = take_results();
-                let mut changed = Vec::new();
-                for (id, path, outcome) in batch {
-                    let Some(item) = state.picker_ui.worker.get_by_idx(id) else {
-                        continue;
-                    };
-                    if item.path != path {
-                        continue;
-                    }
-                    match outcome {
-                        ProbeOutcome::Dropped => item.set_dir_state(DirState::Unknown),
-                        ProbeOutcome::DirEmpty(true) => {
-                            item.set_dir_state(DirState::Empty);
-                            changed.push(id);
-                        }
-                        ProbeOutcome::DirEmpty(false) => item.set_dir_state(DirState::NonEmpty),
-                        ProbeOutcome::Entry { kind, is_empty } => {
-                            item.set_kind(kind);
-                            if kind.is_dir() {
-                                item.set_dir_state(if is_empty {
-                                    DirState::Empty
-                                } else {
-                                    DirState::NonEmpty
-                                });
-                                changed.push(id);
-                            } else {
-                                item.set_dir_state(DirState::Unknown);
-                                if kind != EntryKind::File {
-                                    changed.push(id);
-                                }
-                            }
-                        }
-                    }
-                }
-                if !changed.is_empty() {
-                    state.picker_ui.results.invalidate_rows(changed);
-                }
-                acs![]
-            }
-            FsAction::Refilter => {
-                // db/rg panes
-                // order via SQL/rg, so a reload is required; everything
-                // else fills metadata and dispatches ReSort.
-                if STACK::with_current(FsPane::is_externally_sorted) {
-                    fs_reload(state, false, false);
-                } else {
-                    sort::fill_then_resort(state);
-                }
-                acs![]
-            }
-            FsAction::SaveInput => {
-                let (content, index) = (
-                    state.picker_ui.query.input(),
-                    state.picker_ui.results.index(),
-                );
-                log::debug!("Saved: {content}, {index}");
-                STACK::save_input(content, index);
-
-                acs![]
-            }
-            FsAction::SetHeader(text) => {
-                if let Some(text) = text {
-                    state.picker_ui.header.set(text);
-                } else {
-                    state.picker_ui.header.clear(true);
-                }
-                acs![]
-            }
-            FsAction::Filtering(s) => {
-                if let Some(s) = s {
-                    state.picker_ui.filtering = s
-                } else {
-                    state.picker_ui.filtering = !state.picker_ui.filtering
-                };
-                acs![]
-            }
-            FsAction::SetStatus(s) => {
-                state.picker_ui.status.set(s);
-                acs![]
-            }
             FsAction::ReloadMenu => {
                 if state.overlay_index() == Some(OverlayId::Menu.index()) {
                     acs![fa]
@@ -495,9 +428,14 @@ pub fn fsaction_aliaser(
             }
 
             // The mounts pane opts in to a fixed set of actions. Everything
-            // else is dropped here, so a file action never runs against a
-            // mount row's destination directory (or an empty path).
-            fa if !raw_input && in_mounts_pane() && !is_mounts_pane_action(&fa) => {
+            // else (except internal passthrough updates) is dropped here, so a
+            // file action never runs against a mount row's destination
+            // directory (or an empty path).
+            fa if !raw_input
+                && in_mounts_pane()
+                && !is_custom_passthrough(&fa)
+                && !is_mounts_pane_action(&fa) =>
+            {
                 acs![]
             }
 
@@ -724,6 +662,104 @@ pub fn fsaction_handler(
     let print_handle = &context.print_handle;
 
     match a {
+        FsAction::Reload => fs_reload(state, false, false),
+        FsAction::ReloadMounts => {
+            if in_mounts_pane() {
+                reload_mounts_pane(state);
+            }
+        }
+        // user sets sort => ::Refilter => set_sort_from_pane => fill_and_resort => ::ReSort => set_sort_from_pane
+        // problem: we set global sort to tell what to inject, but rendered sizes may be stale, this is not a big problem as this only
+        // conflates mtime/atime, the other sort modes don't depend on the Atomic metadata field.
+        FsAction::ReSort => {
+            // sort explicitly set: unhide the metadata column (or set HideMetadata if sort is none)
+            sort::set_sort_from_pane(state, true);
+            state.worker_resort();
+            state.picker_ui.results.set_dirty();
+        }
+        FsAction::ResortSizes => {
+            if sort::get_sort().order == SortOrder::size
+                && STACK::with_current(FsPane::sort_order) == SortOrder::size
+            {
+                state.worker_resort();
+                state.picker_ui.results.set_dirty();
+            }
+        }
+        FsAction::ApplyDirStates => {
+            use crate::run::item::{DirState, EntryKind};
+            use crate::run::state::dir_probe::{ProbeOutcome, take_results};
+
+            let batch = take_results();
+            let mut changed = Vec::new();
+            for (id, path, outcome) in batch {
+                let Some(item) = state.picker_ui.worker.get_by_idx(id) else {
+                    continue;
+                };
+                if item.path != path {
+                    continue;
+                }
+                match outcome {
+                    ProbeOutcome::Dropped => item.set_dir_state(DirState::Unknown),
+                    ProbeOutcome::DirEmpty(true) => {
+                        item.set_dir_state(DirState::Empty);
+                        changed.push(id);
+                    }
+                    ProbeOutcome::DirEmpty(false) => item.set_dir_state(DirState::NonEmpty),
+                    ProbeOutcome::Entry { kind, is_empty } => {
+                        item.set_kind(kind);
+                        if kind.is_dir() {
+                            item.set_dir_state(if is_empty {
+                                DirState::Empty
+                            } else {
+                                DirState::NonEmpty
+                            });
+                            changed.push(id);
+                        } else {
+                            item.set_dir_state(DirState::Unknown);
+                            if kind != EntryKind::File {
+                                changed.push(id);
+                            }
+                        }
+                    }
+                }
+            }
+            if !changed.is_empty() {
+                state.picker_ui.results.invalidate_rows(changed);
+            }
+        }
+        FsAction::Refilter => {
+            // db/rg panes
+            // order via SQL/rg, so a reload is required; everything
+            // else fills metadata and dispatches ReSort.
+            if STACK::with_current(FsPane::is_externally_sorted) {
+                fs_reload(state, false, false);
+            } else {
+                sort::fill_then_resort(state);
+            }
+        }
+        FsAction::SaveInput => {
+            let (content, index) = (
+                state.picker_ui.query.input(),
+                state.picker_ui.results.index(),
+            );
+            log::debug!("Saved: {content}, {index}");
+            STACK::save_input(content, index);
+        }
+        FsAction::SetHeader(text) => {
+            if let Some(text) = text {
+                state.picker_ui.header.set(text);
+            } else {
+                state.picker_ui.header.clear(true);
+            }
+        }
+        FsAction::Filtering(s) => {
+            if let Some(s) = s {
+                state.picker_ui.filtering = s
+            } else {
+                state.picker_ui.filtering = !state.picker_ui.filtering
+            };
+        }
+        FsAction::SetStatus(s) => state.picker_ui.status.set(s),
         FsAction::LockPrompt(enter) => {
             lock_prompt(state, enter.unwrap_or(!STORE::contains::<InPrompt>()));
         }
@@ -1938,8 +1974,6 @@ pub fn fsaction_handler(
         // Retry the highlighted row's mount: the pane's discovery refresh
         // shows the outcome, and the pane is never left.
         FsAction::Remount => remount_selected(state),
-        // reloaded in place by `fsaction_aliaser`, which preserves the cursor
-        FsAction::ReloadMounts => {}
         _ => {
             log::error!("Encountered unreachable {a:?}");
             unreachable!()

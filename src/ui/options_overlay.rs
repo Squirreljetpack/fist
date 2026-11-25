@@ -156,7 +156,7 @@ impl OptionsOverlay {
             }
             Action::Accept => self.toggle_selected_option(),
             Action::Quit(_) => return OverlayEffect::Disable,
-            _ => {}
+            _ => return crate::run::action::overlay_fallback(action),
         }
 
         // Cap cursor-y to pane length and skip inactive items

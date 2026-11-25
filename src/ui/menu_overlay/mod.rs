@@ -368,7 +368,7 @@ impl Overlay<FsAction, PathItem, ()> for MenuOverlay {
                 }
                 Some(true) => return self.on_prompt_accept(active, false),
             }
-            return OverlayEffect::None;
+            return crate::run::action::overlay_fallback(action);
         }
 
         match action {
@@ -400,7 +400,7 @@ impl Overlay<FsAction, PathItem, ()> for MenuOverlay {
             Action::DeleteLineStart => self.query.delete_line_start(),
             Action::DeleteLineEnd => self.query.delete_line_end(),
             Action::ClearQuery => self.query.clear(),
-            _ => return OverlayEffect::None,
+            _ => return crate::run::action::overlay_fallback(action),
         }
         if matches!(
             action,

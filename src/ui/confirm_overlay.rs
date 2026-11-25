@@ -200,7 +200,7 @@ impl Overlay<FsAction, PathItem, ()> for ConfirmOverlay {
             }
             Action::Accept => return self.accept(),
             Action::Quit(_) => return OverlayEffect::Disable,
-            _ => {}
+            _ => return crate::run::action::overlay_fallback(action),
         }
         OverlayEffect::None
     }

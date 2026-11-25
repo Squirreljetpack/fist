@@ -153,7 +153,7 @@ impl Overlay<FsAction, PathItem, ()> for PromptOverlay {
         if let Some(_accept) = self.input.handle_action(action) {
             return OverlayEffect::Disable;
         }
-        OverlayEffect::None
+        crate::run::action::overlay_fallback(action)
     }
 }
 
