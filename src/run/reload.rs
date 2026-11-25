@@ -131,6 +131,7 @@ pub fn fs_reload(
             sort::clear_dir_sizes();
         }
     }
+    crate::run::state::dir_probe::bump_generation();
     state.worker_restart();
 
     let injector = state.injector();

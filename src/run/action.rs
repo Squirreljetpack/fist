@@ -232,6 +232,8 @@ pub enum FsAction {
     ReSort,
     /// Leaner re-sort when background size computation completes (preserves HideMetadata).
     ResortSizes,
+    /// Apply off-thread empty-dir probe results and evict newly empty rows.
+    ApplyDirStates,
     /// Sync visibility pane ← global, then reload (db/rg/vis change) or fill+resort (sort change).
     Refilter,
     /// Accept on the prompt cwd: `true` prints, `false` opens.
@@ -366,6 +368,49 @@ pub fn fsaction_aliaser(
                 {
                     state.worker_resort();
                     state.picker_ui.results.set_dirty();
+                }
+                acs![]
+            }
+            FsAction::ApplyDirStates => {
+                use crate::run::item::{DirState, EntryKind};
+                use crate::run::state::dir_probe::{ProbeOutcome, take_results};
+
+                let batch = take_results();
+                let mut changed = Vec::new();
+                for (id, path, outcome) in batch {
+                    let Some(item) = state.picker_ui.worker.get_by_idx(id) else {
+                        continue;
+                    };
+                    if item.path != path {
+                        continue;
+                    }
+                    match outcome {
+                        ProbeOutcome::Dropped => item.set_dir_state(DirState::Unknown),
+                        ProbeOutcome::DirEmpty(true) => {
+                            item.set_dir_state(DirState::Empty);
+                            changed.push(id);
+                        }
+                        ProbeOutcome::DirEmpty(false) => item.set_dir_state(DirState::NonEmpty),
+                        ProbeOutcome::Entry { kind, is_empty } => {
+                            item.set_kind(kind);
+                            if kind.is_dir() {
+                                item.set_dir_state(if is_empty {
+                                    DirState::Empty
+                                } else {
+                                    DirState::NonEmpty
+                                });
+                                changed.push(id);
+                            } else {
+                                item.set_dir_state(DirState::Unknown);
+                                if kind != EntryKind::File {
+                                    changed.push(id);
+                                }
+                            }
+                        }
+                    }
+                }
+                if !changed.is_empty() {
+                    state.picker_ui.results.invalidate_rows(changed);
                 }
                 acs![]
             }
@@ -2214,7 +2259,7 @@ macro_rules! enum_from_str_display {
                                         write!(f, "ClearQueue({selector})")
                                     }
                                 }
-                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMenu | ReloadMounts => Ok(()), // internal
+                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | ApplyDirStates | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMenu | ReloadMounts => Ok(()), // internal
                                 Lessfilter { preset, paging, .. } => {
                                     if *paging {
                                         write!(f, "LFPaged({preset})")

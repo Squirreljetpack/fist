@@ -15,11 +15,11 @@ use crate::{
     config::ui::PathDisplayConfig,
     db::Entry,
     mount::MountState,
-    run::state::{render_path, ui::global_ui},
+    run::state::{dir_probe, render_path, sort, ui::global_ui},
 };
 use fist_types::{
     FileCategory,
-    icons::{Icons, icon_for_entry},
+    icons::{Icons, dir_icon_override, icon_for_entry},
 };
 
 /// Cached filesystem kind for a [`PathItem`], stored in the top byte of [`ItemMeta`].
@@ -121,13 +121,24 @@ impl EntryKind {
     }
 }
 
+/// Async emptiness state for directory icons, packed into [`ItemMeta`] bits `4..7`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DirState {
+    Unknown = 0,
+    Pending = 1,
+    Empty = 2,
+    NonEmpty = 3,
+}
+
 /// Packed atomic metadata for a [`PathItem`].
 ///
 /// Reserves the top 8 bits (`56..63`) for render/status flags: [`EntryKind`] in
-/// the low 3 bits of the flag byte, the `rg` location bit, and the mounts
-/// pane's [`MountState`] in bits `4..6`. The top bit stays reserved. The lower
-/// 56 bits (`0..55`) carry the mutually exclusive payload (sort timestamp,
-/// `rg` location, or a registry row id).
+/// bits `0..2`, the `rg` location bit in bit `3`, and bits `4..7` shared
+/// between mutually exclusive [`MountState`] (`1..=5`) and [`DirState`]
+/// (`0` = `Unknown`, `6` = `Pending`, `7` = `Empty`, `8` = `NonEmpty`; `9..=15`
+/// reserved). The lower 56 bits (`0..55`) carry the mutually exclusive payload
+/// (sort timestamp, `rg` location, or a registry row id).
 #[derive(Debug)]
 pub struct ItemMeta(AtomicU64);
 
@@ -139,8 +150,11 @@ impl ItemMeta {
 
     const KIND_MASK: u8 = 0b0000_0111;
     const HAS_LOC_BIT: u8 = 1 << 3;
-    const MOUNT_STATE_SHIFT: u8 = 4;
-    const MOUNT_STATE_MASK: u8 = 0b0111_0000;
+    const AUX_SHIFT: u8 = 4;
+    const AUX_MASK: u8 = 0b1111_0000;
+    const DIR_PENDING_AUX: u8 = 6;
+    const DIR_EMPTY_AUX: u8 = 7;
+    const DIR_NON_EMPTY_AUX: u8 = 8;
 
     const COL_BITS: u32 = 24;
     const COL_MASK: u64 = (1 << Self::COL_BITS) - 1;
@@ -231,17 +245,76 @@ impl ItemMeta {
 
     pub fn mount_state(&self) -> Option<MountState> {
         let flags = (self.0.load(Ordering::Relaxed) >> Self::FLAGS_SHIFT) as u8;
-        MountState::from_bits((flags & Self::MOUNT_STATE_MASK) >> Self::MOUNT_STATE_SHIFT)
+        MountState::from_bits((flags & Self::AUX_MASK) >> Self::AUX_SHIFT)
     }
 
     pub fn set_mount_state(
         &self,
         state: MountState,
     ) {
-        self.update_flags(
-            Self::MOUNT_STATE_MASK,
-            state.as_bits() << Self::MOUNT_STATE_SHIFT,
-        );
+        self.update_flags(Self::AUX_MASK, state.as_bits() << Self::AUX_SHIFT);
+    }
+
+    pub fn dir_state(&self) -> DirState {
+        let flags = (self.0.load(Ordering::Relaxed) >> Self::FLAGS_SHIFT) as u8;
+        match (flags & Self::AUX_MASK) >> Self::AUX_SHIFT {
+            0 => DirState::Unknown,
+            Self::DIR_PENDING_AUX => DirState::Pending,
+            Self::DIR_EMPTY_AUX => DirState::Empty,
+            Self::DIR_NON_EMPTY_AUX => DirState::NonEmpty,
+            // Mount bits (1..=5) and reserved patterns decode as unknown, not
+            // as a definite emptiness claim.
+            _ => DirState::Unknown,
+        }
+    }
+
+    pub fn set_dir_state(
+        &self,
+        state: DirState,
+    ) {
+        let bits = match state {
+            DirState::Unknown => 0,
+            DirState::Pending => Self::DIR_PENDING_AUX,
+            DirState::Empty => Self::DIR_EMPTY_AUX,
+            DirState::NonEmpty => Self::DIR_NON_EMPTY_AUX,
+        };
+        let mask = (Self::AUX_MASK as u64) << Self::FLAGS_SHIFT;
+        let new_aux = ((bits as u64) << Self::AUX_SHIFT) << Self::FLAGS_SHIFT;
+        let mut cur = self.0.load(Ordering::Relaxed);
+        loop {
+            let aux = ((cur >> Self::FLAGS_SHIFT) as u8 & Self::AUX_MASK) >> Self::AUX_SHIFT;
+            if MountState::from_bits(aux).is_some() {
+                return;
+            }
+            let next = (cur & !mask) | new_aux;
+            match self
+                .0
+                .compare_exchange_weak(cur, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => return,
+                Err(actual) => cur = actual,
+            }
+        }
+    }
+
+    pub fn try_mark_pending(&self) -> bool {
+        let mask = (Self::AUX_MASK as u64) << Self::FLAGS_SHIFT;
+        let pending = ((Self::DIR_PENDING_AUX as u64) << Self::AUX_SHIFT) << Self::FLAGS_SHIFT;
+        let mut cur = self.0.load(Ordering::Relaxed);
+        loop {
+            if (cur & mask) != 0 {
+                return false;
+            }
+            match self.0.compare_exchange_weak(
+                cur,
+                cur | pending,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return true,
+                Err(actual) => cur = actual,
+            }
+        }
     }
 }
 
@@ -311,12 +384,48 @@ impl PathItem {
     }
 
     pub fn render(&self) -> Text<'static> {
-        let mut kind = self.kind();
-        if !kind.is_known() {
-            kind = EntryKind::probe(&self.path.inner());
-            self.set_kind(kind);
+        self.render_indexed(None)
+    }
+
+    pub fn render_indexed(
+        &self,
+        id: Option<u32>,
+    ) -> Text<'static> {
+        let kind = self.kind();
+        let cfg = &global_ui().path;
+        let cwd = render_path();
+        let display = display_path(cfg, &self.path, cwd.as_ref().map(|p| p.as_ref()));
+        let mut dir_state = self.dir_state();
+        if let Some(id) = id {
+            if !kind.is_known() {
+                if self.try_mark_pending() {
+                    let check_dir_empty = cfg.dir_icons
+                        && display.as_ref() != Path::new("~")
+                        && dir_icon_override(&self.path).is_none()
+                        && !sort::size_of(&self.path).is_some_and(|s| s > 0);
+                    dir_probe::enqueue(
+                        id,
+                        self.path.clone(),
+                        dir_probe::ProbeTarget::Entry { check_dir_empty },
+                    );
+                }
+            } else if kind.is_dir()
+                && cfg.dir_icons
+                && display.as_ref() != Path::new("~")
+                && dir_state == DirState::Unknown
+                && dir_icon_override(&self.path).is_none()
+                && self.try_mark_pending()
+            {
+                if sort::size_of(&self.path).is_some_and(|s| s > 0) {
+                    self.set_dir_state(DirState::NonEmpty);
+                    dir_state = DirState::NonEmpty;
+                } else {
+                    dir_probe::enqueue(id, self.path.clone(), dir_probe::ProbeTarget::DirEmpty);
+                    dir_state = DirState::Pending;
+                }
+            }
         }
-        render(&self.path, render_path().as_ref().map(|p| p.as_ref()), kind)
+        render_with_display(cfg, &self.path, display, kind, dir_state)
     }
 
     pub fn tail_text(&self) -> Text<'static> {
@@ -410,6 +519,21 @@ impl PathItem {
     ) {
         self.metadata.set_mount_state(state);
     }
+
+    pub fn dir_state(&self) -> DirState {
+        self.metadata.dir_state()
+    }
+
+    pub fn set_dir_state(
+        &self,
+        state: DirState,
+    ) {
+        self.metadata.set_dir_state(state);
+    }
+
+    pub fn try_mark_pending(&self) -> bool {
+        self.metadata.try_mark_pending()
+    }
 }
 
 pub fn short_display(path: &Path) -> Span<'static> {
@@ -421,14 +545,6 @@ pub fn short_display(path: &Path) -> Span<'static> {
     } else {
         Span::styled(text, Color::White)
     }
-}
-
-fn render(
-    path: &Path,
-    cwd: Option<&Path>,
-    kind: EntryKind,
-) -> Text<'static> {
-    render_with(&global_ui().path, path, cwd, kind)
 }
 
 /// The clean path shown in the UI and scored by the matcher, before
@@ -466,21 +582,31 @@ fn display_path<'a>(
 ///
 /// `cwd: None` (no render path — initial pane) disables relative display:
 /// `path.relative` never triggers and paths render absolute.
+#[cfg(test)]
 fn render_with(
     cfg: &PathDisplayConfig,
     path: &Path,
     cwd: Option<&Path>,
     kind: EntryKind,
+    dir_state: DirState,
 ) -> Text<'static> {
-    let full_path = path;
-    let path = display_path(cfg, path, cwd);
+    let display = display_path(cfg, path, cwd);
+    render_with_display(cfg, path, display, kind, dir_state)
+}
 
+fn render_with_display(
+    cfg: &PathDisplayConfig,
+    full_path: &Path,
+    path: Cow<'_, Path>,
+    kind: EntryKind,
+    dir_state: DirState,
+) -> Text<'static> {
     match kind.is_dir() {
         true => {
             let icon = if path.as_ref() == Path::new("~") {
                 Icons::HOME
             } else {
-                icon_for_entry(full_path, true)
+                icon_for_entry(full_path, true, dir_state == DirState::Empty)
             };
             let path_str = path.to_string_lossy();
             let style = if cfg.dir_colors {
@@ -521,7 +647,7 @@ fn render_with(
             }
         }
         _ => {
-            let icon = icon_for_entry(full_path, false);
+            let icon = icon_for_entry(full_path, false, false);
             let path_str = path.to_string_lossy();
             let style = if cfg.file_colors {
                 let mut style = FileCategory::get(path.as_ref())
@@ -606,6 +732,7 @@ mod tests {
             &path_in_cwd,
             Some(cwd),
             EntryKind::probe(&path_in_cwd),
+            DirState::Unknown,
         );
         eprintln!("{}", rendered);
         let icon = icon_for_file(&path_in_cwd);
@@ -619,6 +746,7 @@ mod tests {
             &path_in_home,
             Some(cwd),
             EntryKind::probe(&path_in_home),
+            DirState::Unknown,
         );
         eprintln!("{}", rendered);
         let icon = icon_for_file(&path_in_home);
@@ -632,6 +760,7 @@ mod tests {
             absolute_path,
             Some(cwd),
             EntryKind::probe(absolute_path),
+            DirState::Unknown,
         );
         eprintln!("{}", rendered);
         let icon = icon_for_file(absolute_path);
@@ -651,6 +780,7 @@ mod tests {
             &path_in_home,
             Some(cwd),
             EntryKind::probe(&path_in_home),
+            DirState::Unknown,
         );
         assert_eq!(
             rendered.to_string(),
@@ -662,6 +792,7 @@ mod tests {
             &path_in_cwd,
             Some(cwd),
             EntryKind::probe(&path_in_cwd),
+            DirState::Unknown,
         );
         assert_eq!(
             rendered.to_string(),
@@ -682,13 +813,20 @@ mod tests {
             &path_in_cwd,
             Some(cwd),
             EntryKind::probe(&path_in_cwd),
+            DirState::Unknown,
         );
         assert_eq!(
             rendered.to_string(),
             format!("src{}main.rs", std::path::MAIN_SEPARATOR)
         );
 
-        let rendered = render_with(&config, home, Some(cwd), EntryKind::probe(home));
+        let rendered = render_with(
+            &config,
+            home,
+            Some(cwd),
+            EntryKind::probe(home),
+            DirState::Unknown,
+        );
         assert_eq!(rendered.to_string(), "~");
     }
 
@@ -708,6 +846,7 @@ mod tests {
             &path_in_cwd,
             Some(cwd),
             EntryKind::probe(&path_in_cwd),
+            DirState::Unknown,
         );
         assert_eq!(rendered.lines.len(), 1);
         let line = &rendered.lines[0];
@@ -730,6 +869,7 @@ mod tests {
             &path_in_cwd,
             Some(cwd),
             EntryKind::probe(&path_in_cwd),
+            DirState::Unknown,
         );
         assert_eq!(rendered.lines.len(), 1);
         let line = &rendered.lines[0];
@@ -749,7 +889,13 @@ mod tests {
             dir_icons: true,
             ..PathDisplayConfig::DEFAULT
         };
-        let rendered = render_with(&config, home, Some(cwd), EntryKind::probe(home));
+        let rendered = render_with(
+            &config,
+            home,
+            Some(cwd),
+            EntryKind::probe(home),
+            DirState::Unknown,
+        );
         assert_eq!(rendered.lines.len(), 1);
         let line = &rendered.lines[0];
         assert_eq!(line.spans.len(), 2);
@@ -781,42 +927,117 @@ mod tests {
     }
 
     #[test]
+    fn test_render_dir_state_no_io() {
+        let empty_dir = tempfile::tempdir().unwrap();
+        let config = PathDisplayConfig {
+            dir_icons: true,
+            collapse_home: true,
+            relative: false,
+            ..PathDisplayConfig::DEFAULT
+        };
+
+        let render_icon = |p: &Path, state: DirState| -> String {
+            render_with(&config, p, None, EntryKind::Dir, state)
+                .to_string()
+                .chars()
+                .next()
+                .unwrap()
+                .to_string()
+        };
+
+        assert_eq!(
+            render_icon(empty_dir.path(), DirState::Empty),
+            Icons::FOLDER_OPEN.to_string()
+        );
+        // Proves zero I/O: a real empty directory rendered as NonEmpty/Unknown/Pending still uses FOLDER.
+        for state in [DirState::Unknown, DirState::Pending, DirState::NonEmpty] {
+            assert_eq!(
+                render_icon(empty_dir.path(), state),
+                Icons::FOLDER.to_string()
+            );
+        }
+
+        // Named override (.git) and ~ win over DirState::Empty.
+        let git_dir = empty_dir.path().join(".git");
+        let override_icon = dir_icon_override(&git_dir).unwrap();
+        assert_eq!(
+            render_icon(&git_dir, DirState::Empty),
+            override_icon.to_string()
+        );
+
+        // Unknown kind renders as a plain file without lstat on the render thread.
+        let unknown_dir_item = PathItem::new_unchecked(empty_dir.path().to_path_buf());
+        let rendered = unknown_dir_item.render().to_string();
+        assert_eq!(
+            rendered.chars().next().unwrap(),
+            icon_for_entry(empty_dir.path(), false, false)
+        );
+        assert_eq!(unknown_dir_item.kind(), EntryKind::Unknown);
+        assert_eq!(
+            render_icon(__home(), DirState::Empty),
+            Icons::HOME.to_string()
+        );
+    }
+
+    #[test]
     fn test_item_meta_preserves_flags_and_payload() {
         let meta = ItemMeta::new();
         assert_eq!(meta.value(), None);
         assert_eq!(meta.loc(), None);
         assert_eq!(meta.kind(), EntryKind::Unknown);
+        assert_eq!(meta.dir_state(), DirState::Unknown);
 
         meta.set_kind(EntryKind::SymlinkToDir);
         meta.set_value(1_700_000_000);
         assert_eq!(meta.kind(), EntryKind::SymlinkToDir);
         assert_eq!(meta.value(), Some(1_700_000_000));
+        assert_eq!(meta.dir_state(), DirState::Unknown);
+
+        assert!(meta.try_mark_pending());
+        assert_eq!(meta.dir_state(), DirState::Pending);
+        assert!(!meta.try_mark_pending());
+
+        meta.set_dir_state(DirState::Empty);
+        assert_eq!(meta.dir_state(), DirState::Empty);
+        assert_eq!(meta.kind(), EntryKind::SymlinkToDir);
+        assert_eq!(meta.value(), Some(1_700_000_000));
+        assert!(!meta.try_mark_pending());
 
         meta.set_kind(EntryKind::BrokenSymlink);
         assert_eq!(meta.value(), Some(1_700_000_000));
+        assert_eq!(meta.dir_state(), DirState::Empty);
 
         meta.set_loc(42, 10);
         assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
         assert_eq!(meta.loc(), Some((42, 10)));
+        assert_eq!(meta.dir_state(), DirState::Empty);
 
         // Setting a numeric payload clears HAS_LOC_BIT so ranks/timestamps never
-        // masquerade as rg line/col coordinates.
+        // masquerade as rg line/col coordinates, while keeping DirState intact.
         meta.set_value(0);
         assert_eq!(meta.value(), Some(0));
         assert_eq!(meta.loc(), None);
         assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
+        assert_eq!(meta.dir_state(), DirState::Empty);
+
+        meta.set_dir_state(DirState::Unknown);
+        assert_eq!(meta.dir_state(), DirState::Unknown);
+        assert!(meta.try_mark_pending());
 
         // Saturated loc still stays distinct from unset sentinel.
         meta.set_loc(u32::MAX, u32::MAX);
         assert!(meta.loc().is_some());
         assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
 
-        // The mounts pane's state rides the flag byte above the kind bits, so
-        // it neither clobbers nor is clobbered by kind or payload writes.
+        // The mounts pane's state shares bits 4..7 with DirState; once set,
+        // it neither clobbers nor is clobbered by kind, payload, or DirState writes.
         meta.set_mount_state(MountState::Unresponsive);
         assert_eq!(meta.mount_state(), Some(MountState::Unresponsive));
         assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
         assert!(meta.loc().is_some());
+        assert!(!meta.try_mark_pending());
+        meta.set_dir_state(DirState::Empty);
+        assert_eq!(meta.mount_state(), Some(MountState::Unresponsive));
 
         meta.set_kind(EntryKind::Dir);
         meta.set_value(7);

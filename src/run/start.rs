@@ -64,13 +64,13 @@ fn make_mm(
 ) -> (FsMatchmaker, FsInjector) {
     let worker = Worker::new(
         [
-            Column::new("path", |item: &PathItem, _d: &()| {
+            Column::new_indexed("path", |item: &PathItem, _d: &(), id: Option<u32>| {
                 if let Ok([_, o]) = &item.tail
                     && !o.is_empty()
                 {
                     return Text::from(o.clone());
                 }
-                item.render()
+                item.render_indexed(id)
             })
             .with_raw(|item: &PathItem, _d: &()| item.match_name()),
             Column::new("", |item: &PathItem, _| match item.mount_state() {

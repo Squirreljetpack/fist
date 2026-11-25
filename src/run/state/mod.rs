@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 use crate::db::zoxide::HistoryConfig;
 use crate::menu::MenuActions;
 
+pub mod dir_probe;
 pub mod sort;
 mod stack;
 pub use stack::*;

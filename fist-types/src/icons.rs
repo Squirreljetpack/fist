@@ -1109,25 +1109,29 @@ const EXTENSION_ICONS: Map<&'static str, char> = phf_map! {
     "z64"            => '\u{f1393}',             // 󱎓
 };
 
+/// Name-based directory icon override (`DIRECTORY_ICONS`), with no filesystem I/O.
+pub fn dir_icon_override(path: &Path) -> Option<char> {
+    path.filename()
+        .ok()
+        .and_then(|s| DIRECTORY_ICONS.get(s).copied())
+}
+
 pub fn icon_for_file(path: &Path) -> char {
-    icon_for_entry(path, path.is_dir())
+    let is_dir = path.is_dir();
+    icon_for_entry(path, is_dir, is_dir && path.is_empty_dir())
 }
 
 pub fn icon_for_entry(
     path: &Path,
     is_dir: bool,
+    is_empty_dir: bool,
 ) -> char {
     if is_dir {
-        path.filename()
-            .ok()
-            .and_then(|s| DIRECTORY_ICONS.get(s).cloned())
-            .unwrap_or_else(|| {
-                if path.is_empty_dir() {
-                    Icons::FOLDER_OPEN // 
-                } else {
-                    Icons::FOLDER // 
-                }
-            })
+        dir_icon_override(path).unwrap_or(if is_empty_dir {
+            Icons::FOLDER_OPEN // 
+        } else {
+            Icons::FOLDER // 
+        })
     } else if let Some(icon) = path.filename().ok().and_then(|s| FILENAME_ICONS.get(s)) {
         *icon
     } else if let Some(ext) = path.extension() {
