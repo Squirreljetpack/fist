@@ -164,11 +164,13 @@ pub fn fs_reload(
     // --- some post-reload stuff init doesn't need to go through
     // stash the saved index to restore it once synced
     // The index is only saved through FsAction::Undo/Redo/Restart, see [`STACK::save_input`]
-    if let Some(i) = STACK::take_maybe_index() {
-        STORE::set(i);
-    }
     if !state.picker_ui.results.cursor_disabled() {
+        if let Some(i) = STACK::take_maybe_index() {
+            STORE::set(i);
+        }
         state.picker_ui.results.cursor_jump(0);
+    } else {
+        STACK::take_maybe_index();
     }
 
     if is_new {

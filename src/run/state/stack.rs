@@ -409,6 +409,9 @@ impl STACK {
         content: String,
         cursor: u32,
     ) {
+        // `ResultsUI::index()` returns `u32::MAX` when the cursor is disabled;
+        // don't persist it as a real list position to jump to on reload.
+        let cursor = if cursor == u32::MAX { 0 } else { cursor };
         STACK.with(|cell| {
             let Self { stack, index, .. } = &mut *cell.borrow_mut();
             match &mut stack[*index] {

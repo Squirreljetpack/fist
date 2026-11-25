@@ -35,7 +35,9 @@ pub fn sync_handler(
         STORE::take::<u32>();
     } else
     // this part is exclusive to [`FsAction::Undo`], Forward and watcher reload.
-    if let Some(index) = STORE::take() {
+    if let Some(index) = STORE::take::<u32>()
+        && !state.picker_ui.results.cursor_disabled()
+    {
         state.picker_ui.results.cursor_jump(index);
     };
 

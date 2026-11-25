@@ -30,6 +30,12 @@ smarter determination for when to clear the dirsizecache: not too often so that 
 Unify classifiers
 
 # zoxide
+
 exponential params arguably need tuning
 score based over filter based
+dont hang on network
 
+# Full asynchronicity
+
+zoxide
+unarchive sniffing
