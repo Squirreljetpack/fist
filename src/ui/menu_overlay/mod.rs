@@ -82,7 +82,7 @@ impl Default for MenuConfig {
         // screen while a CursorChange reload streams updated items
         let results = ResultsConfig {
             min_width_from_cols: false,
-            delay_clear: true,
+            delay_clear_ms: 250,
             ..Default::default()
         };
         Self {
@@ -267,7 +267,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         self.results.invalidate_widths();
         self.results.cursor_jump(0);
         // Clear any leftover table rows from the previous menu session while
-        // `active_injectors() == 0` so `delay_clear` cannot flash stale rows.
+        // `active_injectors() == 0` so `delay_clear_ms` cannot flash stale rows.
         self.results.update_table(
             &mut worker,
             &self.selector,

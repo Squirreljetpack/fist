@@ -9,7 +9,7 @@ percentage = 70
 mouse_events = true
 
 [results]
-delay_clear = true
+delay_clear_ms = 250
 wrap = true
 scroll_wrap = true
 row_connection = "Disjoint"

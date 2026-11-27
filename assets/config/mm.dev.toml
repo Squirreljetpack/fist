@@ -34,7 +34,7 @@ frame = { type = "Plain", padding = 1 }
 frame = { type = "Rounded", sides = "ALL", fg = "blue" }
 
 [results]
-delay_clear = true
+delay_clear_ms = 250
 
 [toast]
 frame.sides = ""
