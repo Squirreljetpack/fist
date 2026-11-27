@@ -336,21 +336,114 @@ fn loop_image(dir: &Path) -> Option<PathBuf> {
     Some(path.canonicalize().unwrap_or_else(|_| path.to_path_buf()))
 }
 
-/// Whether the disk is a removable volume, i.e. not a loop mapping, a RAM
-/// disk, a device-mapper target, or a compressed RAM swap device.
-#[cfg(target_os = "linux")]
-fn is_removable(
-    dir: &Path,
+/// Sysfs bus names whose attached block devices are external / hotplug storage
+/// (matching how `lsblk` classifies `HOTPLUG=1`, so external USB HDDs/SSDs
+/// whose SCSI `removable` bit is `0` are still recognized).
+#[cfg(any(target_os = "linux", test))]
+const EXTERNAL_BUSES: [&str; 5] = ["usb", "thunderbolt", "ieee1394", "mmc", "pcmcia"];
+
+/// Whether any ancestor of a canonical sysfs device path belongs to an
+/// external/hotplug bus (its `subsystem` symlink ends with a bus in
+/// [`EXTERNAL_BUSES`]).
+#[cfg(any(target_os = "linux", test))]
+fn has_external_bus_in_sysfs(canonical_device: &Path) -> bool {
+    for ancestor in canonical_device.ancestors() {
+        // Stop at `/sys` or filesystem root.
+        if ancestor == Path::new("/sys") || ancestor.parent().is_none() {
+            break;
+        }
+        if let Ok(target) = std::fs::read_link(ancestor.join("subsystem"))
+            && let Some(bus) = target.file_name().and_then(|name| name.to_str())
+            && EXTERNAL_BUSES.contains(&bus)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether the block device `dir` (a disk or partition under sysfs) is marked
+/// removable or sits behind an external/hotplug bus.
+#[cfg(any(target_os = "linux", test))]
+fn is_removable_or_external_sysfs(dir: &Path) -> bool {
+    if std::fs::read_to_string(dir.join("removable")).is_ok_and(|flag| flag.trim() == "1") {
+        return true;
+    }
+    let Ok(canonical) = dir.canonicalize() else {
+        return false;
+    };
+    // A partition slave (e.g. `dm-0/slaves/sda2` -> `.../block/sda/sda2`) does
+    // not have its own `removable` file; the flag lives on its parent disk.
+    if canonical.parent().is_some_and(|parent| {
+        std::fs::read_to_string(parent.join("removable")).is_ok_and(|flag| flag.trim() == "1")
+    }) {
+        return true;
+    }
+    has_external_bus_in_sysfs(&canonical)
+}
+
+/// Whether the disk `name` under `sys_block` is an external/removable volume:
+/// not a loop mapping, RAM disk, or compressed RAM swap device, and either
+/// marked `removable=1`, attached over a hotplug bus (`usb`, `thunderbolt`,
+/// `ieee1394`, `mmc`, `pcmcia`), or (for `dm-*` / LUKS) backed by such a disk.
+#[cfg(any(target_os = "linux", test))]
+fn is_external_disk(
+    sys_block: &Path,
     name: &str,
 ) -> bool {
-    if name.starts_with("loop")
-        || name.starts_with("ram")
-        || name.starts_with("dm-")
-        || name.starts_with("zram")
-    {
+    let mut visited = std::collections::HashSet::new();
+    is_external_disk_inner(sys_block, name, &mut visited)
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn is_external_disk_inner(
+    sys_block: &Path,
+    name: &str,
+    visited: &mut std::collections::HashSet<String>,
+) -> bool {
+    if !visited.insert(name.to_string()) {
         return false;
     }
-    std::fs::read_to_string(dir.join("removable")).is_ok_and(|flag| flag.trim() == "1")
+    if name.starts_with("loop") || name.starts_with("ram") || name.starts_with("zram") {
+        return false;
+    }
+
+    let dir = sys_block.join(name);
+    if name.starts_with("dm-") {
+        let Ok(slaves) = std::fs::read_dir(dir.join("slaves")) else {
+            return false;
+        };
+        for entry in slaves.flatten() {
+            let slave_name = entry.file_name().to_string_lossy().into_owned();
+            if slave_name.starts_with("dm-") {
+                if is_external_disk_inner(sys_block, &slave_name, visited) {
+                    return true;
+                }
+            } else if is_removable_or_external_sysfs(&entry.path()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    is_removable_or_external_sysfs(&dir)
+}
+
+/// Whether a mount source corresponds to the block device `device` (or one of
+/// its partitions, or a `/dev/mapper/*` symlink resolving to `dm-*`).
+#[cfg(target_os = "linux")]
+fn mount_matches_device(
+    source: &Path,
+    device: &Path,
+    is_dm: bool,
+) -> bool {
+    if is_device_or_partition(source, device) {
+        return true;
+    }
+    if is_dm && source.starts_with("/dev/") {
+        return std::fs::canonicalize(source).is_ok_and(|resolved| resolved == device);
+    }
+    false
 }
 
 #[cfg(target_os = "linux")]
@@ -380,17 +473,19 @@ fn discover_loop_images(table: &MountTable) -> Vec<DiscoveredMount> {
 
 #[cfg(target_os = "linux")]
 fn discover_removable_volumes(table: &MountTable) -> Vec<DiscoveredMount> {
+    let sys_block = Path::new(SYS_BLOCK);
     let mut found = Vec::new();
-    for (name, dir) in block_devices() {
-        if !is_removable(&dir, &name) {
+    for (name, _dir) in block_devices() {
+        if !is_external_disk(sys_block, &name) {
             continue;
         }
+        let is_dm = name.starts_with("dm-");
         let device = PathBuf::from(format!("/dev/{name}"));
         found.extend(
             table
                 .entries()
                 .iter()
-                .filter(|mount| is_device_or_partition(&mount.source, &device))
+                .filter(|mount| mount_matches_device(&mount.source, &device, is_dm))
                 .map(|mount| DiscoveredMount::External {
                     device: mount.source.clone(),
                     dest: mount.mount_point.clone(),
@@ -702,10 +797,100 @@ fn load_mounts() -> Vec<SystemMount> {
 }
 
 #[cfg(target_os = "windows")]
+fn windows_volume_device_path(mount: &SystemMount) -> Option<String> {
+    let src = mount.source.to_string_lossy();
+    let trimmed = src.trim_end_matches('\\');
+    if trimmed.starts_with(r"\\?\") || trimmed.starts_with(r"\\.\") {
+        return Some(trimmed.to_string());
+    }
+    let mp = mount.mount_point.to_string_lossy();
+    let bytes = mp.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return Some(format!(r"\\.\{}:", bytes[0] as char));
+    }
+    None
+}
+
+/// Whether the Windows volume sits on an external bus (USB, FireWire, SD, MMC)
+/// or reports `RemovableMedia` — covers external USB HDDs/SSDs that Windows
+/// reports as `DRIVE_FIXED` rather than `DRIVE_REMOVABLE`.
+#[cfg(target_os = "windows")]
+fn is_windows_external_bus(mount: &SystemMount) -> bool {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+        Storage::FileSystem::{
+            BusType1394, BusTypeMmc, BusTypeSd, BusTypeUsb, CreateFileW, FILE_SHARE_READ,
+            FILE_SHARE_WRITE, OPEN_EXISTING,
+        },
+        System::{
+            IO::DeviceIoControl,
+            Ioctl::{
+                IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_DEVICE_DESCRIPTOR,
+                STORAGE_PROPERTY_QUERY, StorageDeviceProperty,
+            },
+        },
+    };
+
+    let Some(dev_path) = windows_volume_device_path(mount) else {
+        return false;
+    };
+    let wide: Vec<u16> = dev_path.encode_utf16().chain(std::iter::once(0)).collect();
+    let handle = unsafe {
+        CreateFileW(
+            wide.as_ptr(),
+            0, // metadata-only query: no admin rights required
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            std::ptr::null(),
+            OPEN_EXISTING,
+            0,
+            std::ptr::null_mut(),
+        )
+    };
+    if handle == INVALID_HANDLE_VALUE {
+        return false;
+    }
+
+    let query = STORAGE_PROPERTY_QUERY {
+        PropertyId: StorageDeviceProperty,
+        QueryType: PropertyStandardQuery,
+        AdditionalParameters: [0],
+    };
+    let mut desc = STORAGE_DEVICE_DESCRIPTOR::default();
+    let mut returned = 0u32;
+    let ok = unsafe {
+        DeviceIoControl(
+            handle,
+            IOCTL_STORAGE_QUERY_PROPERTY,
+            (&query as *const STORAGE_PROPERTY_QUERY).cast(),
+            std::mem::size_of::<STORAGE_PROPERTY_QUERY>() as u32,
+            (&mut desc as *mut STORAGE_DEVICE_DESCRIPTOR).cast(),
+            std::mem::size_of::<STORAGE_DEVICE_DESCRIPTOR>() as u32,
+            &mut returned,
+            std::ptr::null_mut(),
+        )
+    };
+    unsafe {
+        CloseHandle(handle);
+    }
+    if ok == 0 {
+        return false;
+    }
+    desc.RemovableMedia
+        || matches!(
+            desc.BusType,
+            BusTypeUsb | BusType1394 | BusTypeSd | BusTypeMmc
+        )
+}
+
+#[cfg(target_os = "windows")]
 fn discover_windows_removable_drives(table: &MountTable) -> Vec<DiscoveredMount> {
     use windows_sys::Win32::{
         Storage::FileSystem::GetDriveTypeW, System::WindowsProgramming::DRIVE_REMOVABLE,
     };
+
+    let system_drive = std::env::var("SystemDrive")
+        .ok()
+        .map(|d| d.trim_end_matches(['\\', '/']).to_ascii_uppercase());
 
     table
         .entries()
@@ -721,7 +906,17 @@ fn discover_windows_removable_drives(table: &MountTable) -> Vec<DiscoveredMount>
                 .encode_utf16()
                 .chain(std::iter::once(0))
                 .collect();
-            unsafe { GetDriveTypeW(wide.as_ptr()) == DRIVE_REMOVABLE }
+            if unsafe { GetDriveTypeW(wide.as_ptr()) } == DRIVE_REMOVABLE {
+                return true;
+            }
+            if let Some(sys) = system_drive.as_deref() {
+                let mp = mount.mount_point.to_string_lossy();
+                let root = mp.trim_end_matches(['\\', '/']);
+                if root.eq_ignore_ascii_case(sys) {
+                    return false;
+                }
+            }
+            is_windows_external_bus(mount)
         })
         .map(|mount| DiscoveredMount::External {
             device: mount.source.clone(),
@@ -885,5 +1080,64 @@ not a mount line
         assert_eq!(parse_wide_multi_sz(&wide), vec!["C:\\", "D:\\", "Z:\\"]);
         assert!(parse_wide_multi_sz(&[0, 0]).is_empty());
         assert!(parse_wide_multi_sz(&[]).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn external_disk_detects_usb_bus_removable_and_dm_slaves() {
+        use std::os::unix::fs::symlink;
+
+        let root = tempfile::tempdir().unwrap();
+        let sys_block = root.path().join("block");
+        let bus = root.path().join("bus");
+        std::fs::create_dir_all(&sys_block).unwrap();
+        std::fs::create_dir_all(bus.join("usb")).unwrap();
+        std::fs::create_dir_all(bus.join("pci")).unwrap();
+        std::fs::create_dir_all(bus.join("scsi")).unwrap();
+
+        // USB HDD: removable=0, ancestor has subsystem -> bus/usb
+        let usb_iface = root.path().join("devices/pci0/usb4/4-2/4-2:1.0");
+        let usb_disk = usb_iface.join("host6/block/sda");
+        let usb_part = usb_disk.join("sda2");
+        std::fs::create_dir_all(&usb_part).unwrap();
+        std::fs::write(usb_disk.join("removable"), "0\n").unwrap();
+        symlink(bus.join("usb"), usb_iface.join("subsystem")).unwrap();
+        symlink(bus.join("scsi"), usb_disk.join("subsystem")).unwrap();
+        symlink(&usb_disk, sys_block.join("sda")).unwrap();
+
+        // Internal NVMe: removable=0, pci subsystem only
+        let nvme_disk = root.path().join("devices/pci0/nvme0/nvme0n1");
+        std::fs::create_dir_all(&nvme_disk).unwrap();
+        std::fs::write(nvme_disk.join("removable"), "0\n").unwrap();
+        symlink(bus.join("pci"), root.path().join("devices/pci0/subsystem")).unwrap();
+        symlink(&nvme_disk, sys_block.join("nvme0n1")).unwrap();
+
+        // Removable flash stick on non-usb mock path: removable=1
+        let stick = root.path().join("devices/pci0/block/sdb");
+        std::fs::create_dir_all(&stick).unwrap();
+        std::fs::write(stick.join("removable"), "1\n").unwrap();
+        symlink(&stick, sys_block.join("sdb")).unwrap();
+
+        // LUKS dm-0 backed by USB partition sda2
+        let dm0 = sys_block.join("dm-0");
+        std::fs::create_dir_all(dm0.join("slaves")).unwrap();
+        symlink(&usb_part, dm0.join("slaves/sda2")).unwrap();
+
+        // LUKS dm-1 backed by internal nvme0n1
+        let dm1 = sys_block.join("dm-1");
+        std::fs::create_dir_all(dm1.join("slaves")).unwrap();
+        symlink(&nvme_disk, dm1.join("slaves/nvme0n1")).unwrap();
+
+        // Virtual loop device should always be skipped
+        let loop0 = sys_block.join("loop0");
+        std::fs::create_dir_all(&loop0).unwrap();
+        std::fs::write(loop0.join("removable"), "1\n").unwrap();
+
+        assert!(is_external_disk(&sys_block, "sda"));
+        assert!(is_external_disk(&sys_block, "sdb"));
+        assert!(is_external_disk(&sys_block, "dm-0"));
+        assert!(!is_external_disk(&sys_block, "nvme0n1"));
+        assert!(!is_external_disk(&sys_block, "dm-1"));
+        assert!(!is_external_disk(&sys_block, "loop0"));
     }
 }

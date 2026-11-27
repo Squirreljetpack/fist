@@ -77,13 +77,14 @@ pub(crate) fn run_custom_fg() {
     }
 }
 
-/// Retry `row`'s mount: custom mounts run synchronously in the foreground
-/// terminal; all other strategies run asynchronously on the blocking pool.
+/// Retry `row`'s mount: strategies with [`mount::MountStrategy::yields_tui`]
+/// (`Custom`) run synchronously in the foreground terminal; all other
+/// strategies run asynchronously on the blocking pool.
 fn retry_mount_row(
     state: &mut MMState<'_>,
     row: mount::MountRow,
 ) {
-    if row.strategy == mount::MountStrategy::Custom {
+    if row.strategy.yields_tui() {
         if let Err(err) = mount::custom::validate_mount(&row.name) {
             TOAST::notice(ToastStyle::Error, format!("Failed to mount: {err}"));
             return;
@@ -467,7 +468,7 @@ pub(crate) fn handle_mounts_unmount(
         let Some(row) = mount::MountRegistry::get(row_id) else {
             continue;
         };
-        if row.strategy == mount::MountStrategy::Custom && row.dest.is_some() {
+        if row.strategy.yields_tui() && row.dest.is_some() {
             match mount::custom::validate_unmount(&row.name, force) {
                 Ok(_) => {
                     if let Some(dest) = &row.dest {

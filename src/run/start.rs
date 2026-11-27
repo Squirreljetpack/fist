@@ -371,6 +371,7 @@ pub async fn start(
     GLOBAL::init(cfg.global, render_tx, watcher_tx, db_pool, pane, bind_tx);
     let custom_mounts = crate::config::load_mounts_config(crate::cli::paths::mounts_path());
     mount::custom::init(&custom_mounts);
+    mount::discovery::set_poll_interval(GLOBAL::cfg().panes.mounts.poll_ms);
     sync_mode();
     if GLOBAL::cfg().smart_visibility.git_repo == When::Always {
         STORE::set(SmartGitVisibility);

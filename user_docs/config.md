@@ -111,6 +111,11 @@ pane's prompt is locked.
 `[panes.mounts]` configures the mounts pane (`prompt`, `prompt_style`,
 `show_preview`, `lock_prompt`, `preview_layout_index`).
 
+`poll_ms` (default `2000`) is the period between the discovery passes that
+adopt new mounts and re-derive every row's state while the pane is open. `0`
+disables periodic passes: the pane then refreshes on entry and on manual
+refresh only.
+
 Custom mounts live in `mounts.toml`, keyed at top level by mount name:
 
 ```toml

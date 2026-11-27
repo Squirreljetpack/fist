@@ -20,8 +20,10 @@
 //! - [`MountStrategy::Extract`] unpacks an archive into a free-named
 //!   directory under the per-process extraction root; the directory fills in
 //!   entry by entry, which the watcher surfaces live.
-//! - [`MountStrategy::External`] is a removable volume (a USB stick) the
-//!   desktop mounted: adopted by discovery, remounted by device node.
+//! - [`MountStrategy::External`] is a removable or hotplug-bus external volume
+//!   (USB stick, external USB/Thunderbolt HDD/SSD, SD card, or LUKS mapping
+//!   backed by one) mounted on the system: adopted by discovery, remounted by
+//!   device node.
 //! - [`MountStrategy::Remote`] is a network filesystem: adopted by discovery,
 //!   and its liveness is answered by [`health`] instead of a blocking stat.
 //! - [`MountStrategy::Custom`] is a config-defined mount whose target, mount
@@ -29,6 +31,13 @@
 //!
 //! Only [`MountStrategy::Dmg`] and [`MountStrategy::Extract`] are detected from
 //! a file: the rest are config- or discovery-driven.
+//!
+//! Execution model: strategies where [`MountStrategy::yields_tui`] is `false`
+//! (`Dmg`, `Extract`, `External`, `Remote`) run mount/unmount work in
+//! background tasks with closed stdin so they never touch `/dev/tty`. Only
+//! [`MountStrategy::Custom`] yields the TUI (`ExecutionMode::CustomMount`) so
+//! user-supplied shell commands can prompt interactively (`sudo`, passphrases,
+//! 2FA).
 
 #[cfg(any(target_os = "macos", test))]
 mod hdiutil;
@@ -79,6 +88,13 @@ pub enum MountStrategy {
 }
 
 impl MountStrategy {
+    /// Whether mounting and unmounting this strategy must yield the TUI so the
+    /// underlying command can interact with `/dev/tty` (`sudo`, passphrases,
+    /// etc.). All other strategies run in background tasks with closed stdin.
+    pub const fn yields_tui(self) -> bool {
+        matches!(self, Self::Custom)
+    }
+
     /// The strategy that handles `path` when advancing into it, if any.
     /// `External`, `Remote` and `Custom` mounts are never auto-detected: they
     /// are adopted by discovery or registered from configuration.
@@ -719,6 +735,11 @@ pub fn unmount_row(
 
 /// Retry the mount of the row `id` without navigating anywhere: the pane's
 /// refresh shows the outcome.
+///
+/// For strategies where [`MountStrategy::yields_tui`] is `true` (`Custom`),
+/// callers running inside the active TUI must dispatch through the foreground
+/// yield path (`ExecutionMode::CustomMount`) rather than calling this from the
+/// render loop or a background task.
 pub fn remount_row(id: u64) -> Result<(), MountError> {
     let row =
         MountRegistry::get(id).ok_or_else(|| MountError::msg("mount is no longer registered"))?;

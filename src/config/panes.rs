@@ -450,7 +450,7 @@ impl Default for AppPaneSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MountPaneSettings {
     /// Input prompt
@@ -463,6 +463,23 @@ pub struct MountPaneSettings {
     pub lock_prompt: When,
     /// Default preview layout index for this pane
     pub preview_layout_index: u8,
+    /// Period between discovery passes while the pane is open (`0`: refresh on
+    /// entry and on manual refresh only).
+    #[serde(with = "crate::watcher::serde_duration_ms")]
+    pub poll_ms: std::time::Duration,
+}
+
+impl Default for MountPaneSettings {
+    fn default() -> Self {
+        Self {
+            prompt: None,
+            prompt_style: None,
+            show_preview: None,
+            lock_prompt: When::Never,
+            preview_layout_index: 0,
+            poll_ms: std::time::Duration::from_millis(2000),
+        }
+    }
 }
 
 // -------------------------------------------------------------------

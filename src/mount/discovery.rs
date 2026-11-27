@@ -11,7 +11,7 @@
 use std::{
     sync::{
         LazyLock, Mutex, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -44,8 +44,19 @@ type Snapshot = Vec<(MountRow, MountState)>;
 /// discovery passes skip reloading the picker.
 static LAST_RENDERED: LazyLock<Mutex<Option<Snapshot>>> = LazyLock::new(|| Mutex::new(None));
 
-/// How long the pass waits between runs while the pane stays current.
-const PASS_INTERVAL: Duration = Duration::from_secs(2);
+/// Period between discovery passes, from `[panes.mounts] poll_ms`. `0` disables
+/// periodic passes: the pane then refreshes on entry and on manual refresh only.
+/// Overwritten from the config before the loop starts.
+static PASS_INTERVAL_MS: AtomicU64 = AtomicU64::new(2000);
+
+/// Set the period between discovery passes.
+pub fn set_poll_interval(interval: Duration) {
+    PASS_INTERVAL_MS.store(interval.as_millis() as u64, Ordering::Release);
+}
+
+fn poll_interval() -> Duration {
+    Duration::from_millis(PASS_INTERVAL_MS.load(Ordering::Acquire))
+}
 
 /// Clear the per-visit discovery completion flag when entering the mounts pane.
 pub fn reset_visit_scanned() {
@@ -93,13 +104,14 @@ pub fn set_pane_active(active: bool) {
     }
 }
 
-/// Run a discovery pass now, without waiting out [`PASS_INTERVAL`].
+/// Run a discovery pass now, without waiting out the poll interval.
 pub fn trigger_now() {
     WAKE.notify_one();
 }
 
-/// The discovery task: a pass every [`PASS_INTERVAL`] while the pane is
-/// current, parked on [`WAKE`] otherwise.
+/// The discovery task: a pass every poll interval while the pane is current,
+/// parked on [`WAKE`] otherwise. A zero interval parks the task on [`WAKE`]
+/// after each pass.
 async fn discovery_loop() {
     loop {
         if !is_pane_active() {
@@ -115,9 +127,14 @@ async fn discovery_loop() {
             GLOBAL::send_action(FsAction::ReloadMounts);
         }
 
-        tokio::select! {
-            _ = tokio::time::sleep(PASS_INTERVAL) => {}
-            _ = WAKE.notified() => {}
+        let interval = poll_interval();
+        if interval.is_zero() {
+            WAKE.notified().await;
+        } else {
+            tokio::select! {
+                _ = tokio::time::sleep(interval) => {}
+                _ = WAKE.notified() => {}
+            }
         }
     }
 }
