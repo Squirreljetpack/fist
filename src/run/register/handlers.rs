@@ -90,6 +90,15 @@ pub fn query_handler(
     }
 }
 
+/// Remove line breaks from pasted text. The prompt's char input treats `\n`
+/// as text, so the paste filter is where line breaks are dropped for now.
+fn strip_paste_newlines(content: &str) -> String {
+    content
+        .chars()
+        .filter(|c| !matches!(c, '\r' | '\n'))
+        .collect()
+}
+
 /// Paste dispatch: with a nav cwd and no prompt/overlay active, the pasted
 /// content is treated as a queue selection; otherwise it inserts into the
 /// query.
@@ -97,6 +106,7 @@ pub fn paste_handler(
     content: String,
     state: &MMState<'_>,
 ) -> String {
+    let content = strip_paste_newlines(&content);
     if let Some(c) = STACK::nav_cwd()
         && !(GLOBAL::cfg().interface.always_paste
             // paste-inside-the-prompt: while the prompt mode is on (raw

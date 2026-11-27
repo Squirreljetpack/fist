@@ -110,9 +110,9 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PromptOverlay {
         c: char,
         _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
-        if c == '\n' {
-            return OverlayEffect::Disable;
-        }
+        // Char input is text-only: Enter is `Action::Accept` (handled below),
+        // and pasted line breaks are removed by the paste filter before they
+        // get here.
         self.input.handle_input(c);
         OverlayEffect::None
     }
