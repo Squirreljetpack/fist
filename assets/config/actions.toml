@@ -113,7 +113,7 @@ condition = ["*", "*"]
 command = """
 local a, b = paths[1], paths[2]
 if a == b then
-  toast("info", "swap: both targets are the same path")
+  toast("info", "swap", "both targets are the same path")
   return
 end
 -- a path cannot trade places with something it contains

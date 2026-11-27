@@ -18,7 +18,7 @@ local res = proc.run("qpdf", args)
 if res.ok then
   toast_push("success", "Merged", path.base(out_file) .. " (" .. #paths .. " files)")
 else
-  toast("error", "qpdf: " .. res.stderr)
+  toast("error", "qpdf", res.stderr)
 end
 """
 

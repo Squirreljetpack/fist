@@ -165,7 +165,9 @@ When executing [Menu Actions](menu-actions.md), scripts also receive context arg
 
 ### Host Integration Functions
 
-- `toast(style, msg)` — displays a footer notice toast (`"info"`, `"success"`, `"warning"`, `"error"`, or `"normal"`).
+- `toast(msg)` — displays a footer notice toast with no prefix.
+- `toast(style, msg)` — displays a footer notice toast labeled with its style (`"info"`, `"success"`, `"warning"`, `"error"`, or `"normal"`).
+- `toast(style, context, msg)` — displays a footer notice toast prefixed `style (context):`, e.g. `info (normalize filename): nothing to rename`.
 - `toast_push(style, prefix, item)` — adds a bulleted item to a grouped toast summary.
 - `options` — table of per-row option overrides (`key` -> `string`) configured in the queue overlay. Defined only for queued actions (`Queue`, `QueueBatch`, `Enqueue`).
 - `set_progress(0-255)` — updates the queue row's progress bar (0–255 scale). Defined only for queued actions (`Queue`, `QueueBatch`, `Enqueue`).

@@ -61,10 +61,10 @@ bitflags! {
 ///
 /// Determines the color and text modifier applied to the toast's prefix span.
 #[derive(Copy, Clone, Debug, Default, strum_macros::Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum ToastStyle {
-    /// Standard notification (default label `"Note"`), styled dim/italic.
+    /// Standard notification (default label `"normal"`), styled dim/italic.
     #[default]
-    #[strum(serialize = "Note")]
     Normal,
     /// Informational message (light blue).
     Info,

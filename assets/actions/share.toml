@@ -72,7 +72,7 @@ local res = proc.run("tailscale", args)
 if res.ok then
   toast_push("success", "Sent to " .. host, #paths == 1 and path.base(paths[1]) or (#paths .. " items"))
 else
-  toast("error", "tailscale file cp: " .. res.stderr)
+  toast("error", "tailscale file cp", res.stderr)
 end
 """
 
@@ -112,5 +112,5 @@ local args = { "-a", "-x" }
 for _, target in ipairs(paths) do args[#args + 1] = target end
 local res = proc.run("ripdrag", args)
 -- gtk exits 131 when the drag window closes
-if not res.ok and res.code ~= 131 then toast("error", "ripdrag: " .. res.stderr) end
+if not res.ok and res.code ~= 131 then toast("error", "ripdrag", res.stderr) end
 """

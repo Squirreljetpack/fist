@@ -110,7 +110,7 @@ for i, src in ipairs(sources) do
 end
 
 if #staged == 0 then
-  toast("info", "bulk rename: no changes")
+  toast("info", "bulk rename", "no changes")
   return
 end
 
@@ -157,7 +157,7 @@ command = """
 local p = paths[1]
 local ok, text = pcall(fs.read, p)
 if not ok or not text then
-  toast("error", "Cannot read: " .. path.base(p))
+  toast("error", "Cannot read", path.base(p))
   return
 end
 
@@ -176,7 +176,7 @@ for line in (body .. nl):gmatch("([^" .. nl .. "]*)" .. nl) do
 end
 
 if #dropped == 0 then
-  toast("info", "No duplicate lines: " .. path.base(p))
+  toast("info", "No duplicate lines", path.base(p))
   return
 end
 
@@ -194,7 +194,7 @@ if not input.confirm(table.concat(preview, nl), true) then return end
 
 local written, err = pcall(fs.write, p, table.concat(kept, nl) .. (trailing and nl or ""))
 if not written then
-  toast("error", "Unchanged: " .. path.base(p) .. " (" .. tostring(err) .. ")")
+  toast("error", "Unchanged", path.base(p) .. " (" .. tostring(err) .. ")")
   return
 end
 toast_push("success", ("Removed %d duplicate line%s"):format(#dropped, #dropped == 1 and "" or "s"), path.base(p))
@@ -290,6 +290,6 @@ end
 if stats.renamed > 0 then
   toast_push("success", "Normalized", stats.renamed .. (stats.renamed == 1 and " name" or " names"))
 else
-  toast("info", "normalize filename: nothing to rename")
+  toast("info", "normalize filename", "nothing to rename")
 end
 """

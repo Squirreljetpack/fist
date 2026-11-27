@@ -77,7 +77,7 @@ if #names > 0 then
   toast_push("success", "Optimized", #names == 1 and names[1] or (#names .. " images"))
 end
 if #failed > 0 then toast_push("error", "Failed", table.concat(failed, ", ")) end
-if #names == 0 and #failed == 0 then toast("warning", "Nothing optimized: no png/jpeg targets") end
+if #names == 0 and #failed == 0 then toast("warning", "Nothing optimized", "no png/jpeg targets") end
 """
 
 ["to animated webp"]

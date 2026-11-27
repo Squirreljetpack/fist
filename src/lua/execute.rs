@@ -153,18 +153,44 @@ fn toasts_to_stderr() -> bool {
 
 static TOASTS_TO_STDERR: AtomicBool = AtomicBool::new(false);
 
-/// Register `toast(style, msg)` and `toast_push(style, prefix, item)` globals on `lua`.
+/// Register the `toast` and `toast_push` globals on `lua`.
+///
+/// `toast(msg)` posts a bare message, `toast(style, msg)` labels it with the
+/// style, and `toast(style, context, msg)` renders `style (context):` ahead of
+/// the message.
 fn register_toast_globals(lua: &Lua) -> Result<(), String> {
     let toast_fn = lua
-        .create_function(|_, (style, msg): (Option<String>, String)| {
-            let toast_style = parse_toast_style(style.as_deref());
-            if toasts_to_stderr() {
-                eprintln!("{toast_style}: {msg}");
-            } else {
-                TOAST::LUA.notice(toast_style, msg);
-            }
-            Ok(())
-        })
+        .create_function(
+            |_, (first, second, third): (Option<String>, Option<String>, Option<String>)| {
+                let (style, context, msg, labeled) = match (first, second, third) {
+                    (Some(msg), None, None) => (None, None, msg, false),
+                    (style, Some(msg), None) | (style, None, Some(msg)) => (style, None, msg, true),
+                    (style, Some(context), Some(msg)) => (style, Some(context), msg, true),
+                    _ => return Ok(()),
+                };
+                let toast_style = parse_toast_style(style.as_deref());
+                let prefix = if labeled {
+                    match context {
+                        Some(context) => format!("{toast_style} ({context})"),
+                        None => toast_style.to_string(),
+                    }
+                } else {
+                    String::new()
+                };
+                if prefix.is_empty() {
+                    if toasts_to_stderr() {
+                        eprintln!("{msg}");
+                    } else {
+                        TOAST::LUA.msg(Span::raw(msg), false);
+                    }
+                } else if toasts_to_stderr() {
+                    eprintln!("{prefix}: {msg}");
+                } else {
+                    TOAST::LUA.push(toast_style, prefix, vec![Span::raw(msg)]);
+                }
+                Ok(())
+            },
+        )
         .map_err(|e| e.to_string())?;
 
     let toast_push_fn = lua
@@ -449,6 +475,8 @@ mod tests {
         GLOBAL::init_test_senders();
         let cmd = r#"
             toast("info", "Information message")
+            toast("Bare message")
+            toast("info", "normalize filename", "nothing to rename")
             toast_push("success", "Processed", "file.txt")
             toast_push("warning", "Skipped", "file2.txt")
             toast("error", "Error message")
