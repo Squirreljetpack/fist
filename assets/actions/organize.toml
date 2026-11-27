@@ -199,3 +199,97 @@ if not written then
 end
 toast_push("success", ("Removed %d duplicate line%s"):format(#dropped, #dropped == 1 and "" or "s"), path.base(p))
 """
+
+["normalize filename"]
+prefix = ""
+
+strategy = "ExecSilent"
+condition = { selected = "active" }
+help = "Rename selected paths onto a portable charset (A-Z a-z 0-9 . _ - plus UTF-8); other bytes collapse to _ and collisions get a -N suffix"
+command = """
+-- Rename each selected path onto a portable charset: ASCII letters, digits,
+-- '.', '_' and '-' stay, every UTF-8 byte (>= 0x80) stays, and anything else
+-- (spaces, shell- or Windows-hostile punctuation, control bytes) collapses to
+-- a single '_' -- so the name is valid on ext4, APFS, NTFS and FAT alike.
+-- Leading dots of hidden files survive, edge separators and trailing dots are
+-- trimmed, Windows device names gain a '_', and a taken name gets a -N suffix.
+local KEEP = { ["."] = true, ["_"] = true, ["-"] = true }
+for b = 48, 57 do KEEP[string.char(b)] = true end -- digits
+for b = 65, 90 do KEEP[string.char(b)] = true end -- A-Z
+for b = 97, 122 do KEEP[string.char(b)] = true end -- a-z
+
+-- Names Windows refuses to create, with or without an extension.
+local DEVICE = { CON = true, PRN = true, AUX = true, NUL = true, ["CLOCK$"] = true }
+for i = 1, 9 do
+  DEVICE["COM" .. i] = true
+  DEVICE["LPT" .. i] = true
+end
+
+-- Replace every run of disallowed bytes with one '_'; a dot absorbs the run
+-- next to it, so 'a. b' becomes 'a.b' rather than 'a._b'.
+local function scrub(s)
+  local out, gap = {}, false
+  for i = 1, #s do
+    local c = s:sub(i, i)
+    if KEEP[c] or c:byte() >= 128 then
+      local prev = out[#out]
+      if gap and prev and prev ~= "." and c ~= "." then out[#out + 1] = "_" end
+      gap = false
+      out[#out + 1] = c
+    else
+      gap = true
+    end
+  end
+  return table.concat(out)
+end
+
+-- The normalized basename for name; already-clean names come back unchanged.
+local function normalize(name)
+  if name == "." or name == ".." then return name end
+  local dots, body = name:match("^(%.*)(.*)$")
+  body = scrub(body)
+  body = body:gsub("_+", "_"):gsub("_+%.", "."):gsub("^[_%-]+", "")
+  body = body:gsub("[_%.]+$", "")
+  if body == "" then return "untitled" end
+  local head = body:match("^[^%.]*")
+  if dots == "" and DEVICE[head:upper()] then
+    body = head .. "_" .. body:sub(#head + 1)
+  end
+  return dots .. body
+end
+
+local function unique(dir, name)
+  local stem, ext = path.stem(name), path.ext(name)
+  local tail = ext ~= "" and ("." .. ext) or ""
+  for n = 1, 99 do
+    local cand = path.join(dir, stem .. "-" .. n .. tail)
+    if not path.lexists(cand) then return cand end
+  end
+end
+
+local stats = { renamed = 0, failed = 0 }
+
+for _, p in ipairs(paths) do
+  local name = path.base(p)
+  if name ~= "" and name ~= "/" and path.lexists(p) then
+    local new = normalize(name)
+    if new ~= name then
+      local dir = path.parent(p)
+      local dst = path.join(dir, new)
+      if path.lexists(dst) then dst = unique(dir, new) end
+      if dst and pcall(fs.rename, p, dst) then
+        stats.renamed = stats.renamed + 1
+      else
+        stats.failed = stats.failed + 1
+        toast_push("error", "Kept in place", name)
+      end
+    end
+  end
+end
+
+if stats.renamed > 0 then
+  toast_push("success", "Normalized", stats.renamed .. (stats.renamed == 1 and " name" or " names"))
+else
+  toast("info", "normalize filename: nothing to rename")
+end
+"""

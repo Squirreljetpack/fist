@@ -28,6 +28,7 @@ Path manipulation, normalization, and query functions:
 | `path.is_dir(p)`         | `bool`          | Tests if `p` exists and is a directory.                                                           |
 | `path.is_empty(p)`       | `bool`          | Tests if a file is 0 bytes or a directory contains 0 entries.                                     |
 | `path.rel(target, base)` | `string \| nil` | Relative path from `base` to `target`; `nil` if only `base` is absolute or contains `..`.         |
+| `path.unique(p)`         | `string`        | Returns `p` when it is free, else the first free `stem-N.ext` sibling.                            |
 | `path.expand_tilde(p)`   | `string`        | Expands a leading `~` to the user's home directory; other paths are returned unchanged.           |
 | `path.mime(p)`           | `string`        | Inspects file header/extension and returns MIME type string (e.g. `"image/png"`, `"text/plain"`). |
 
