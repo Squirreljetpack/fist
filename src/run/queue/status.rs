@@ -6,39 +6,57 @@
 //! accessors), and [`QueueItemStatus`] (state + progress + byte-size bundled
 //! together). No queue logic lives here.
 
-use std::{
-    path::Path,
-    sync::{
-        Arc,
-        atomic::{AtomicU8, AtomicU64, Ordering},
-    },
+use std::sync::{
+    Arc,
+    atomic::{AtomicU8, AtomicU64, Ordering},
 };
 
-use crate::find::metadata::file_size;
-
-#[derive(Default, Debug, Clone)]
+#[derive(Debug, Clone)]
 pub struct QueueItemStatus {
     pub state: AtomicQueueItemState,
     pub progress: Arc<AtomicU8>,
-    /// bytes
-    pub size: Arc<AtomicU64>,
+    /// bytes, `NO_SIZE` while unknown
+    size: Arc<AtomicU64>,
     /// The in-flight engine task id (`0` = none). An atomic because status
     /// clones are the shared channel between rows and the pump watcher.
     task_id: Arc<AtomicU64>,
 }
 
-impl QueueItemStatus {
-    pub fn new(path: &Path) -> Self {
-        Self::with_size(file_size(path))
-    }
+/// A row has a size only once a probe or the engine reports one: a directory's
+/// `st_size` is inode bookkeeping, so it is never shown.
+const NO_SIZE: u64 = u64::MAX;
 
-    fn with_size(size: u64) -> Self {
+impl Default for QueueItemStatus {
+    fn default() -> Self {
         Self {
             state: Default::default(),
             progress: Default::default(),
-            size: Arc::new(AtomicU64::new(size)),
+            size: Arc::new(AtomicU64::new(NO_SIZE)),
             task_id: Default::default(),
         }
+    }
+}
+
+impl QueueItemStatus {
+    /// A row's status with no size yet: rows are created under the queue lock,
+    /// so the size is filled off-thread after the row exists.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Row size in bytes, or `None` while unknown.
+    pub fn size(&self) -> Option<u64> {
+        match self.size.load(Ordering::Relaxed) {
+            NO_SIZE => None,
+            size => Some(size),
+        }
+    }
+
+    pub fn set_size(
+        &self,
+        size: Option<u64>,
+    ) {
+        self.size.store(size.unwrap_or(NO_SIZE), Ordering::Relaxed);
     }
 
     /// Attaches the engine task id (call right after a successful submit).

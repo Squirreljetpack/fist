@@ -63,7 +63,7 @@ pub fn remount(source: &Path) -> Result<(), MountError> {
     let source = super::source_key(source);
     TOAST::notice(
         ToastStyle::Info,
-        format!("Remounting: {}", short_display(&source).content),
+        format!("Remounting: {}", short_display(&source, None).content),
     );
     submit(&source)
 }
@@ -75,7 +75,7 @@ pub fn mount_external_async(device: &Path) -> Result<(), MountError> {
         return Ok(());
     }
 
-    let label = short_display(device);
+    let label = short_display(device, None);
     TOAST::notice(ToastStyle::Info, format!("Remounting: {}", label.content));
     // in-flight mount: survives pane switches until the spawn below retires it
     TOAST::PERSIST.push(ToastStyle::Info, "Mounting", [label.clone()]);
@@ -106,7 +106,7 @@ fn submit(source: &Path) -> Result<(), MountError> {
         return Ok(());
     }
 
-    let label = short_display(source);
+    let label = short_display(source, None);
     // in-flight mount: survives pane switches until the spawn below retires it
     TOAST::PERSIST.push(ToastStyle::Info, "Mounting", [label.clone()]);
 

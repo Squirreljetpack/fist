@@ -1137,7 +1137,7 @@ impl QueueItemStatus {
         cfg: &QueueConfig,
         path_count: usize,
     ) -> Line<'static> {
-        let size = self.size.load(Ordering::Relaxed);
+        let size = self.size();
         let progress = self.progress.load(Ordering::Relaxed);
         let state = self.state.load();
 
@@ -1155,12 +1155,12 @@ impl QueueItemStatus {
         };
 
         // One path has a meaningful input size; a multi-path row's count is
-        // already in the path column, and summing directory metadata would
-        // be misleading. The dash keeps the state color visible.
-        let text = if path_count > 1 {
-            "-".to_string()
-        } else {
-            human_size(size, true)
+        // already in the path column, and an unknown size (a directory whose
+        // total only arrives with the engine's first report) has nothing to
+        // show. The dash keeps the state color visible.
+        let text = match size {
+            Some(size) if path_count <= 1 => human_size(size, true),
+            _ => "-".to_string(),
         };
         Line::styled(text.pad_to(width, Alignment::Left), style)
     }
@@ -1236,7 +1236,7 @@ mod tests {
     #[test]
     fn test_queue_item_status_render_hides_multi_path_size() {
         let status = QueueItemStatus::default();
-        status.size.store(2048, Ordering::Relaxed);
+        status.set_size(Some(2048));
 
         let cfg = QueueConfig::default();
         let line = status.render(10, &cfg, 3);

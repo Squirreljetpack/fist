@@ -121,7 +121,7 @@ fn open_with(
 ) -> OverlayEffect {
     let (_, files) = snapshot_targets(snapshot);
 
-    let displays: Vec<_> = files.iter().map(|p| short_display(p)).collect();
+    let displays: Vec<_> = files.iter().map(|p| short_display(p, None)).collect();
 
     // save input, then switch to the app pane and reload
     let (content, index) = state.get_content_and_index();
@@ -248,7 +248,7 @@ impl MenuOverlay {
             return OverlayEffect::None;
         }
         let targets = ctx.resolve_targets(action);
-        let displays: Vec<Span<'static>> = targets.iter().map(|p| short_display(p)).collect();
+        let displays: Vec<Span<'static>> = targets.iter().map(|p| short_display(p, None)).collect();
 
         if GLOBAL::cfg().interface.bump_menu_action_paths {
             for path in &targets {
@@ -327,7 +327,7 @@ impl MenuOverlay {
                             TOAST::SUSTAINED.push(
                                 ToastStyle::Success,
                                 "New",
-                                [short_display(&dest)],
+                                [short_display(&dest, None)],
                             );
                         }
                         Err(blaim::ClaimError::Taken) => TOAST::push_skipped(),
@@ -336,7 +336,7 @@ impl MenuOverlay {
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Failed to create",
-                                [short_display(&dest)],
+                                [short_display(&dest, None)],
                             );
                         }
                     }
@@ -357,7 +357,7 @@ impl MenuOverlay {
                                 TOAST::SUSTAINED.push(
                                     ToastStyle::Success,
                                     "New",
-                                    [short_display(&path)],
+                                    [short_display(&path, None)],
                                 );
                                 if cd {
                                     GLOBAL::send_action(FsAction::Jump(vec![path]));
@@ -368,7 +368,7 @@ impl MenuOverlay {
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Already exists",
-                                [short_display(&dest)],
+                                [short_display(&dest, None)],
                             );
                         }
                         Err(blaim::ClaimError::Io(e)) => {
@@ -376,7 +376,7 @@ impl MenuOverlay {
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Failed to create",
-                                [short_display(&dest)],
+                                [short_display(&dest, None)],
                             );
                         }
                     }
@@ -417,7 +417,7 @@ impl MenuOverlay {
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Already exists",
-                                [short_display(&dest)],
+                                [short_display(&dest, None)],
                             );
                         }
                         blaim::ClaimError::Io(e) => {
@@ -425,7 +425,7 @@ impl MenuOverlay {
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Failed to rename",
-                                [short_display(&old_path)],
+                                [short_display(&old_path, None)],
                             );
                         }
                     };
@@ -460,7 +460,7 @@ impl MenuOverlay {
                             TOAST::pair(
                                 ToastStyle::Success,
                                 "Renamed",
-                                short_display(&old_path),
+                                short_display(&old_path, None),
                                 new_display,
                             );
                             db().rename_path(old_path.clone(), dest.clone(), rename_stash_paths);
@@ -490,7 +490,7 @@ impl MenuOverlay {
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Failed to rename",
-                                [short_display(&old_path)],
+                                [short_display(&old_path, None)],
                             );
                         }
                     }
@@ -536,7 +536,7 @@ impl MenuOverlay {
                 let source = active.paths.target;
                 // Relative destinations resolve against the original parent directory, same as New/NewFolder.
                 let dest = AbsPath::new_unchecked(Path::new(&input).abs(active.paths.parent));
-                let label = short_display(&source);
+                let label = short_display(&source, None);
 
                 if print_flavor {
                     TOAST::push(ToastStyle::Normal, "Queued extract", [label]);
@@ -604,9 +604,17 @@ impl MenuOverlay {
                 }
 
                 if alias.is_empty() {
-                    TOAST::push(ToastStyle::Normal, "Alias cleared", [short_display(&path)]);
+                    TOAST::push(
+                        ToastStyle::Normal,
+                        "Alias cleared",
+                        [short_display(&path, None)],
+                    );
                 } else {
-                    TOAST::push(ToastStyle::Success, "Alias set", [short_display(&path)]);
+                    TOAST::push(
+                        ToastStyle::Success,
+                        "Alias set",
+                        [short_display(&path, None)],
+                    );
                 }
             }
         }

@@ -102,8 +102,9 @@ pub fn supported(path: &Path) -> bool {
 
 /// Make the archive at `source` navigable as a preview: reuse the extraction
 /// already running for it, or reserve a free-named directory under [`root`]
-/// and submit a fresh extraction. Submission is synchronous — it either starts
-/// the work or fails — so there is always a directory to enter.
+/// and submit a fresh extraction. The reserved directory exists before the
+/// submission, so there is always a directory to enter; submission failures
+/// surface as a failed queue row.
 pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
     arm_exit_hook();
     let source = source.canonicalize().map_err(|e| {
@@ -117,10 +118,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
     }
 
     let dest = reserve_workdir(&source)?;
-    if QUEUE::start_extract(AbsPath::new_unchecked(source.clone()), Some(dest.clone())).is_none() {
-        let _ = std::fs::remove_dir(&dest);
-        return Err(MountError::msg("extraction engine is shutting down"));
-    }
+    QUEUE::start_extract(AbsPath::new_unchecked(source.clone()), Some(dest.clone()));
     crate::mount::flight::begin_extract(&source, &dest);
     Ok(Some(AbsPath::new_unchecked(dest)))
 }
@@ -130,7 +128,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
 pub fn remount(source: &Path) -> Result<(), MountError> {
     TOAST::notice(
         ToastStyle::Info,
-        format!("Remounting: {}", short_display(source).content),
+        format!("Remounting: {}", short_display(source, None).content),
     );
     mount(&AbsPath::new_unchecked(source))?;
     Ok(())
@@ -209,8 +207,7 @@ fn reserve_workdir(source: &Path) -> Result<PathBuf, MountError> {
 /// The caller must have checked that `source` is extractable (the menu action
 /// gates on [`supported`] before the prompt); a source the engine cannot
 /// detect is reported as a failed task instead. Returns a human-readable error
-/// when the destination cannot be prepared or the engine refuses the
-/// submission.
+/// when the destination cannot be prepared.
 pub fn extract_to(
     source: &AbsPath,
     dest: &Path,
@@ -223,9 +220,7 @@ pub fn extract_to(
     let dest = dest
         .canonicalize()
         .map_err(|e| format!("cannot resolve {}: {e}", dest.to_string_lossy()))?;
-    if QUEUE::start_extract(AbsPath::new_unchecked(canonical), Some(dest)).is_none() {
-        return Err("extraction engine is shutting down".to_string());
-    }
+    QUEUE::start_extract(AbsPath::new_unchecked(canonical), Some(dest));
     Ok(())
 }
 

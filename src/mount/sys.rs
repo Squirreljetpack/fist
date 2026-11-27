@@ -153,6 +153,27 @@ pub fn cached_mount_table() -> MountTable {
     table
 }
 
+/// Run `f` against the mount table, at most [`CACHE_TTL`] old.
+///
+/// Hands out a reference rather than the clone [`cached_mount_table`]
+/// returns, for per-path lookups that would otherwise copy the table once per
+/// path. `f` runs while the cache lock is held, so keep it short and free of
+/// I/O.
+pub fn with_cached_mount_table<R>(f: impl FnOnce(&MountTable) -> R) -> R {
+    {
+        let cache = cache_lock();
+        if let Some((loaded, table)) = cache.as_ref()
+            && loaded.elapsed() < CACHE_TTL
+        {
+            return f(table);
+        }
+    }
+    let table = MountTable::load();
+    let out = f(&table);
+    update_cached_mount_table(table);
+    out
+}
+
 /// Cache `table` for subsequent reads through [`cached_mount_table`].
 pub fn update_cached_mount_table(table: MountTable) {
     *cache_lock() = Some((Instant::now(), table));
@@ -601,6 +622,10 @@ fn unescape_mountinfo_field(s: &str) -> String {
 /// block for as long as the server holds the request.
 #[cfg(any(target_os = "linux", test))]
 fn is_remote_fstype(fstype: &str) -> bool {
+    // a `fuse.` prefix is deliberately not a rule: every non-local filesystem
+    // becomes a row in the mounts pane ([`discover_remote_mounts`]), so a
+    // blanket rule would list local FUSE filesystems (ntfs-3g, mergerfs,
+    // encfs) as network volumes and push them into the guarded probe path
     matches!(
         fstype,
         "nfs"
@@ -612,7 +637,18 @@ fn is_remote_fstype(fstype: &str) -> bool {
             | "fuse.sshfs"
             | "fuse.rclone"
             | "fuse.s3fs"
+            | "fuse.gcsfuse"
+            | "fuse.juicefs"
             | "fuse.gvfsd-fuse"
+            | "fuse.glusterfs"
+            | "fuse.cephfs"
+            | "fuse.davfs2"
+            | "fuse.smbnetfs"
+            | "fuse.mfs"
+            | "vboxsf"
+            | "virtiofs"
+            | "prl_fs"
+            | "vmhgfs"
             | "davfs"
             | "9p"
             | "afs"

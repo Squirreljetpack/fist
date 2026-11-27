@@ -101,7 +101,7 @@ pub fn copy_paths(
     }
     let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
     TASKS::spawn_blocking("clipboard copy paths", move || {
-        let spans: Vec<Span<'static>> = paths.iter().map(|p| short_display(p)).collect();
+        let spans: Vec<Span<'static>> = paths.iter().map(|p| short_display(p, None)).collect();
         let text = serialize_paths(&paths);
         let clip = match payload {
             Payload::Files(mode) => Some(files::Clip::new(paths, mode)),

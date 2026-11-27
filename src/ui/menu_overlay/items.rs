@@ -158,7 +158,7 @@ impl MenuItem {
                 TOAST::SUSTAINED.push(
                     ToastStyle::Normal,
                     "Move",
-                    targets.iter().map(|p| short_display(p)),
+                    targets.iter().map(|p| short_display(p, None)),
                 );
                 QUEUE::enqueue("move".into(), targets);
                 MenuOutcome::Close
@@ -167,7 +167,7 @@ impl MenuItem {
                 TOAST::SUSTAINED.push(
                     ToastStyle::Normal,
                     "Copied",
-                    targets.iter().map(|p| short_display(p)),
+                    targets.iter().map(|p| short_display(p, None)),
                 );
                 QUEUE::enqueue("copy".into(), targets);
                 MenuOutcome::Close
@@ -176,7 +176,7 @@ impl MenuItem {
                 TOAST::push(
                     ToastStyle::Normal,
                     "Queued symlink",
-                    targets.iter().map(|p| short_display(p)),
+                    targets.iter().map(|p| short_display(p, None)),
                 );
                 QUEUE::enqueue("symlink".into(), targets);
                 MenuOutcome::Close
@@ -193,7 +193,7 @@ impl MenuItem {
                 MenuOutcome::Close
             }
             MenuItem::Open => {
-                TOAST::push(ToastStyle::Normal, "Opened", [short_display(&path)]);
+                TOAST::push(ToastStyle::Normal, "Opened", [short_display(&path, None)]);
                 let path_clone = path;
                 tokio::spawn(async move {
                     let conn = db().get_conn(crate::db::DbTable::dirs).await?;
@@ -213,7 +213,7 @@ impl MenuItem {
                     TOAST::push(
                         ToastStyle::Normal,
                         "Queued extract",
-                        targets.iter().map(|p| short_display(p)),
+                        targets.iter().map(|p| short_display(p, None)),
                     );
                     QUEUE::enqueue("extract".into(), targets);
                     MenuOutcome::Close

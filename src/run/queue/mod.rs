@@ -137,7 +137,7 @@ impl QueueItem {
     ) -> Self {
         Self {
             kind,
-            status: QueueItemStatus::new(&src),
+            status: QueueItemStatus::new(),
             src: vec![src],
             data: Default::default(),
             options: VecMap::new(),
@@ -254,6 +254,30 @@ pub fn show_queue_variant() -> OverlayId {
     }
 }
 
+/// Fill row sizes from the blocking pool. Rows are created under the queue
+/// lock, so the probe is a stat the enqueuer must hand off: a `stat` on a slow
+/// mount would stall the UI along with every other reader of the queue.
+fn probe_sizes(probes: Vec<(QueueItemStatus, AbsPath)>) {
+    if probes.is_empty() {
+        return;
+    }
+    TASKS::spawn_blocking("queue item sizes", move || {
+        for (status, path) in probes {
+            status.set_size(row_size(&path));
+        }
+    });
+}
+
+/// A row's input size: a file's length, or `None` for a directory — its
+/// `st_size` says nothing about content, and the real total arrives with the
+/// engine's first progress report — and for a path that cannot be stat'ed.
+fn row_size(path: &Path) -> Option<u64> {
+    std::fs::metadata(path)
+        .ok()
+        .filter(|meta| !meta.is_dir())
+        .map(|meta| meta.len())
+}
+
 /// Reserve `<parent>/<basename_without_extensions>` with the default
 /// unique-suffix claim policy (`foo`, `foo_1`, ...), matching `copy`/`move`.
 /// Defaults `parent` to `source`'s parent when `None`.
@@ -317,7 +341,7 @@ pub(super) fn spawn_extract_submit(
                 TOAST::push(
                     ToastStyle::Error,
                     "Failed to extract",
-                    [short_display(&source)],
+                    [short_display(&source, None)],
                 );
                 TOAST::notice(ToastStyle::Error, e);
                 return;
@@ -370,54 +394,32 @@ impl QUEUE {
     /// When `dest` is `None`, extracts into a unique sibling folder named after
     /// the archive without extensions, reserved with the default suffix policy.
     ///
-    /// Returns the row's status handle for out-of-band observation (the id
-    /// it carries drives cancellation and the unified watcher), or `None`
-    /// when the engine rejected the submission — no row is created.
+    /// The engine submits on the blocking pool (submission stats the source), so
+    /// a rejected submission lands as a terminal [`QueueItemState::CompleteErr`]
+    /// row instead of a synchronous error. Returns the row's status for
+    /// out-of-band observation (the id it carries drives cancellation and the
+    /// unified watcher).
     pub fn start_extract(
         source: AbsPath,
         dest: Option<PathBuf>,
-    ) -> Option<QueueItemStatus> {
-        let (dest, reserved_ours) = match dest {
-            Some(dest) => {
-                if let Err(e) = std::fs::create_dir_all(&dest) {
-                    log::error!("Extraction dest failed for {}: {e}", source.display());
-                    return None;
-                }
-                (dest, false)
-            }
-            None => match reserve_extract_dest(&source, None) {
-                Ok(reserved) => (reserved, true),
-                Err(e) => {
-                    log::error!("Extraction dest failed for {}: {e}", source.display());
-                    return None;
-                }
-            },
-        };
-        let request = fist_copy::JobRequest {
-            kind: fist_copy::JobKind::Extract(fist_copy::ExtractParams),
-            source: source.as_os_str().to_owned().into(),
-            dest: dest.clone(),
-        };
-        let handle = match scheduler().submit(request) {
-            Ok(handle) => handle,
-            Err(e) => {
-                if reserved_ours {
-                    let _ = std::fs::remove_dir(&dest);
-                }
-                log::error!("Extraction submit failed for {}: {e}", source.display());
-                return None;
-            }
-        };
+    ) -> QueueItemStatus {
+        let status = QueueItemStatus::new();
+        status.state.store(QueueItemState::Started);
+        let initial_data = dest
+            .as_deref()
+            .map(|d| d.as_os_str().to_owned())
+            .unwrap_or_default();
+        QUEUE_STATE.lock().unwrap().shared.push(QueueItem {
+            kind: "extract".into(),
+            status: status.clone(),
+            src: vec![source.clone()],
+            data: initial_data,
+            options: VecMap::new(),
+        });
+        probe_sizes(vec![(status.clone(), source.clone())]);
 
-        let mut item = QueueItem::new("extract".into(), source);
-        item.data = dest.into_os_string();
-        item.status.set_task_id(handle.id);
-        item.status.state.store(QueueItemState::Started);
-
-        let status = item.status.clone();
-        QUEUE_STATE.lock().unwrap().shared.push(item);
-        ensure_watcher();
-        Some(status)
+        spawn_extract_submit(source, dest, None, status.clone());
+        status
     }
 
     /// Enqueue `paths` into the shared queue under `kind`. Builtin kinds
@@ -435,21 +437,29 @@ impl QUEUE {
         if paths.is_empty() {
             return;
         }
-        let mut state = QUEUE_STATE.lock().unwrap();
-        if BUILTIN_KINDS.contains(&kind.as_str()) {
-            for path in paths {
-                remove_pending_single(&mut state.shared, &kind, &path);
-                state.shared.push(QueueItem::new(kind.clone(), path));
+        let mut probes: Vec<(QueueItemStatus, AbsPath)> = Vec::new();
+        {
+            let mut state = QUEUE_STATE.lock().unwrap();
+            if BUILTIN_KINDS.contains(&kind.as_str()) {
+                for path in paths {
+                    remove_pending_single(&mut state.shared, &kind, &path);
+                    let item = QueueItem::new(kind.clone(), path);
+                    probes.push((item.status.clone(), item.src[0].clone()));
+                    state.shared.push(item);
+                }
+            } else {
+                let item = QueueItem {
+                    kind,
+                    status: QueueItemStatus::new(),
+                    src: paths,
+                    data: Default::default(),
+                    options: VecMap::new(),
+                };
+                probes.push((item.status.clone(), item.src[0].clone()));
+                state.shared.push(item);
             }
-        } else {
-            state.shared.push(QueueItem {
-                kind,
-                status: QueueItemStatus::new(&paths[0]),
-                src: paths,
-                data: Default::default(),
-                options: VecMap::new(),
-            });
         }
+        probe_sizes(probes);
     }
 
     /// Enqueue a single builtin row for `path` with explicit destination `data`,
@@ -463,11 +473,16 @@ impl QUEUE {
             BUILTIN_KINDS.contains(&kind.as_str()),
             "enqueue_with_data expects a builtin queue kind, got {kind:?}"
         );
-        let mut state = QUEUE_STATE.lock().unwrap();
-        remove_pending_single(&mut state.shared, &kind, &path);
-        let mut item = QueueItem::new(kind, path);
-        item.data = data;
-        state.shared.push(item);
+        let status = {
+            let mut state = QUEUE_STATE.lock().unwrap();
+            remove_pending_single(&mut state.shared, &kind, &path);
+            let mut item = QueueItem::new(kind, path.clone());
+            item.data = data;
+            let status = item.status.clone();
+            state.shared.push(item);
+            status
+        };
+        probe_sizes(vec![(status, path)]);
     }
 
     /// Enqueue one row holding every path in `paths` under `kind`, returning
@@ -484,15 +499,22 @@ impl QUEUE {
         if paths.is_empty() {
             return None;
         }
-        let mut state = QUEUE_STATE.lock().unwrap();
-        state.shared.push(QueueItem {
-            kind,
-            status: QueueItemStatus::new(&paths[0]),
-            src: paths,
-            data: Default::default(),
-            options: VecMap::new(),
-        });
-        Some(state.shared.len() - 1)
+        let (index, probe) = {
+            let mut state = QUEUE_STATE.lock().unwrap();
+            let item = QueueItem {
+                kind,
+                status: QueueItemStatus::new(),
+                src: paths,
+                data: Default::default(),
+                options: VecMap::new(),
+            };
+            let index = state.shared.len();
+            let probe = (item.status.clone(), item.src[0].clone());
+            state.shared.push(item);
+            (index, probe)
+        };
+        probe_sizes(vec![probe]);
+        Some(index)
     }
 
     // ------------- view ops --------------

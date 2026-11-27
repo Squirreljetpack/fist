@@ -21,7 +21,7 @@ use crate::{
     lua::{execute, load_script},
     run::{
         item::short_display,
-        state::{GLOBAL, MENU_ACTIONS, TOAST, ToastStyle},
+        state::{GLOBAL, TOAST, ToastStyle, menu_actions},
     },
 };
 
@@ -125,7 +125,7 @@ pub fn perform(
                         log::error!("Transfer submit failed for {item:?}: {e}");
                         item.status.state.store(QueueItemState::CompleteErr);
                         let display =
-                            short_display(item.src.first().expect("single source checked"));
+                            short_display(item.src.first().expect("single source checked"), None);
                         TOAST::push(ToastStyle::Error, "Failed", [display]);
                         TOAST::notice(ToastStyle::Error, e.to_string());
                     }
@@ -135,7 +135,7 @@ pub fn perform(
         }
         // any other kind is a menu action key
         script => {
-            let command = match MENU_ACTIONS.get().and_then(|m| m.get(script)) {
+            let command = match menu_actions().get(script) {
                 Some(action) => action.command.clone(),
                 None => {
                     log::error!("No menu action for queue kind {script:?}: {item:?}");
@@ -290,7 +290,7 @@ mod tests {
             kind: "copy".into(),
             src: vec![AbsPath::new_unchecked(&src_dir)],
             data: dst_folder.as_os_str().to_owned(),
-            status: QueueItemStatus::new(&src_dir),
+            status: QueueItemStatus::new(),
             options: Default::default(),
         };
         // the unified watcher resolves tasks through rows in the shared
@@ -312,7 +312,7 @@ mod tests {
             kind: "symlink".into(),
             src: vec![AbsPath::new_unchecked(&src_dir)],
             data: symlink_target.as_os_str().to_owned(),
-            status: QueueItemStatus::new(&src_dir),
+            status: QueueItemStatus::new(),
             options: Default::default(),
         };
         QUEUE_STATE.lock().unwrap().shared.push(sym_item.clone());
@@ -336,7 +336,7 @@ mod tests {
             kind: "copy".into(),
             src: vec![AbsPath::new_unchecked(&src)],
             data: "../a/".into(),
-            status: QueueItemStatus::new(&src),
+            status: QueueItemStatus::new(),
             options: Default::default(),
         };
         let nav = AbsPath::new_unchecked("/tmp/nav");
@@ -349,8 +349,8 @@ mod tests {
     /// Extraction rows are created started, run on the engine, and
     /// finalized by the pump watcher into CompleteOk with the payload
     /// materialized under the given destination.
-    #[test]
-    fn extract_row_runs_to_completion() {
+    #[tokio::test]
+    async fn extract_row_runs_to_completion() {
         let _guard = SERIAL.lock().unwrap();
         GLOBAL::init_test_senders();
         if !std::process::Command::new("tar")
@@ -379,8 +379,7 @@ mod tests {
         let dest = dir.path().join("workdir");
         std::fs::create_dir_all(&dest).unwrap();
         let status =
-            QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), Some(dest.clone()))
-                .expect("engine submission");
+            QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), Some(dest.clone()));
 
         wait_terminal(&status, 30);
         assert_eq!(status.state.load(), QueueItemState::CompleteOk);
@@ -425,15 +424,13 @@ mod tests {
         };
 
         // first extraction lands in <parent>/bundle (all extensions stripped)
-        let status1 = QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), None)
-            .expect("engine submission");
+        let status1 = QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), None);
         wait_terminal(&status1, 30);
         assert_eq!(status1.state.load(), QueueItemState::CompleteOk);
         assert!(dir.path().join("bundle/hello.txt").exists());
 
         // collision claims the next unique suffix (`bundle_1`)
-        let status2 = QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), None)
-            .expect("engine submission");
+        let status2 = QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), None);
         wait_terminal(&status2, 30);
         assert_eq!(status2.state.load(), QueueItemState::CompleteOk);
         assert!(dir.path().join("bundle_1/hello.txt").exists());
@@ -510,7 +507,7 @@ mod tests {
                 kind: "copy".into(),
                 src: vec![AbsPath::new_unchecked(&src_dir)],
                 data: Default::default(),
-                status: QueueItemStatus::new(&src_dir),
+                status: QueueItemStatus::new(),
                 options: Default::default(),
             });
             state.shared.len() - 1
@@ -559,7 +556,7 @@ mod tests {
             kind: kind.into(),
             src: vec![AbsPath::new_unchecked(&src)],
             data: Default::default(),
-            status: QueueItemStatus::new(&src),
+            status: QueueItemStatus::new(),
             options: Default::default(),
         };
 

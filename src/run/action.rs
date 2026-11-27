@@ -1037,13 +1037,13 @@ pub fn fsaction_handler(
                 STACK::cwd()
                     .into_iter()
                     .inspect(|p| {
-                        toast_vec.push(short_display(p));
+                        toast_vec.push(short_display(p, None));
                         cb_vec.push(p.inner());
                     })
                     .collect::<Vec<_>>()
             } else {
                 state.map_selected_to_vec(|_i, s| {
-                    toast_vec.push(short_display(&s.path));
+                    toast_vec.push(short_display(&s.path, s.kind()));
                     cb_vec.push(s.path.inner());
                     s.path.clone()
                 })
@@ -1063,13 +1063,13 @@ pub fn fsaction_handler(
                 STACK::cwd()
                     .into_iter()
                     .inspect(|p| {
-                        toast_vec.push(short_display(p));
+                        toast_vec.push(short_display(p, None));
                         cb_vec.push(p.inner());
                     })
                     .collect::<Vec<_>>()
             } else {
                 state.map_selected_to_vec(|_, s| {
-                    toast_vec.push(short_display(&s.path));
+                    toast_vec.push(short_display(&s.path, s.kind()));
                     cb_vec.push(s.path.inner());
                     s.path.clone()
                 })
@@ -1106,11 +1106,11 @@ pub fn fsaction_handler(
             let items = if state.picker_ui.results.cursor_disabled() {
                 STACK::cwd()
                     .into_iter()
-                    .inspect(|p| toast_vec.push(short_display(p)))
+                    .inspect(|p| toast_vec.push(short_display(p, None)))
                     .collect::<Vec<_>>()
             } else {
                 state.map_selected_to_vec(|_, s| {
-                    toast_vec.push(short_display(&s.path));
+                    toast_vec.push(short_display(&s.path, s.kind()));
                     s.path.clone()
                 })
             };
@@ -1139,13 +1139,13 @@ pub fn fsaction_handler(
             let mut toast_vec = vec![];
             let items = if !state.selections().is_empty() {
                 state.map_selections_to_vec(|_, s| {
-                    toast_vec.push(short_display(&s.path));
+                    toast_vec.push(short_display(&s.path, s.kind()));
                     s.path.clone()
                 })
             } else if state.picker_ui.results.cursor_disabled() {
                 STACK::cwd()
                     .into_iter()
-                    .inspect(|p| toast_vec.push(short_display(p)))
+                    .inspect(|p| toast_vec.push(short_display(p, None)))
                     .collect::<Vec<_>>()
             } else {
                 let (content, index) = state.get_content_and_index();
@@ -1226,7 +1226,7 @@ pub fn fsaction_handler(
                         Span::styled("Trash", Color::Red),
                         Span::raw(format!(
                             " {}?",
-                            short_display(&AbsPath::new_unchecked(&items[0]))
+                            short_display(&AbsPath::new_unchecked(&items[0]), None)
                         )),
                     ])
                 } else {
@@ -1260,14 +1260,18 @@ pub fn fsaction_handler(
                 for path in items {
                     match trash(&path) {
                         Ok(()) => {
-                            TOAST::push(ToastStyle::Success, "Trashed", [short_display(&path)]);
+                            TOAST::push(
+                                ToastStyle::Success,
+                                "Trashed",
+                                [short_display(&path, None)],
+                            );
                         }
                         Err(e) => {
                             log::error!("Failed to trash {}: {e}", path.to_string_lossy());
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Failed to trash",
-                                [short_display(&path)],
+                                [short_display(&path, None)],
                             );
                         }
                     }
@@ -1318,7 +1322,7 @@ pub fn fsaction_handler(
                         Span::styled("Permanently delete", Color::Red),
                         Span::raw(format!(
                             " {}?",
-                            short_display(&AbsPath::new_unchecked(&items[0]))
+                            short_display(&AbsPath::new_unchecked(&items[0]), None)
                         )),
                     ])
                 } else {
@@ -1361,7 +1365,7 @@ pub fn fsaction_handler(
                     TOAST::PERSIST.push(
                         ToastStyle::Info,
                         "Deleting",
-                        items.iter().map(|p| short_display(p)),
+                        items.iter().map(|p| short_display(p, None)),
                     );
                 }
 
@@ -1374,20 +1378,24 @@ pub fn fsaction_handler(
 
                     match result {
                         Ok(()) => {
-                            TOAST::push(ToastStyle::Success, "Deleted", [short_display(&path)]);
+                            TOAST::push(
+                                ToastStyle::Success,
+                                "Deleted",
+                                [short_display(&path, None)],
+                            );
                         }
                         Err(e) => {
                             log::error!("Failed to delete {}: {e}", path.to_string_lossy());
                             TOAST::push(
                                 ToastStyle::Error,
                                 "Failed to delete",
-                                [short_display(&path)],
+                                [short_display(&path, None)],
                             );
                         }
                     }
 
                     if big_delete {
-                        TOAST::pop("Deleting", &short_display(&path));
+                        TOAST::pop("Deleting", &short_display(&path, None));
                     }
                 }
             });
@@ -1418,7 +1426,7 @@ pub fn fsaction_handler(
             let path = resolve_target(state, true)
                 .or_else(STACK::cwd)
                 .unwrap_or_else(STACK::_cwd);
-            TOAST::push(ToastStyle::Normal, "Revealed", [short_display(&path)]);
+            TOAST::push(ToastStyle::Normal, "Revealed", [short_display(&path, None)]);
             TASKS::spawn("reveal", async move {
                 reveal(&path)._elog();
             });
@@ -1508,11 +1516,11 @@ pub fn fsaction_handler(
                         let items = if state.picker_ui.results.cursor_disabled() {
                             STACK::cwd()
                                 .into_iter()
-                                .inspect(|p| toast_vec.push(short_display(p)))
+                                .inspect(|p| toast_vec.push(short_display(p, None)))
                                 .collect::<Vec<_>>()
                         } else {
                             state.map_selected_to_vec(|_, s| {
-                                toast_vec.push(short_display(&s.path));
+                                toast_vec.push(short_display(&s.path, s.kind()));
                                 s.path.clone()
                             })
                         };
@@ -1540,7 +1548,7 @@ pub fn fsaction_handler(
                 }
                 let targets = ctx.resolve_targets(action);
                 let displays: Vec<Span<'static>> =
-                    targets.iter().map(|p| short_display(p)).collect();
+                    targets.iter().map(|p| short_display(p, None)).collect();
                 match action.strategy {
                     MenuStrategy::QueueBatch(n) => {
                         let n = n.max(1);
@@ -2157,7 +2165,7 @@ fn handle_db_record_removal(
                 Span::styled("Remove", Color::LightRed),
                 Span::raw(format!(
                     " {} from {remove_from}?",
-                    short_display(&AbsPath::new_unchecked(&items[0]))
+                    short_display(&AbsPath::new_unchecked(&items[0]), None)
                 )),
             ]),
             Some(remove_from) => Line::from_iter([

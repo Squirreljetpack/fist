@@ -104,7 +104,11 @@ fn tick(
                 finalize(item, QueueItemState::CompleteOk, String::new(), |item| {
                     maybe_bump_dest(item);
                     if let Some(first) = item.src.first() {
-                        TOAST::push(ToastStyle::Success, "Complete", [short_display(first)]);
+                        TOAST::push(
+                            ToastStyle::Success,
+                            "Complete",
+                            [short_display(first, None)],
+                        );
                     }
                 })
             }
@@ -120,7 +124,7 @@ fn tick(
                 });
                 finalize(item, QueueItemState::CompleteErr, why.clone(), |item| {
                     if let Some(first) = item.src.first() {
-                        TOAST::push(ToastStyle::Error, "Failed", [short_display(first)]);
+                        TOAST::push(ToastStyle::Error, "Failed", [short_display(first, None)]);
                     }
                     TOAST::notice(ToastStyle::Error, why);
                 });
@@ -165,7 +169,7 @@ fn discover(
             if item.kind == "extract"
                 && let Some(first) = item.src.first()
             {
-                TOAST::PERSIST.push(ToastStyle::Info, "Extracting", [short_display(first)]);
+                TOAST::PERSIST.push(ToastStyle::Info, "Extracting", [short_display(first, None)]);
             }
             seen.insert(id, item.clone());
         }
@@ -180,9 +184,7 @@ fn mirror(
         .progress
         .store(percent_u8(snap), std::sync::atomic::Ordering::Relaxed);
     if snap.total_bytes > 0 {
-        status
-            .size
-            .store(snap.total_bytes, std::sync::atomic::Ordering::Relaxed);
+        status.set_size(Some(snap.total_bytes));
     }
 }
 
@@ -214,7 +216,7 @@ fn finalize(
         }
         // retire the persistent toast pushed when entering the archive
         if let Some(first) = item.src.first() {
-            TOAST::pop("Extracting", &short_display(first));
+            TOAST::pop("Extracting", &short_display(first, None));
         }
     }
 }

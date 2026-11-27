@@ -219,8 +219,8 @@ impl TaskManager {
             Some(queued_path) => {
                 let _ = self.sender.send(QueueMessage::Process(queued_path));
             }
-            // the walk owns the subtree, so the trie has nothing to schedule —
-            // but a file under it still needs its own entry
+            // the file sizes are not stored under trie jobs
+            // but a specifically added file needs its own entry
             None => {
                 state.classifying += 1;
                 let _ = self.sender.send(QueueMessage::Classify(path));
@@ -247,7 +247,8 @@ impl TaskManager {
     }
 
     /// Size a path whose subtree an in-flight walk owns. A file is cached here
-    /// because the walk records only totals; a directory is already summed.
+    /// because the walk records only totals, a directory that gets here
+    //// is already covered.
     fn classified(
         &self,
         path: &Path,

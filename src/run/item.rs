@@ -537,15 +537,39 @@ impl PathItem {
     }
 }
 
-pub fn short_display(path: &Path) -> Span<'static> {
+/// One-path display for toasts and prompts: the basename, tinted by entry kind.
+///
+/// Pass the picker's cached [`PathItem::kind`] where the path came from a
+/// listing. `None` probes the kind of a path on a **local** mount only: a stat
+/// on a non-local mount can block for seconds, so such a path renders uncolored
+/// instead.
+pub fn short_display(
+    path: &Path,
+    kind: impl Into<Option<EntryKind>>,
+) -> Span<'static> {
     let text = path.basename();
-    if path.is_symlink() {
-        Span::styled(text, Color::LightCyan)
-    } else if path.is_dir() {
-        Span::styled(text, Color::LightBlue)
-    } else {
-        Span::styled(text, Color::White)
+    let color = match kind.into().or_else(|| local_kind(path)) {
+        Some(kind) if kind.is_symlink() => Color::LightCyan,
+        Some(kind) if kind.is_dir() => Color::LightBlue,
+        _ => Color::White,
+    };
+    Span::styled(text, color)
+}
+
+/// [`EntryKind`] from one `lstat`, without following a symlink target (the
+/// target may live on another mount). `None` for a path on a non-local mount,
+/// which is never stat'ed.
+fn local_kind(path: &Path) -> Option<EntryKind> {
+    let non_local =
+        crate::mount::sys::with_cached_mount_table(|mounts| mounts.non_local_mount(path).is_some());
+    if non_local {
+        return None;
     }
+    Some(match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => EntryKind::SymlinkToFile,
+        Ok(meta) if meta.is_dir() => EntryKind::Dir,
+        _ => EntryKind::File,
+    })
 }
 
 /// The clean path shown in the UI and scored by the matcher, before

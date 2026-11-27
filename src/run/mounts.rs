@@ -272,7 +272,10 @@ fn mount_and_enter(
         Ok(None) => {}
         Err(err) => TOAST::notice(
             ToastStyle::Error,
-            format!("Failed to mount {}: {err}", short_display(path).content),
+            format!(
+                "Failed to mount {}: {err}",
+                short_display(path, None).content
+            ),
         ),
     }
 }
@@ -320,7 +323,7 @@ pub(crate) fn advance_file_mount(
         } else {
             TOAST::notice(
                 ToastStyle::Info,
-                format!("Already mounting {}", short_display(path).content),
+                format!("Already mounting {}", short_display(path, None).content),
             );
         }
         return true;
@@ -353,7 +356,7 @@ pub(crate) fn advance_file_mount(
         record_source();
         TOAST::notice(
             ToastStyle::Info,
-            format!("Remounting: {}", short_display(path).content),
+            format!("Remounting: {}", short_display(path, None).content),
         );
         mount_and_enter(state, strategy, path);
         return true;
@@ -376,7 +379,7 @@ fn row_prompt_label(row: &mount::MountRow) -> String {
         return row.name.clone();
     }
     let path = row.dest.as_deref().unwrap_or(row.source.as_path());
-    short_display(path).content.into_owned()
+    short_display(path, None).content.into_owned()
 }
 
 /// Unmount (or remove if dead) the selected/highlighted mount rows: `Trash`
