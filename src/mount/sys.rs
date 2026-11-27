@@ -153,7 +153,7 @@ pub fn cached_mount_table() -> MountTable {
     table
 }
 
-/// Serve `table` from [`cached_mount_table`] from now on.
+/// Cache `table` for subsequent reads through [`cached_mount_table`].
 pub fn update_cached_mount_table(table: MountTable) {
     *cache_lock() = Some((Instant::now(), table));
 }

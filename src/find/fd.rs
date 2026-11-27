@@ -201,8 +201,7 @@ pub fn build_fd_args(
     ret
 }
 
-/// autoenable hidden for patterns beginning with .
-/// hidden is not auto-enabled for the escaped prefix \. because it's plausible that's used to search for non-hidden extensions
+/// Whether the last query argument opts into hidden files with a leading `.`.
 pub fn last_query_starts_with_dot(paths: &[OsString]) -> bool {
     paths.last().and_then(|s| s.to_str()).is_some_and(|s| {
         let mut chars = s.chars();

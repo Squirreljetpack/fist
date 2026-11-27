@@ -337,10 +337,10 @@ impl Overlay<FsAction, PathItem, ()> for MenuOverlay {
         }
 
         // help is available even while a prompt is open; opening it closes
-        // the menu (the pager is requested by re-queued help)
+        // the menu and requests the pager directly
         if let Action::Custom(FsAction::Help) = action {
             let guidance = self.action_guidance();
-            crate::run::register::request_menu_help(guidance);
+            crate::run::register::request_menu_help(guidance, state);
             return OverlayEffect::Disable;
         }
 

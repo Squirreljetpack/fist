@@ -818,10 +818,13 @@ impl Overlay<FsAction, PathItem, ()> for OptionsOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        _state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, ()>,
     ) -> OverlayEffect {
         if let Action::Custom(FsAction::Help) = action {
-            crate::run::register::request_overlay_help(crate::run::register::OverlayHelp::Options);
+            crate::run::register::request_overlay_help(
+                crate::run::register::OverlayHelp::Options,
+                state,
+            );
             return OverlayEffect::Disable;
         }
         self.handle_action_nav(action)

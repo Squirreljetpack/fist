@@ -705,13 +705,14 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        _state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, ()>,
     ) -> OverlayEffect {
         if self.item_options.is_active() {
             if let ItemOptionsEffect::Help = self.item_options.handle_action(action) {
                 self.suspending = true;
                 crate::run::register::request_overlay_help(
                     crate::run::register::OverlayHelp::ItemOptions,
+                    state,
                 );
                 return OverlayEffect::Disable;
             }
@@ -719,7 +720,10 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
         }
         if let Action::Custom(FsAction::Help) = action {
             self.suspending = true;
-            crate::run::register::request_overlay_help(crate::run::register::OverlayHelp::Queue);
+            crate::run::register::request_overlay_help(
+                crate::run::register::OverlayHelp::Queue,
+                state,
+            );
             return OverlayEffect::Disable;
         }
         if self.state.editing.is_none()

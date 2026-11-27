@@ -178,23 +178,11 @@ fn format_mount_state(state: MountState) -> Text<'static> {
     Text::from(Span::styled(glyph, color))
 }
 
-/// Column 2 display: the sort value (mtime/atime/size) when hard-sorted with
-/// an empty tail, else the tail text.
+/// Whether column 2 shows sort metadata instead of the injected tail.
 ///
-/// The metadata override is skipped while a fresh sort override is hiding it
-/// ([`HideMetadata`], stored by [`crate::run::reload::fs_reload`] and the
-/// start initializer when the pane's sort matches its configured `default_sort`,
-/// and consumed by `ReSort`): the pane renders the plain tail until the first
-/// explicit re-sort.
-///
-/// mtime/atime values live on the item ([`PathItem::value`], `None` →
-/// blank). Size is deliberately NOT stored on the item — the
-/// sort reads the [`fist_size::DirSizeCache`] directly, so the display must
-/// too ([`sort::size_of`]): `None` = dir not computed yet → blank; `Some(0)`
-/// = genuinely empty file/dir → "0 B".
-/// Whether the second column is showing sort metadata instead of its filter
-/// text. In that state the displayed cell is not the injected tail, so it must
-/// not receive match highlights.
+/// [`HideMetadata`] keeps the tail visible until an explicit re-sort. Size
+/// metadata comes from [`sort::size_of`]: `None` renders blank and `Some(0)`
+/// renders `"0 B"`.
 fn tail_shows_metadata(item: &PathItem) -> bool {
     let order = sort::get_sort().order;
     matches!(

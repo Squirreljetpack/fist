@@ -54,11 +54,7 @@ use crate::{
 use fist_types::filters::SortOrder;
 use matchmaker::nucleo::{Color, Line, Span, Style};
 
-/// Whether the current mounts-pane visit already reported an empty registry:
-/// the pane repopulates every couple of seconds while current, so an unguarded
-/// toast would never leave the screen. Process-wide rather than thread-local
-/// because populate runs on a blocking worker while the pane entry resets it on
-/// the render thread.
+/// Process-wide guard for the empty-registry toast during a mounts-pane visit.
 static MOUNTS_EMPTY_TOASTED: AtomicBool = AtomicBool::new(false);
 
 /// Clear the empty-registry toast guard, so the next populate reports an empty

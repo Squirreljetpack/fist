@@ -1745,21 +1745,15 @@ pub fn fsaction_handler(
         // ------------------------------------------------------
         // Execute/Accept
         FsAction::Help => {
-            // an overlay's help request carries its document through STORE:
-            // the overlay closed itself and re-queued this action
-            if let Some(document) = STORE::take::<crate::run::register::OverlayHelp>() {
-                state.discriminant_payload = Some(document.discriminant());
-                state.set_interrupt(Interrupt::Execute, String::new());
-                return;
-            }
-            if in_mounts_pane() {
+            // Overlays request help on their own state; this arm handles Help
+            // from the main action stream.
+            let mode = if in_mounts_pane() {
                 // the pane's own document: no overlay to reopen afterwards
-                state.discriminant_payload =
-                    Some(crate::run::register::OverlayHelp::Mount.discriminant());
-                state.set_interrupt(Interrupt::Execute, String::new());
-                return;
-            }
-            state.discriminant_payload = Some(ExecutionMode::Help.discriminant());
+                ExecutionMode::HelpMount
+            } else {
+                ExecutionMode::Help
+            };
+            state.discriminant_payload = Some(mode.discriminant());
             state.set_interrupt(Interrupt::Execute, String::new());
         }
         FsAction::Lessfilter {

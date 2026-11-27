@@ -4,10 +4,10 @@
 //! help (the [`matchmaker::HelpFactory`] built in `start`). While an overlay
 //! is focused it instead pages that overlay's authored document from
 //! `assets/help`, with the bind column of every markdown table filled from
-//! the live resolved keybinds ([`fill_bind_column`]). The document is chosen
-//! through `state.discriminant_payload` ([`OverlayHelp`]), the same channel
-//! [`ExecutionMode`] uses, so the pager opens through the usual execute
-//! interrupt (terminal suspended, then restored).
+//! the live resolved keybinds ([`fill_bind_column`]). The document is selected
+//! by an [`ExecutionMode`] discriminant in `state.discriminant_payload`, so the
+//! pager opens through the usual execute interrupt (terminal suspended, then
+//! restored).
 
 use std::{io::Cursor, sync::Arc};
 
@@ -25,6 +25,7 @@ use matchmaker::{
 use ratatui::style::{Color, Style};
 
 use crate::{
+    aliases::MMState,
     run::{
         FsAction, FsPane,
         register::ExecutionMode,
@@ -33,28 +34,35 @@ use crate::{
     ui::OverlayId,
 };
 
-/// Overlay help documents, addressed through `state.discriminant_payload`.
+/// Overlay help documents. Their [`ExecutionMode`] discriminants select which
+/// authored document the help interrupt handler pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverlayHelp {
-    Menu = 10,
-    Queue = 11,
-    Options = 12,
-    Mount = 13,
-    ItemOptions = 14,
+    Menu,
+    Queue,
+    Options,
+    Mount,
+    ItemOptions,
 }
 
 impl OverlayHelp {
-    pub fn discriminant(self) -> u8 {
-        self as u8
+    fn execution_mode(self) -> ExecutionMode {
+        match self {
+            Self::Menu => ExecutionMode::HelpMenu,
+            Self::Queue => ExecutionMode::HelpQueue,
+            Self::Options => ExecutionMode::HelpOptions,
+            Self::Mount => ExecutionMode::HelpMount,
+            Self::ItemOptions => ExecutionMode::HelpItemOptions,
+        }
     }
 
-    fn from_discriminant(discriminant: u8) -> Option<Self> {
-        match discriminant {
-            10 => Some(Self::Menu),
-            11 => Some(Self::Queue),
-            12 => Some(Self::Options),
-            13 => Some(Self::Mount),
-            14 => Some(Self::ItemOptions),
+    fn from_execution_mode(mode: ExecutionMode) -> Option<Self> {
+        match mode {
+            ExecutionMode::HelpMenu => Some(Self::Menu),
+            ExecutionMode::HelpQueue => Some(Self::Queue),
+            ExecutionMode::HelpOptions => Some(Self::Options),
+            ExecutionMode::HelpMount => Some(Self::Mount),
+            ExecutionMode::HelpItemOptions => Some(Self::ItemOptions),
             _ => None,
         }
     }
@@ -87,21 +95,33 @@ impl OverlayHelp {
 #[derive(Debug, Clone)]
 pub struct MenuActionHelp(pub Vec<(String, String)>);
 
-/// Open this overlay's help document: the focused overlay closes and the
-/// pager is requested through the main help interrupt (an overlay's own
-/// action stream never reaches the interrupt handler).
-pub fn request_overlay_help(document: OverlayHelp) {
-    request_overlay_help_with(document, None);
+/// Request an overlay's help document on `state`.
+///
+/// Sets the document discriminant, raises `Interrupt::Execute`, and leaves
+/// overlay closure to the caller.
+pub fn request_overlay_help(
+    document: OverlayHelp,
+    state: &mut MMState<'_>,
+) {
+    request_overlay_help_with(document, None, state);
 }
 
-/// Open the menu help with the visible custom actions' guidance appended.
-pub fn request_menu_help(actions: Vec<(String, String)>) {
-    request_overlay_help_with(OverlayHelp::Menu, Some(actions));
+/// Request menu help with the visible custom actions' guidance appended.
+///
+/// Guidance passes through [`STORE`]; the pager request is set on `state`.
+pub fn request_menu_help(
+    actions: Vec<(String, String)>,
+    state: &mut MMState<'_>,
+) {
+    request_overlay_help_with(OverlayHelp::Menu, Some(actions), state);
 }
 
+/// Raise the help interrupt on `state`, passing menu guidance through
+/// [`STORE`] when present.
 fn request_overlay_help_with(
     document: OverlayHelp,
     menu_help: Option<Vec<(String, String)>>,
+    state: &mut MMState<'_>,
 ) {
     match menu_help {
         Some(actions) => STORE::set(MenuActionHelp(actions)),
@@ -109,10 +129,11 @@ fn request_overlay_help_with(
             STORE::take::<MenuActionHelp>();
         }
     }
-    STORE::set(document);
-    GLOBAL::send_action(crate::run::FsAction::Help);
+    state.discriminant_payload = Some(document.execution_mode().discriminant());
+    state.set_interrupt(Interrupt::Execute, String::new());
 }
 
+/// Claim the help discriminants on `Interrupt::Execute`.
 pub(super) fn register_help_handler(
     mm: &mut crate::run::FsMatchmaker,
     help_factory: HelpFactory,
@@ -124,7 +145,10 @@ pub(super) fn register_help_handler(
             return;
         };
 
-        if payload == ExecutionMode::Help.discriminant() {
+        let Some(mode) = ExecutionMode::from_discriminant_for_help(payload) else {
+            return;
+        };
+        if mode == ExecutionMode::Help {
             state.discriminant_payload = None;
             state.clear_interrupt();
 
@@ -146,7 +170,7 @@ pub(super) fn register_help_handler(
             return;
         }
 
-        let Some(document) = OverlayHelp::from_discriminant(payload) else {
+        let Some(document) = OverlayHelp::from_execution_mode(mode) else {
             return;
         };
         state.discriminant_payload = None;
@@ -306,12 +330,8 @@ fn keys_or_unbound(
     }
 }
 
-/// Replace the bind column of every markdown table in `doc` with the
-/// trigger(s) whose resolved action list is exactly the action named in the
-/// first column; unbound actions (and rows whose first cell does not parse
-/// as an [`Action`]) stay empty. The table is re-rendered with comfy-table,
-/// so the authored file only needs `| action | bind | description |` rows
-/// with empty bind cells.
+/// Fill markdown table bind cells in `doc` from resolved triggers for each
+/// action. Unbound actions keep an empty bind cell.
 fn fill_bind_column(
     doc: &str,
     binds: &ResolvedBindMap<crate::run::FsAction>,

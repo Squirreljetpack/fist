@@ -27,8 +27,8 @@ pub enum ExecutionMode {
     Tty = 3,
     Detached = 4,
     Silent = 5,
-    /// Marker discriminant for in-app keybind help ([`crate::run::FsAction::Help`]).
-    /// Claimed by the help interrupt handler before the execute handler runs.
+    /// Generated keybind help ([`crate::run::FsAction::Help`]), handled by the
+    /// help interrupt handler along with the document variants below.
     Help = 6,
     MenuAction = 7,
     LuaCommand = 8,
@@ -44,11 +44,30 @@ pub enum ExecutionMode {
     /// Run a custom mount or unmount command in the foreground terminal while
     /// the TUI is suspended.
     CustomMount = 13,
+    /// Authored help documents, consumed only by the help interrupt handler.
+    HelpMenu = 14,
+    HelpQueue = 15,
+    HelpOptions = 16,
+    HelpMount = 17,
+    HelpItemOptions = 18,
 }
 
 impl ExecutionMode {
     pub fn discriminant(self) -> u8 {
         self as u8
+    }
+
+    /// Resolve `d` to a help mode.
+    pub fn from_discriminant_for_help(d: u8) -> Option<Self> {
+        match d {
+            6 => Some(Self::Help),
+            14 => Some(Self::HelpMenu),
+            15 => Some(Self::HelpQueue),
+            16 => Some(Self::HelpOptions),
+            17 => Some(Self::HelpMount),
+            18 => Some(Self::HelpItemOptions),
+            _ => None,
+        }
     }
 
     pub fn from_discriminant_for_execute(d: u8) -> Option<Self> {
@@ -266,6 +285,11 @@ pub(super) fn build_exec_command(
         | ExecutionMode::MenuActionWait
         | ExecutionMode::LuaCommandPaged
         | ExecutionMode::Help
+        | ExecutionMode::HelpMenu
+        | ExecutionMode::HelpQueue
+        | ExecutionMode::HelpOptions
+        | ExecutionMode::HelpMount
+        | ExecutionMode::HelpItemOptions
         | ExecutionMode::CustomMount => {
             return None;
         }
