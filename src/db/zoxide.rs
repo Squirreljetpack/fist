@@ -109,6 +109,18 @@ pub fn normalize_pattern(pattern: &str) -> String {
     out
 }
 
+/// fist's scratch root (`<tmp>/fist`) holds per-process preview and cache
+/// files. Those paths are transient, so they are kept out of history even
+/// when the user customizes `history.exclude`.
+pub fn tmp_excludes() -> Vec<String> {
+    let root = std::env::temp_dir().join(crate::cli::paths::BINARY_FULL);
+    let root = root
+        .to_string_lossy()
+        .trim_end_matches(|c| c == '/' || c == '\\')
+        .to_owned();
+    vec![root.clone(), format!("{root}/**")]
+}
+
 /// Compiles exclude patterns into a single matcher. Patterns are normalized
 /// with [`normalize_pattern`]; invalid patterns are logged and skipped.
 pub fn compile_exclude(patterns: &[String]) -> Option<std::sync::Arc<globset::GlobSet>> {
@@ -622,6 +634,19 @@ mod tests {
 
         assert!(!is_excluded(None, Path::new("/anything")));
         assert!(matcher(&[]).is_none());
+    }
+
+    #[test]
+    fn test_tmp_excludes_scratch_paths() {
+        let root = std::env::temp_dir().join(crate::cli::paths::BINARY_FULL);
+        let root = root.canonicalize().unwrap_or(root);
+        let m = matcher(&tmp_excludes()).expect("matcher");
+
+        assert!(is_excluded(Some(&m), &root.join("unzip/archive/file")));
+        assert!(!is_excluded(
+            Some(&m),
+            &root.with_file_name("not-fist").join("file")
+        ));
     }
 
     #[test]

@@ -40,9 +40,11 @@ impl Pool {
     pub async fn new_from_cfg(cfg: &crate::config::Config) -> Result<Self, DbError> {
         let path = cfg.db_path();
         let existed = path.exists();
+        let mut excludes = cfg.history.exclude.clone();
+        excludes.extend(super::zoxide::tmp_excludes());
         let pool = Pool::new(&path, cfg.history.lambda)
             .await?
-            .with_exclude(super::zoxide::compile_exclude(&cfg.history.exclude));
+            .with_exclude(super::zoxide::compile_exclude(&excludes));
 
         // Seed default directories only if this is a fresh database
         if !existed {
