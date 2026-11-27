@@ -111,13 +111,14 @@ impl MenuItem {
     ) -> Result<(), &'static str> {
         match self {
             MenuItem::Extract => {
-                if snapshot.selected.is_empty()
+                let supported = |p: &AbsPath| crate::unzip::supported(p.as_path());
+                let all_selected_supported =
+                    !snapshot.selected.is_empty() && snapshot.selected.iter().all(supported);
+                let cursor_supported = snapshot.selected.is_empty()
                     && !snapshot.cursor_disabled
-                    && snapshot
-                        .cursor
-                        .as_ref()
-                        .is_some_and(|p| crate::unzip::supported(p.as_path()))
-                {
+                    && snapshot.cursor.as_ref().is_some_and(supported);
+
+                if all_selected_supported || cursor_supported {
                     Ok(())
                 } else {
                     Err("Not a supported archive")
@@ -146,6 +147,8 @@ impl MenuItem {
         &self,
         path: AbsPath,
         targets: Vec<AbsPath>,
+        has_selection: bool,
+        print_flavor: bool,
     ) -> MenuOutcome {
         match self {
             MenuItem::New => MenuOutcome::Prompt(MenuPrompt::new(PromptKind::New)),
@@ -205,7 +208,24 @@ impl MenuItem {
                 GLOBAL::send_action(FsAction::Reveal);
                 MenuOutcome::Close
             }
-            MenuItem::Extract => MenuOutcome::Prompt(extract_prompt_for(&path)),
+            MenuItem::Extract => {
+                if print_flavor {
+                    TOAST::push(
+                        ToastStyle::Normal,
+                        "Queued extract",
+                        targets.iter().map(|p| short_display(p)),
+                    );
+                    QUEUE::enqueue("extract".into(), targets);
+                    MenuOutcome::Close
+                } else if has_selection {
+                    for target in targets {
+                        QUEUE::start_extract(target, None);
+                    }
+                    MenuOutcome::Close
+                } else {
+                    MenuOutcome::Prompt(extract_prompt_for(&path))
+                }
+            }
             MenuItem::Unmount => {
                 if let Some(mount_point) = crate::mount::unmountable(path.as_path()) {
                     GLOBAL::send_action(FsAction::Unmount(mount_point));
@@ -445,5 +465,58 @@ mod tests {
             unique.len(),
             "duplicate aliases in {aliases:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn extract_action_starts_for_selections_queues_on_print_and_prompts_for_cursor() {
+        GLOBAL::init_test_senders();
+        let dir = tempfile::tempdir().unwrap();
+        let a = AbsPath::new_unchecked(dir.path().join("first.tar.gz"));
+        let b = AbsPath::new_unchecked(dir.path().join("second.zip"));
+
+        let prompt_outcome = MenuItem::Extract.action(a.clone(), vec![a.clone()], false, false);
+        assert!(matches!(prompt_outcome, MenuOutcome::Prompt(_)));
+
+        // Alt-Enter (print_flavor = true) queues pending rows without prompting
+        let queued_outcome =
+            MenuItem::Extract.action(a.clone(), vec![a.clone(), b.clone()], true, true);
+        assert!(matches!(queued_outcome, MenuOutcome::Close));
+        {
+            let mut state = crate::run::queue::QUEUE_STATE.lock().unwrap();
+            let queued: Vec<_> = state
+                .shared
+                .iter()
+                .filter(|i| {
+                    i.kind == "extract"
+                        && (i.src == vec![a.clone()] || i.src == vec![b.clone()])
+                        && i.status.state.is_pending()
+                })
+                .collect();
+            assert_eq!(queued.len(), 2);
+            state.shared.retain(|i| {
+                !(i.kind == "extract" && (i.src == vec![a.clone()] || i.src == vec![b.clone()]))
+            });
+        }
+
+        // Normal accept with selections starts extraction rows immediately
+        let started_outcome =
+            MenuItem::Extract.action(a.clone(), vec![a.clone(), b.clone()], true, false);
+        assert!(matches!(started_outcome, MenuOutcome::Close));
+        {
+            let mut state = crate::run::queue::QUEUE_STATE.lock().unwrap();
+            let started: Vec<_> = state
+                .shared
+                .iter()
+                .filter(|i| {
+                    i.kind == "extract"
+                        && (i.src == vec![a.clone()] || i.src == vec![b.clone()])
+                        && !i.status.state.is_pending()
+                })
+                .collect();
+            assert_eq!(started.len(), 2);
+            state.shared.retain(|i| {
+                !(i.kind == "extract" && (i.src == vec![a.clone()] || i.src == vec![b.clone()]))
+            });
+        }
     }
 }

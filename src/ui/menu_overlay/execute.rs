@@ -165,6 +165,7 @@ impl MenuOverlay {
     pub fn accept(
         &mut self,
         state: &mut MMState<'_, PathItem, RenderCtx>,
+        print_flavor: bool,
     ) -> OverlayEffect {
         let Some(worker) = self.worker.as_ref() else {
             return OverlayEffect::Disable;
@@ -172,8 +173,11 @@ impl MenuOverlay {
         let Some((_, entry)) = worker.get_nth_indexed(self.results.index()) else {
             return OverlayEffect::Disable;
         };
+        if print_flavor && !matches!(entry.item, MenuItem::Extract) {
+            return OverlayEffect::None;
+        }
         let item = entry.item.clone();
-        self.execute(item, state)
+        self.execute(item, state, print_flavor)
     }
 
     /// Run `item` on the current target, opening a prompt when the item
@@ -182,6 +186,7 @@ impl MenuOverlay {
         &mut self,
         item: MenuItem,
         state: &mut MMState<'_, PathItem, RenderCtx>,
+        print_flavor: bool,
     ) -> OverlayEffect {
         let snapshot = MenuSnapshot::capture(state);
         if let MenuItem::Custom { action, .. } = item {
@@ -195,7 +200,7 @@ impl MenuOverlay {
         }
         match item {
             MenuItem::OpenWith => open_with(snapshot, state),
-            item => self.run_action(item, snapshot, state),
+            item => self.run_action(item, snapshot, state, print_flavor),
         }
     }
 
@@ -205,9 +210,11 @@ impl MenuOverlay {
         item: MenuItem,
         snapshot: MenuSnapshot,
         state: &mut MMState<'_, PathItem, RenderCtx>,
+        print_flavor: bool,
     ) -> OverlayEffect {
+        let has_selection = !snapshot.selected.is_empty();
         let (path, targets) = snapshot_targets(snapshot);
-        match item.action(path, targets) {
+        match item.action(path, targets, has_selection, print_flavor) {
             MenuOutcome::Prompt(prompt) => {
                 self.set_prompt(prompt, state);
                 OverlayEffect::None
@@ -531,12 +538,21 @@ impl MenuOverlay {
                 let dest = AbsPath::new_unchecked(Path::new(&input).abs(active.paths.parent));
                 let label = short_display(&source);
 
-                TASKS::spawn("extract", async move {
-                    if let Err(e) = crate::unzip::extract_to(&source, dest.as_path()) {
-                        log::error!("Failed to extract {}: {e}", source.to_string_lossy());
-                        TOAST::push(ToastStyle::Error, "Failed to extract", [label]);
-                    }
-                });
+                if print_flavor {
+                    TOAST::push(ToastStyle::Normal, "Queued extract", [label]);
+                    QUEUE::enqueue_with_data(
+                        "extract".into(),
+                        source,
+                        dest.inner().into_os_string(),
+                    );
+                } else {
+                    TASKS::spawn("extract", async move {
+                        if let Err(e) = crate::unzip::extract_to(&source, dest.as_path()) {
+                            log::error!("Failed to extract {}: {e}", source.to_string_lossy());
+                            TOAST::push(ToastStyle::Error, "Failed to extract", [label]);
+                        }
+                    });
+                }
             }
             PromptKind::SetAlias => {
                 let path = active.paths.target;

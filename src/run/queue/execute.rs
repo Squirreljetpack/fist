@@ -42,11 +42,14 @@ pub fn perform(
     item.status.state.store(QueueItemState::Started);
 
     match item.kind.as_str() {
-        // extraction rows never go through dispatch: [`QUEUE::start_extract`]
-        // submits them directly
         "extract" => {
-            log::error!("extract row reached perform; this is a bug: {item:?}");
-            item.status.state.store(QueueItemState::CompleteErr);
+            let Some(source) = item.src.first().cloned() else {
+                log::error!("extract row has no source: {item:?}");
+                item.status.state.store(QueueItemState::CompleteErr);
+                return;
+            };
+            let dest = (!item.data.is_empty()).then(|| PathBuf::from(&item.data));
+            super::spawn_extract_submit(source, dest, nav, item.status);
         }
         "symlink" => {
             // dispatch already resolved the destination into `data`, same
@@ -375,13 +378,116 @@ mod tests {
 
         let dest = dir.path().join("workdir");
         std::fs::create_dir_all(&dest).unwrap();
-        let status = QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), dest.clone())
-            .expect("engine submission");
+        let status =
+            QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), Some(dest.clone()))
+                .expect("engine submission");
 
         wait_terminal(&status, 30);
         assert_eq!(status.state.load(), QueueItemState::CompleteOk);
         assert!(dest.join("hello.txt").exists());
         assert!(dest.join("nested/data.txt").exists());
+    }
+
+    fn create_tar_gz(
+        dir: &Path,
+        archive_name: &str,
+    ) -> Option<PathBuf> {
+        if !std::process::Command::new("tar")
+            .arg("--version")
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            return None;
+        }
+        let src_dir = dir.join("xsrc");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        std::fs::write(src_dir.join("hello.txt"), "hello").unwrap();
+        let archive = dir.join(archive_name);
+        let out = std::process::Command::new("tar")
+            .args(["-czf"])
+            .arg(&archive)
+            .arg("-C")
+            .arg(&src_dir)
+            .args(["."])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "tar fixture failed");
+        Some(archive)
+    }
+
+    #[tokio::test]
+    async fn start_extract_without_dest_uses_extensionless_unique_dir() {
+        let _guard = SERIAL.lock().unwrap();
+        GLOBAL::init_test_senders();
+        let dir = tempdir().unwrap();
+        let Some(archive) = create_tar_gz(dir.path(), "bundle.v1.tar.gz") else {
+            return;
+        };
+
+        // first extraction lands in <parent>/bundle (all extensions stripped)
+        let status1 = QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), None)
+            .expect("engine submission");
+        wait_terminal(&status1, 30);
+        assert_eq!(status1.state.load(), QueueItemState::CompleteOk);
+        assert!(dir.path().join("bundle/hello.txt").exists());
+
+        // collision claims the next unique suffix (`bundle_1`)
+        let status2 = QUEUE::start_extract(AbsPath::new_unchecked(archive.clone()), None)
+            .expect("engine submission");
+        wait_terminal(&status2, 30);
+        assert_eq!(status2.state.load(), QueueItemState::CompleteOk);
+        assert!(dir.path().join("bundle_1/hello.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn queued_extract_dispatches_to_unique_dir() {
+        let _guard = SERIAL.lock().unwrap();
+        GLOBAL::init_test_senders();
+        let dir = tempdir().unwrap();
+        let Some(archive) = create_tar_gz(dir.path(), "queued.tar.gz") else {
+            return;
+        };
+
+        let out_dir = dir.path().join("target_nav");
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let nav = AbsPath::new_unchecked(&out_dir);
+
+        QUEUE::enqueue("extract".into(), vec![AbsPath::new_unchecked(&archive)]);
+        assert_eq!(
+            QUEUE::select(&QueueSelector::Kind("extract".into()), None),
+            SelectorResult::MissingDestination
+        );
+        let SelectorResult::Ready(indices) =
+            QUEUE::select(&QueueSelector::Kind("extract".into()), Some(&nav))
+        else {
+            panic!("queued extract row should be selectable with nav_cwd");
+        };
+        QUEUE::dispatch(indices, Some(nav));
+
+        let watch = QUEUE_STATE
+            .lock()
+            .unwrap()
+            .shared
+            .iter()
+            .find(|i| {
+                i.kind == "extract"
+                    && i.src
+                        .first()
+                        .is_some_and(|p| p.as_os_str() == archive.as_os_str())
+            })
+            .expect("extract row present")
+            .status
+            .clone();
+        wait_terminal(&watch, 30);
+        assert_eq!(watch.state.load(), QueueItemState::CompleteOk);
+        assert!(out_dir.join("queued/hello.txt").exists());
+
+        QUEUE_STATE.lock().unwrap().shared.retain(|i| {
+            !(i.kind == "extract"
+                && i.src
+                    .first()
+                    .is_some_and(|p| p.as_os_str() == archive.as_os_str()))
+        });
     }
 
     /// Exercises the production dispatch path end to end: a pending row in

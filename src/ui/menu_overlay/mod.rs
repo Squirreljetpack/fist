@@ -316,7 +316,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
                     .find(|it| it.data.alias.as_deref() == Some(input.as_str()))
                     .map(|it| it.data.item.clone())
                 {
-                    return self.execute(item, state);
+                    return self.execute(item, state, false);
                 }
             }
             OverlayEffect::None
@@ -346,9 +346,9 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         }
 
         if let Some(active) = self.active_prompt.clone() {
-            // Print("") is the alternative accept for the execute prompt:
-            // detach instead of waiting.
-            if matches!(active.kind, PromptKind::Execute)
+            // Print("") is the alternative accept for execute (detach) and
+            // extract (queue pending instead of starting immediately).
+            if matches!(active.kind, PromptKind::Execute | PromptKind::Extract)
                 && matches!(action, Action::Print(s) if s.is_empty())
             {
                 return self.on_prompt_accept(active, true);
@@ -383,7 +383,8 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
                     self.results.cursor_next();
                 }
             }
-            Action::Accept => return self.accept(state),
+            Action::Accept => return self.accept(state, false),
+            Action::Print(s) if s.is_empty() => return self.accept(state, true),
             Action::Quit(_) => return OverlayEffect::Disable,
             // the menu toggles closed on its own key; any other bound action
             // is ignored

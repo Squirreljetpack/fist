@@ -20,10 +20,8 @@ lock_prompt = "auto"
 # exclusions = [ "~/.cache", "~/.Trash", "node_modules", "target" ]
 
 [panes.search]
-# Entering the Search pane leaves the query bar unlocked; the query is
-# typed explicitly after the pane opens.
-lock_prompt = "never"
 show_preview = 20
+lock_prompt = "auto"
 preview_layout_index = 1
 
 one_line = true

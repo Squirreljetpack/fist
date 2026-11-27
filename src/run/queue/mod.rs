@@ -16,9 +16,14 @@ pub use pump::{
     PUMP_CONFIG, PumpConfig, ensure_watcher, maybe_bump_dest, scheduler, shutdown, task_log,
 };
 
-use std::{ffi::OsString, path::PathBuf, sync::Mutex};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
 
 use cba::bath::PathExt;
+use cba::blaim::{ClaimPolicy, reserve_dir_all};
 use cba::vecmap::VecMap;
 use matchmaker::nucleo::Span;
 
@@ -27,20 +32,21 @@ use crate::{
     cli::paths::__home,
     run::{
         FsPane,
+        item::short_display,
         state::{MENU_ACTIONS, STACK, TASKS, TOAST, ToastStyle},
     },
     ui::OverlayId,
 };
 
 /// The kind of a queued operation: a builtin (`copy`, `move`, `symlink`,
-/// `none`) or a custom menu-action key.
+/// `extract`, `none`) or a custom menu-action key.
 pub type QueueKind = String;
 
 /// The builtin queue kinds, enqueued one row per path.
-pub const BUILTIN_KINDS: [&str; 4] = ["copy", "move", "symlink", "none"];
+pub const BUILTIN_KINDS: [&str; 5] = ["copy", "move", "symlink", "extract", "none"];
 
 /// The builtin queue kinds that require a destination to execute.
-pub const DEST_KINDS: [&str; 3] = ["copy", "move", "symlink"];
+pub const DEST_KINDS: [&str; 4] = ["copy", "move", "symlink", "extract"];
 
 /// Selector over queued operations used by `ExecuteQueue`/`ClearQueue`.
 /// Parsing is ASCII case-insensitive for the reserved spellings; any other
@@ -248,23 +254,145 @@ pub fn show_queue_variant() -> OverlayId {
     }
 }
 
+/// Reserve `<parent>/<basename_without_extensions>` with the default
+/// unique-suffix claim policy (`foo`, `foo_1`, ...), matching `copy`/`move`.
+/// Defaults `parent` to `source`'s parent when `None`.
+fn reserve_extract_dest(
+    source: &AbsPath,
+    parent: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let Some(prefix) = source.file_prefix().filter(|s| !s.is_empty()) else {
+        return Err(format!("no directory name for {}", source.display()));
+    };
+    let parent = parent
+        .or_else(|| source.parent())
+        .unwrap_or_else(|| Path::new(""));
+    let desired = parent.join(prefix);
+    let claim = reserve_dir_all(&desired, ClaimPolicy::default())
+        .map_err(|e| format!("cannot reserve {}: {e}", desired.display()))?;
+    claim
+        .into_path()
+        .ok_or_else(|| format!("cannot reserve {}", desired.display()))
+}
+
+fn update_row_dest(
+    status: &QueueItemStatus,
+    dest: &Path,
+) {
+    let mut state = QUEUE_STATE.lock().unwrap();
+    if let Some(item) = state
+        .shared
+        .iter_mut()
+        .find(|i| Arc::ptr_eq(&i.status.progress, &status.progress))
+    {
+        item.data = dest.as_os_str().to_owned();
+    }
+}
+
+/// Prepare `dest` (creating it if given, or reserving a unique folder under
+/// `dest_parent` / `source.parent()` matching the archive's extensionless
+/// basename when `None`) and submit the extraction job on the blocking pool.
+pub(super) fn spawn_extract_submit(
+    source: AbsPath,
+    dest: Option<PathBuf>,
+    dest_parent: Option<AbsPath>,
+    task_status: QueueItemStatus,
+) {
+    TASKS::spawn_blocking("queue extract submit", move || {
+        let dest_result = match dest {
+            Some(dest) => std::fs::create_dir_all(&dest)
+                .map(|()| (dest, false))
+                .map_err(|e| e.to_string()),
+            None => reserve_extract_dest(&source, dest_parent.as_deref().map(PathBuf::as_path))
+                .map(|reserved| {
+                    update_row_dest(&task_status, &reserved);
+                    (reserved, true)
+                }),
+        };
+        let (dest, reserved_ours) = match dest_result {
+            Ok(pair) => pair,
+            Err(e) => {
+                log::error!("Extraction dest failed for {}: {e}", source.display());
+                task_status.state.store(QueueItemState::CompleteErr);
+                TOAST::push(
+                    ToastStyle::Error,
+                    "Failed to extract",
+                    [short_display(&source)],
+                );
+                TOAST::notice(ToastStyle::Error, e);
+                return;
+            }
+        };
+
+        let request = fist_copy::JobRequest {
+            kind: fist_copy::JobKind::Extract(fist_copy::ExtractParams),
+            source: source.as_os_str().to_owned().into(),
+            dest: dest.clone(),
+        };
+        match scheduler().submit(request) {
+            Ok(handle) => {
+                task_status.set_task_id(handle.id);
+                ensure_watcher();
+            }
+            Err(e) => {
+                if reserved_ours {
+                    let _ = std::fs::remove_dir(&dest);
+                }
+                log::error!("Extraction submit failed for {}: {e}", source.display());
+                task_status.state.store(QueueItemState::CompleteErr);
+            }
+        }
+    });
+}
+fn remove_pending_single(
+    shared: &mut Vec<QueueItem>,
+    kind: &str,
+    path: &AbsPath,
+) {
+    if let Some(i) = shared.iter().position(|s| {
+        s.src.len() == 1
+            && s.src[0] == *path
+            && s.kind == kind
+            && s.status.state.load() == QueueItemState::Pending
+    }) {
+        shared.remove(i);
+    }
+}
+
 pub struct QUEUE;
 
 impl QUEUE {
     // ------------- insert --------------
 
-    /// Enqueues an extraction of `source` into the pre-allocated skeleton
-    /// workdir `dest` and starts it immediately: extraction rows have no
-    /// pending phase and their destination is internal, so they bypass
-    /// [`QUEUE::enqueue`] and the dispatch-time destination resolution.
+    /// Enqueues an extraction of `source` into `dest` and starts it
+    /// immediately: extraction rows started here have no pending phase, so they
+    /// bypass [`QUEUE::enqueue`] and the dispatch-time destination resolution.
+    /// When `dest` is `None`, extracts into a unique sibling folder named after
+    /// the archive without extensions, reserved with the default suffix policy.
     ///
     /// Returns the row's status handle for out-of-band observation (the id
     /// it carries drives cancellation and the unified watcher), or `None`
     /// when the engine rejected the submission — no row is created.
     pub fn start_extract(
         source: AbsPath,
-        dest: PathBuf,
+        dest: Option<PathBuf>,
     ) -> Option<QueueItemStatus> {
+        let (dest, reserved_ours) = match dest {
+            Some(dest) => {
+                if let Err(e) = std::fs::create_dir_all(&dest) {
+                    log::error!("Extraction dest failed for {}: {e}", source.display());
+                    return None;
+                }
+                (dest, false)
+            }
+            None => match reserve_extract_dest(&source, None) {
+                Ok(reserved) => (reserved, true),
+                Err(e) => {
+                    log::error!("Extraction dest failed for {}: {e}", source.display());
+                    return None;
+                }
+            },
+        };
         let request = fist_copy::JobRequest {
             kind: fist_copy::JobKind::Extract(fist_copy::ExtractParams),
             source: source.as_os_str().to_owned().into(),
@@ -273,6 +401,9 @@ impl QUEUE {
         let handle = match scheduler().submit(request) {
             Ok(handle) => handle,
             Err(e) => {
+                if reserved_ours {
+                    let _ = std::fs::remove_dir(&dest);
+                }
                 log::error!("Extraction submit failed for {}: {e}", source.display());
                 return None;
             }
@@ -307,14 +438,7 @@ impl QUEUE {
         let mut state = QUEUE_STATE.lock().unwrap();
         if BUILTIN_KINDS.contains(&kind.as_str()) {
             for path in paths {
-                if let Some(i) = state.shared.iter().position(|s| {
-                    s.src.len() == 1
-                        && s.src[0] == path
-                        && s.kind == kind
-                        && s.status.state.load() == QueueItemState::Pending
-                }) {
-                    state.shared.remove(i);
-                }
+                remove_pending_single(&mut state.shared, &kind, &path);
                 state.shared.push(QueueItem::new(kind.clone(), path));
             }
         } else {
@@ -326,6 +450,24 @@ impl QUEUE {
                 options: VecMap::new(),
             });
         }
+    }
+
+    /// Enqueue a single builtin row for `path` with explicit destination `data`,
+    /// replacing any pending single-source row of the same source and kind.
+    pub fn enqueue_with_data(
+        kind: QueueKind,
+        path: AbsPath,
+        data: OsString,
+    ) {
+        debug_assert!(
+            BUILTIN_KINDS.contains(&kind.as_str()),
+            "enqueue_with_data expects a builtin queue kind, got {kind:?}"
+        );
+        let mut state = QUEUE_STATE.lock().unwrap();
+        remove_pending_single(&mut state.shared, &kind, &path);
+        let mut item = QueueItem::new(kind, path);
+        item.data = data;
+        state.shared.push(item);
     }
 
     /// Enqueue one row holding every path in `paths` under `kind`, returning
@@ -727,6 +869,19 @@ impl QUEUE {
                         continue;
                     }
                     item.data = dest.into_os_string();
+                } else if item.kind == "extract" {
+                    if item.data.is_empty() {
+                        if nav_cwd.is_none() {
+                            continue; // no nav to resolve against: stays pending
+                        }
+                    } else {
+                        let base = nav_cwd
+                            .as_deref()
+                            .map(PathBuf::as_path)
+                            .or_else(|| item.src.first().and_then(|s| s.parent()))
+                            .unwrap_or_else(|| Path::new(""));
+                        item.data = Path::new(&item.data).abs(base).into_os_string();
+                    }
                 }
                 queue.push(item.clone());
             }
@@ -886,6 +1041,7 @@ mod selector_tests {
         assert!(validate_queue_kind("copy", None).is_ok());
         assert!(validate_queue_kind("move", None).is_ok());
         assert!(validate_queue_kind("symlink", None).is_ok());
+        assert!(validate_queue_kind("extract", None).is_ok());
         assert!(validate_queue_kind("none", None).is_ok());
 
         // Reserved selectors fail

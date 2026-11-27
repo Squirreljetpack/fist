@@ -117,7 +117,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
     }
 
     let dest = reserve_workdir(&source)?;
-    if QUEUE::start_extract(AbsPath::new_unchecked(source.clone()), dest.clone()).is_none() {
+    if QUEUE::start_extract(AbsPath::new_unchecked(source.clone()), Some(dest.clone())).is_none() {
         let _ = std::fs::remove_dir(&dest);
         return Err(MountError::msg("extraction engine is shutting down"));
     }
@@ -223,7 +223,7 @@ pub fn extract_to(
     let dest = dest
         .canonicalize()
         .map_err(|e| format!("cannot resolve {}: {e}", dest.to_string_lossy()))?;
-    if QUEUE::start_extract(AbsPath::new_unchecked(canonical), dest).is_none() {
+    if QUEUE::start_extract(AbsPath::new_unchecked(canonical), Some(dest)).is_none() {
         return Err("extraction engine is shutting down".to_string());
     }
     Ok(())
