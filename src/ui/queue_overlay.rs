@@ -9,7 +9,6 @@ use crate::{
         item::PathItem,
         queue::{
             QUEUE, QUEUE_STATE, QueueItem, QueueItemState, QueueItemStatus, QueueState, QueueView,
-            options::has_specs,
         },
         state::{GLOBAL, STACK, TOAST, ToastStyle},
     },
@@ -78,6 +77,34 @@ impl Default for QueueConfig {
                 bg: Some(Color::Black),
                 ..Default::default()
             },
+        }
+    }
+}
+
+impl QueueConfig {
+    /// Row style for a queue table: the current row keeps its own style, with
+    /// the selection style patched over it when the row is also selected.
+    fn row_style(
+        &self,
+        is_current: bool,
+        is_selected: bool,
+        is_editing: bool,
+    ) -> Style {
+        let base = match (is_current, is_selected) {
+            (true, _) => {
+                if is_editing {
+                    self.editing_row_style
+                } else {
+                    self.current_style
+                }
+            }
+            (false, true) => self.selected_style,
+            (false, false) => self.cell,
+        };
+        if is_current && is_selected {
+            Style::from(base).patch(self.selected_style.into_style_no_submodifiers())
+        } else {
+            base.into()
         }
     }
 }
@@ -744,11 +771,9 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
             let Some(kind) = QUEUE::view_kind(QueueView::Shared, row) else {
                 return OverlayEffect::None;
             };
-            if !has_specs(&kind) {
-                TOAST::notice(ToastStyle::Info, format!("No options for {kind}"));
-                return OverlayEffect::None;
+            if !self.item_options.open(QueueView::Shared, row) {
+                TOAST::notice(ToastStyle::Error, format!("No options for {kind}"));
             }
-            self.item_options.open(QueueView::Shared, row);
             return OverlayEffect::None;
         }
         self.state.handle_action(action)
@@ -803,16 +828,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
                 let is_selected = self.state.selected.contains(&vpos);
                 let is_editing = editing_info.is_some_and(|(r, _)| r == i);
 
-                let mut row_style = self.config.cell;
-                if is_current {
-                    row_style = if editing_info.is_some() {
-                        self.config.editing_row_style
-                    } else {
-                        self.config.current_style
-                    };
-                } else if is_selected {
-                    row_style = self.config.selected_style;
-                }
+                let row_style = self.config.row_style(is_current, is_selected, is_editing);
 
                 let kind = Cell::from(item.kind.clone().pad(1, 1));
                 let path_cell = if is_editing && editing_info.unwrap().1 == 1 {
@@ -1082,16 +1098,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for AppOverlay {
                 let is_selected = self.state.selected.contains(&i);
                 let is_editing = editing_info.is_some_and(|(r, _)| r == i);
 
-                let mut row_style = self.config.cell;
-                if is_current {
-                    row_style = if editing_info.is_some() {
-                        self.config.editing_row_style
-                    } else {
-                        self.config.current_style
-                    };
-                } else if is_selected {
-                    row_style = self.config.selected_style;
-                }
+                let row_style = self.config.row_style(is_current, is_selected, is_editing);
 
                 let path = if is_editing && editing_info.unwrap().1 == 0 {
                     Cell::from("")

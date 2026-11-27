@@ -127,18 +127,18 @@ impl ItemOptionsOverlay {
     }
 
     /// Open the item options for `(view, row)`, resetting cursor and scroll.
+    /// Returns `false`, leaving the sub-view closed, when the row has no
+    /// options.
     pub fn open(
         &mut self,
         view: QueueView,
         row: usize,
-    ) {
+    ) -> bool {
         self.target = Some((view, row));
         self.cursor = 0;
         self.offset = 0;
         self.reload();
-        if self.specs.is_empty() {
-            self.close();
-        }
+        self.is_active()
     }
 
     /// Close the sub-view and discard any active inline edit.
@@ -154,7 +154,7 @@ impl ItemOptionsOverlay {
     }
 
     /// Rebuild the specs and effective values from the targeted row. A row
-    /// without options (or a stale target) leaves the overlay empty.
+    /// without options (or a stale target) closes the overlay.
     /// Text options ignore the spec default and start empty.
     pub fn reload(&mut self) {
         let specs = self
@@ -162,6 +162,10 @@ impl ItemOptionsOverlay {
             .and_then(|(view, row)| QUEUE::view_kind(view, row))
             .map(|kind| specs_for(&kind))
             .unwrap_or_default();
+        if specs.is_empty() {
+            self.close();
+            return;
+        }
         let overrides = self
             .target
             .and_then(|(view, row)| QUEUE::view_options(view, row))

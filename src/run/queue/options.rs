@@ -43,15 +43,6 @@ impl OptionSpec {
     }
 }
 
-/// Whether `kind` has any configurable per-row options.
-pub fn has_specs(kind: &str) -> bool {
-    matches!(kind, "copy" | "move")
-        || crate::run::state::MENU_ACTIONS
-            .get()
-            .and_then(|actions| actions.get(kind))
-            .is_some_and(|action| !action.options.is_empty())
-}
-
 /// Option specs for `kind`: builtin strategies for `copy`/`move`, or the
 /// custom menu action's configured `options`.
 pub fn specs_for(kind: &str) -> Vec<OptionSpec> {
