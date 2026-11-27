@@ -132,6 +132,13 @@ pub fn fs_reload(
         }
     }
     crate::run::state::dir_probe::bump_generation();
+    if dir_changed {
+        // The held table (`delay_clear`) still shows the directory we just
+        // left: it can't be navigated (the new item stream has no matches
+        // yet) and its row mapping points at the old items. Drop it so the
+        // pane reads as loading instead of as a frozen listing.
+        state.picker_ui.results.clear_table();
+    }
     state.worker_restart();
 
     let injector = state.injector();
