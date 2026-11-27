@@ -243,7 +243,7 @@ impl MenuOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
-    fn allow_scroll(&self) -> Option<bool> {
+    fn allow_mouse(&self) -> Option<bool> {
         Some(true)
     }
 

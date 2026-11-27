@@ -97,7 +97,7 @@ impl PromptOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for PromptOverlay {
-    fn allow_scroll(&self) -> Option<bool> {
+    fn allow_mouse(&self) -> Option<bool> {
         Some(true)
     }
 
