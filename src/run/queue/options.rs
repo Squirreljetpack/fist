@@ -49,9 +49,8 @@ pub fn specs_for(kind: &str) -> Vec<OptionSpec> {
     if matches!(kind, "copy" | "move") {
         return builtin_specs(kind);
     }
-    crate::run::state::MENU_ACTIONS
-        .get()
-        .and_then(|actions| actions.get(kind))
+    crate::run::state::menu_actions()
+        .get(kind)
         .map(|action| action.options.clone())
         .unwrap_or_default()
 }

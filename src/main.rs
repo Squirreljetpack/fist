@@ -10,18 +10,16 @@ use cba::{
     bait::{OptionExt, ResultExt},
     bo::{load_type_or_default, write_str},
     bog::{self, BogOkExt},
-    ebog, wbog,
+    ebog,
 };
 use fist::{
     cli::{
         Cli, DEFAULT_VERBOSITY, SubCmd, ToolsCmd,
         handlers::handle_subcommand,
-        paths::{BINARY_FULL, actions_dir, actions_path, lessfilter_cfg_path, mounts_path},
+        paths::{BINARY_FULL, actions_path, lessfilter_cfg_path, mounts_path},
     },
     config::Config,
     errors::CliError,
-    menu::MenuActions,
-    run::state::MENU_ACTIONS,
     utils::command::COMMAND_LOG_PATH,
 };
 use matchmaker::MatchError;
@@ -89,16 +87,6 @@ async fn async_main() {
     // load config
     let mut cfg: Config = load_type_or_default(&cli.opts.config, None, |s| toml::from_str(s));
     cfg.override_from(&cli.opts);
-
-    // menu actions live in their own file (actions.toml + the actions/
-    // folder); a broken file is logged and skipped, keeping the rest
-    let (actions, action_errors) = MenuActions::load_all(actions_path(), actions_dir(), true);
-    for e in action_errors {
-        wbog!("{e}");
-    }
-    MENU_ACTIONS
-        .set(actions)
-        .expect("MENU_ACTIONS initialized more than once");
 
     if cli.opts.dump_config {
         dump_config(&cli.opts, &cfg);

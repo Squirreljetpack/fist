@@ -1,8 +1,11 @@
 #![allow(non_snake_case)]
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
-use crate::db::zoxide::HistoryConfig;
-use crate::menu::MenuActions;
+use crate::{
+    cli::paths::{actions_dir, actions_path},
+    db::zoxide::HistoryConfig,
+    menu::MenuActions,
+};
 
 pub mod dir_probe;
 pub mod sort;
@@ -22,12 +25,29 @@ pub use tasks::{TASKS, TaskId};
 // ------------- TRACKING -----------------------
 
 pub static DB_FILTER: OnceLock<HistoryConfig> = OnceLock::new();
-/// The user's custom menu actions, registered at startup so the execute
-/// handlers can look up an action by key (discriminant 7). Read from the queue
+/// The user's custom menu actions, loaded on first use so an invocation that
+/// never needs them does not read the actions files. Read from the queue
 /// worker thread too — [`crate::run::queue::QueueItem::execute`] looks up the
 /// action's command under `TASKS::spawn_blocking` — so it is a process-global,
 /// thread-safe `OnceLock` rather than a thread-local.
-pub static MENU_ACTIONS: OnceLock<MenuActions> = OnceLock::new();
+pub static MENU_ACTIONS: OnceLock<Arc<MenuActions>> = OnceLock::new();
+
+/// The menu actions, loading them on first use. A broken file is skipped,
+/// keeping the rest, and reported as a toast: the load runs on the first menu
+/// open, when a warning on stderr would land in the middle of the screen.
+pub fn menu_actions() -> &'static Arc<MenuActions> {
+    MENU_ACTIONS.get_or_init(|| {
+        let (actions, errors) = MenuActions::load_all(actions_path(), actions_dir(), true);
+        for error in errors {
+            // a toast renders one line, but a TOML error is several
+            TOAST::notice(
+                ToastStyle::Warning,
+                error.split_whitespace().collect::<Vec<_>>().join(" "),
+            );
+        }
+        Arc::new(actions)
+    })
+}
 
 #[cfg(test)]
 mod tests {

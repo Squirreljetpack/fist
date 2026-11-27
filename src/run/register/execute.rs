@@ -9,7 +9,7 @@ use crate::{
     cli::paths::actions_dir,
     lua::{execute, load_script},
     pager,
-    run::state::{ExecuteHandlerShouldProcessParent, MENU_ACTIONS, STACK, STORE},
+    run::state::{ExecuteHandlerShouldProcessParent, STACK, STORE, menu_actions},
     utils::{command::maybe_tty, formatter::format_state_at, prompt::await_continue},
 };
 
@@ -106,9 +106,7 @@ pub(super) fn menu_lua_command(
     match mode {
         ExecutionMode::MenuAction
         | ExecutionMode::MenuActionWait
-        | ExecutionMode::LuaCommandPaged => MENU_ACTIONS
-            .get()
-            .and_then(|actions| actions.get(payload).map(|a| a.command.clone())),
+        | ExecutionMode::LuaCommandPaged => menu_actions().get(payload).map(|a| a.command.clone()),
         ExecutionMode::LuaCommand => Some(payload.to_string()),
         _ => None,
     }

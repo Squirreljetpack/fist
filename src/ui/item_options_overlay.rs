@@ -214,7 +214,7 @@ impl ItemOptionsOverlay {
             QUEUE::set_option(
                 view,
                 row,
-                &spec.key(),
+                spec.key(),
                 (value != spec.default).then_some(value),
             );
         }
@@ -244,7 +244,7 @@ impl ItemOptionsOverlay {
         let value = input.value();
         self.values[self.cursor] = value.clone();
         if let Some((view, row)) = self.target {
-            QUEUE::set_option(view, row, &spec.key(), (!value.is_empty()).then_some(value));
+            QUEUE::set_option(view, row, spec.key(), (!value.is_empty()).then_some(value));
         }
     }
 
@@ -495,7 +495,7 @@ mod tests {
             "#,
         )
         .unwrap();
-        let _ = MENU_ACTIONS.set(actions);
+        let _ = MENU_ACTIONS.set(std::sync::Arc::new(actions));
 
         let row = {
             let mut state = QUEUE_STATE.lock().unwrap();

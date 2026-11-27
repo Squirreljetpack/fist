@@ -31,7 +31,7 @@ use crate::{
     run::{
         action::FsAction,
         item::PathItem,
-        state::{GLOBAL, MenuPrompt, PromptKind, STORE},
+        state::{GLOBAL, MenuPrompt, PromptKind, STORE, menu_actions},
     },
     ui::{
         OVERLAY_TICK_RATE,
@@ -115,7 +115,9 @@ pub struct MenuOverlay {
     active_prompt: Option<ActivePrompt>,
     pub prompt: PromptOverlay,
     /// The custom actions; only those whose conditions pass are listed.
-    pub actions: Arc<MenuActions>,
+    /// `None` until the menu first opens, which keeps an invocation that never
+    /// shows the menu from parsing the actions files.
+    pub actions: Option<Arc<MenuActions>>,
 
     // required to update table
     selector: Selector,
@@ -127,9 +129,9 @@ pub struct MenuOverlay {
 
 impl MenuOverlay {
     pub fn new(
-        mut config: MenuConfig,
+        config: MenuConfig,
         prompt_config: PromptConfig,
-        actions: MenuActions,
+        actions: Option<MenuActions>,
     ) -> Self {
         // The query bar is not configurable: a default QueryUI with no prompt.
         let query = QueryUI::new(QueryConfig {
@@ -143,14 +145,6 @@ impl MenuOverlay {
         results_config.default_prefix = String::new();
         results_config.row_connection = RowConnectionStyle::Full;
         let results = ResultsUI::new(results_config);
-        if config.max_width == 0 {
-            config.max_width = compute_max_width(
-                &actions,
-                config.compact,
-                config.no_default_aliases,
-                config.results.column_spacing.0,
-            );
-        }
         Self {
             config,
             query,
@@ -160,7 +154,7 @@ impl MenuOverlay {
             query_dirty: true,
             active_prompt: None,
             prompt: PromptOverlay::new(prompt_config),
-            actions: Arc::new(actions),
+            actions: actions.map(Arc::new),
             selector: Selector::new(),
             reload_pending: false,
         }
@@ -197,7 +191,7 @@ impl MenuOverlay {
         let injector = worker.injector();
 
         let snapshot = MenuSnapshot::capture(state);
-        let actions = Arc::clone(&self.actions);
+        let actions = Arc::clone(self.actions.as_ref().expect("menu actions load on enable"));
         let compact = self.config.compact;
         let no_default_aliases = self.config.no_default_aliases;
 
@@ -235,7 +229,7 @@ impl MenuOverlay {
                 let MenuItem::Custom { name, action, .. } = &item.data.item else {
                     return None;
                 };
-                let help = self.actions.get(action)?.help.clone();
+                let help = self.actions.as_deref()?.get(action)?.help.clone();
                 (!help.trim().is_empty()).then_some((name.clone(), help))
             })
             .collect()
@@ -254,6 +248,22 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
     ) {
         // animate the menu: force the ticker to run while it is open
         GLOBAL::send_bind(BindDirective::OverrideTickrate(Some(OVERLAY_TICK_RATE)));
+
+        // the actions load on first open: parsing them, and any warning about
+        // a broken file, must not run for invocations that never show the menu
+        if self.actions.is_none() {
+            self.actions = Some(Arc::clone(menu_actions()));
+        }
+        if self.config.max_width == 0
+            && let Some(actions) = self.actions.as_deref()
+        {
+            self.config.max_width = compute_max_width(
+                actions,
+                self.config.compact,
+                self.config.no_default_aliases,
+                self.config.results.column_spacing.0,
+            );
+        }
 
         self.active_prompt = None;
         self.reload_pending = false;
@@ -648,7 +658,7 @@ mod tests {
         let mut overlay = MenuOverlay::new(
             full_config(),
             crate::ui::prompt_overlay::PromptConfig::default(),
-            crate::menu::MenuActions::default(),
+            Some(crate::menu::MenuActions::default()),
         );
         let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
         let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
@@ -734,7 +744,7 @@ mod tests {
         let mut overlay = MenuOverlay::new(
             config,
             crate::ui::prompt_overlay::PromptConfig::default(),
-            crate::menu::MenuActions::default(),
+            Some(crate::menu::MenuActions::default()),
         );
         {
             let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
@@ -761,7 +771,7 @@ mod tests {
         let mut overlay = MenuOverlay::new(
             config,
             crate::ui::prompt_overlay::PromptConfig::default(),
-            crate::menu::MenuActions::default(),
+            Some(crate::menu::MenuActions::default()),
         );
         {
             let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
@@ -834,7 +844,7 @@ mod tests {
         let mut overlay = MenuOverlay::new(
             full_config(),
             crate::ui::prompt_overlay::PromptConfig::default(),
-            actions,
+            Some(actions),
         );
         {
             let mut mm_state =
@@ -892,7 +902,7 @@ mod tests {
         let mut overlay = MenuOverlay::new(
             full_config(),
             crate::ui::prompt_overlay::PromptConfig::default(),
-            crate::menu::MenuActions::default(),
+            Some(crate::menu::MenuActions::default()),
         );
 
         // a prompt opened from a pane keybinding only borrows the menu as a
@@ -964,7 +974,7 @@ mod tests {
         let mut overlay = MenuOverlay::new(
             config,
             crate::ui::prompt_overlay::PromptConfig::default(),
-            crate::menu::MenuActions::default(),
+            Some(crate::menu::MenuActions::default()),
         );
 
         {

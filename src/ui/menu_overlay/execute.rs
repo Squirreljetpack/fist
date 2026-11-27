@@ -231,7 +231,7 @@ impl MenuOverlay {
         key: &str,
         snapshot: MenuSnapshot,
     ) -> OverlayEffect {
-        let Some(action) = self.actions.get(key) else {
+        let Some(action) = self.actions.as_deref().and_then(|actions| actions.get(key)) else {
             log::error!("Menu action not found: {key}");
             return OverlayEffect::None;
         };

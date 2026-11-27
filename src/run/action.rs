@@ -48,8 +48,8 @@ use crate::{
         reload::{enter_dir_pane, fs_reload},
         state::{
             AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL, InPrompt,
-            MENU_ACTIONS, MenuPrompt, PromptKind, QueueExitConfirmed, STACK, STORE, TASKS, TOAST,
-            ToastStyle, context::ActionContext, lessfilter_cfg, sort,
+            MenuPrompt, PromptKind, QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle,
+            context::ActionContext, lessfilter_cfg, menu_actions, sort,
         },
     },
     spawn::{open_wrapped, reveal},
@@ -1498,7 +1498,7 @@ pub fn fsaction_handler(
             }
         }
         FsAction::Enqueue(kind) => {
-            if let Err(err) = validate_queue_kind(&kind, None) {
+            if let Err(err) = validate_queue_kind(&kind, Some(menu_actions())) {
                 TOAST::notice(ToastStyle::Error, err);
                 return;
             }
@@ -1537,7 +1537,7 @@ pub fn fsaction_handler(
                 return;
             }
 
-            if let Some(action) = MENU_ACTIONS.get().and_then(|m| m.get(&kind)) {
+            if let Some(action) = menu_actions().get(&kind) {
                 let mut ctx = MenuEvaluationContext::new(state, lessfilter_cfg());
                 if !ctx.is_applicable(action) {
                     TOAST::notice(

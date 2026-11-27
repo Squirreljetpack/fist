@@ -33,8 +33,8 @@ use crate::{
         register::{MMExt, emit_print, paste_handler, query_handler, sync_handler},
         reload::{fs_post_reload_new, sync_mode},
         state::{
-            AcceptAsPrint, DB_FILTER, GLOBAL, HideMetadata, LockPromptSetting, MENU_ACTIONS, STACK,
-            STORE, SmartGitVisibility, TASKS, context::ActionContext, sort, ui::global_ui_init,
+            AcceptAsPrint, DB_FILTER, GLOBAL, HideMetadata, LockPromptSetting, STACK, STORE,
+            SmartGitVisibility, TASKS, context::ActionContext, sort, ui::global_ui_init,
         },
     },
     spawn::{Program, open_wrapped},
@@ -338,14 +338,7 @@ pub async fn start(
         .overlay(OptionsOverlay::new(options))
         .overlay(ConfirmOverlay::new(confirm));
     let mut builder = builder
-        .overlay(MenuOverlay::new(
-            menu,
-            prompt,
-            MENU_ACTIONS
-                .get()
-                .expect("MENU_ACTIONS must be set before start")
-                .clone(),
-        ))
+        .overlay(MenuOverlay::new(menu, prompt, None))
         .overlay(empty_overlay);
 
     let render_tx = builder.render_tx();

@@ -33,7 +33,7 @@ use crate::{
     run::{
         FsPane,
         item::short_display,
-        state::{MENU_ACTIONS, STACK, TASKS, TOAST, ToastStyle},
+        state::{STACK, TASKS, TOAST, ToastStyle, menu_actions},
     },
     ui::OverlayId,
 };
@@ -93,12 +93,7 @@ pub fn validate_queue_kind(
     if BUILTIN_KINDS.contains(&kind) {
         return Ok(());
     }
-    let is_custom = match actions {
-        Some(acts) => acts.contains_key(kind),
-        None => crate::run::state::MENU_ACTIONS
-            .get()
-            .is_some_and(|m| m.contains_key(kind)),
-    };
+    let is_custom = actions.is_some_and(|acts| acts.contains_key(kind));
     if is_custom {
         Ok(())
     } else {
@@ -762,9 +757,8 @@ impl QUEUE {
         match item.kind.as_str() {
             kind if DEST_KINDS.contains(&kind) => nav_cwd.is_none(),
             "none" => false,
-            custom => MENU_ACTIONS
-                .get()
-                .and_then(|actions| actions.get(custom))
+            custom => menu_actions()
+                .get(custom)
                 .is_some_and(|action| action.requires_dest),
         }
     }

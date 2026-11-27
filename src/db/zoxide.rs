@@ -116,7 +116,7 @@ pub fn tmp_excludes() -> Vec<String> {
     let root = std::env::temp_dir().join(crate::cli::paths::BINARY_FULL);
     let root = root
         .to_string_lossy()
-        .trim_end_matches(|c| c == '/' || c == '\\')
+        .trim_end_matches(['/', '\\'])
         .to_owned();
     vec![root.clone(), format!("{root}/**")]
 }
