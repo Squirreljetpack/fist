@@ -85,12 +85,12 @@ pub enum ItemOptionsEffect {
 /// A typed option: at most one choice, shown as a placeholder rather than a
 /// value.
 fn is_text(spec: &OptionSpec) -> bool {
-    spec.kind.choices().len() <= 1
+    spec.choices.len() <= 1
 }
 
 /// The placeholder shown (dim) while a text option is empty.
 fn placeholder(spec: &OptionSpec) -> Option<&str> {
-    match spec.kind.choices() {
+    match spec.choices.as_slice() {
         [only] => Some(only.as_str()),
         _ => None,
     }
@@ -169,7 +169,7 @@ impl ItemOptionsOverlay {
         self.values = specs
             .iter()
             .map(|spec| {
-                overrides.get(&spec.key).cloned().unwrap_or_else(|| {
+                overrides.get(spec.key()).cloned().unwrap_or_else(|| {
                     if is_text(spec) {
                         String::new()
                     } else {
@@ -194,7 +194,7 @@ impl ItemOptionsOverlay {
         let Some(spec) = self.specs.get(self.cursor) else {
             return;
         };
-        let choices = spec.kind.choices();
+        let choices = &spec.choices;
         if choices.len() < 2 {
             return;
         }
@@ -210,7 +210,7 @@ impl ItemOptionsOverlay {
             QUEUE::set_option(
                 view,
                 row,
-                &spec.key,
+                &spec.key(),
                 (value != spec.default).then_some(value),
             );
         }
@@ -240,7 +240,7 @@ impl ItemOptionsOverlay {
         let value = input.value();
         self.values[self.cursor] = value.clone();
         if let Some((view, row)) = self.target {
-            QUEUE::set_option(view, row, &spec.key, (!value.is_empty()).then_some(value));
+            QUEUE::set_option(view, row, &spec.key(), (!value.is_empty()).then_some(value));
         }
     }
 
@@ -475,20 +475,17 @@ mod tests {
             [[custom_q.options]]
             key = "mode"
             label = "Mode"
-            kind = "choice"
             choices = ["fast", "balanced", "thorough"]
             default = "balanced"
             help = "Execution mode"
             [[custom_q.options]]
             key = "tag"
             label = "Tag"
-            kind = "choice"
             choices = ["enter tag..."]
             help = "Optional tag"
             [[custom_q.options]]
             key = "note"
             label = "Note"
-            kind = "choice"
             choices = []
             help = "Free-form note"
             "#,

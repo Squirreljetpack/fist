@@ -30,8 +30,8 @@ Queued actions (`Queue`, `QueueBatch`) can declare per-row options via `[[<name>
 
 - `key`: key placed in the Lua `options` table when overridden.
 - `label`: display label shown in the form.
-- `kind = "choice"`, `choices = [...]`: two or more entries cycle in place; one entry renders dim as a placeholder for a typed field; zero entries give a blank typed field.
-- `default`: initial value for choice options (omitted or empty for typed options).
+- `choices`: two or more entries cycle in place; one entry renders dim as a placeholder for a typed field; zero entries give a blank typed field.
+- `default`: initial value for cycled options (omitted or empty for typed options).
 - `help`: explanation shown at the bottom while the option is focused.
 
 ### Prefixes

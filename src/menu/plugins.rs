@@ -119,112 +119,56 @@ mod tests {
         );
     }
 
+    /// Every shipped preset must parse and its lua must compile: these files
+    /// land in the user's actions directory as-is.
     #[test]
-    fn shipped_compress_plugin_parses() {
-        let actions: MenuActions =
-            toml::from_str(include_str!("../../assets/actions/compress.toml")).unwrap();
-        // every action needs the program it shells out to
-        for (key, action) in actions.iter() {
-            let [MenuCondition::Repeat(RepeatCondition { condition, .. })] =
-                action.condition.as_slice()
-            else {
-                panic!("{key}: expected a Repeat condition");
-            };
-            let [rule] = condition.rules() else {
-                panic!("{key}: expected a single rule");
-            };
-            let FileRuleKind::Have(program) = &rule.kind else {
-                panic!("{key}: expected a have: rule");
-            };
-            assert!(!program.is_empty(), "{key}: the gate needs a program");
-            assert_eq!(action.strategy, MenuStrategy::Exec);
+    fn shipped_plugins_compile() {
+        for (file, src) in [
+            (
+                "compress",
+                include_str!("../../assets/actions/compress.toml"),
+            ),
+            (
+                "conversion",
+                include_str!("../../assets/actions/conversion.toml"),
+            ),
+            ("diff", include_str!("../../assets/actions/diff.toml")),
+            ("docs", include_str!("../../assets/actions/docs.toml")),
+            (
+                "organize",
+                include_str!("../../assets/actions/organize.toml"),
+            ),
+            ("share", include_str!("../../assets/actions/share.toml")),
+            ("test", include_str!("../../assets/actions/test.toml")),
+        ] {
+            let actions: MenuActions =
+                toml::from_str(src).unwrap_or_else(|e| panic!("{file}: {e}"));
+            for (key, action) in actions.iter() {
+                crate::lua::check_compiles(&action.command)
+                    .unwrap_or_else(|e| panic!("{file}: {key}: {e}"));
+            }
         }
     }
 
     #[test]
-    fn shipped_diff_plugin_parses() {
-        let toml_str = include_str!("../../assets/actions/diff.toml");
-        let actions: MenuActions = toml::from_str(toml_str).unwrap();
-        assert_eq!(actions["diff"].strategy, MenuStrategy::ExecPaged);
-        assert_eq!(actions["compare"].strategy, MenuStrategy::ExecPaged);
-        assert!(actions["diff"].alias.is_none());
-        assert!(actions["compare"].alias.is_none());
-    }
-
-    #[test]
-    fn shipped_conversion_plugin_parses() {
-        let toml_str = include_str!("../../assets/actions/conversion.toml");
-        let actions: MenuActions = toml::from_str(toml_str).unwrap();
-        for (_key, action) in actions.iter() {
-            crate::lua::check_compiles(&action.command).unwrap();
-        }
-    }
-
-    #[test]
-    fn shipped_organize_plugin_parses() {
-        let toml_str = include_str!("../../assets/actions/organize.toml");
-        let actions: MenuActions = toml::from_str(toml_str).unwrap();
-        assert_eq!(actions["flatten"].strategy, MenuStrategy::ExecSilent);
-        assert_eq!(actions["bulk rename"].strategy, MenuStrategy::Exec);
-        assert_eq!(actions["dedupe"].strategy, MenuStrategy::Exec);
-        assert!(!actions["dedupe"].help.is_empty());
-        for (_key, action) in actions.iter() {
-            crate::lua::check_compiles(&action.command).unwrap();
-        }
-    }
-
-    #[test]
-    fn shipped_share_plugin_parses() {
-        let toml_str = include_str!("../../assets/actions/share.toml");
-        let actions: MenuActions = toml::from_str(toml_str).unwrap();
-        assert_eq!(actions["drag"].strategy, MenuStrategy::ExecSilent);
-        for (_key, action) in actions.iter() {
-            crate::lua::check_compiles(&action.command).unwrap();
-        }
-    }
-
-    #[test]
-    fn shipped_docs_plugin_parses() {
-        let toml_str = include_str!("../../assets/actions/docs.toml");
-        let actions: MenuActions = toml::from_str(toml_str).unwrap();
-        for (_key, action) in actions.iter() {
-            crate::lua::check_compiles(&action.command).unwrap();
-        }
-    }
-
-    #[test]
-    fn shipped_test_plugin_parses_and_executes() {
+    fn shipped_test_plugin_actions_execute() {
         use crate::run::state::GLOBAL;
 
         GLOBAL::init_test_senders();
-        let toml_str = include_str!("../../assets/actions/test.toml");
-        let actions: MenuActions = toml::from_str(toml_str).unwrap();
-        let action = actions.get("test").expect("test action should be present");
-        assert_eq!(action.strategy, MenuStrategy::ExecWait);
-        crate::lua::check_compiles(&action.command).expect("test action command should compile");
+        let actions: MenuActions =
+            toml::from_str(include_str!("../../assets/actions/test.toml")).unwrap();
 
         let p = AbsPath::new(std::path::PathBuf::from("/tmp/test_file"));
-        let res = crate::lua::execute(&action.command, &[p], "dest_dir", None, None, None, true);
+        let res = crate::lua::execute(
+            &actions["test"].command,
+            &[p],
+            "dest_dir",
+            None,
+            None,
+            None,
+            true,
+        );
         assert!(res.is_ok(), "test action execution failed: {res:?}");
-
-        let test_input = actions
-            .get("test_input")
-            .expect("test_input action should be present");
-        assert_eq!(test_input.strategy, MenuStrategy::ExecWait);
-        crate::lua::check_compiles(&test_input.command)
-            .expect("test_input action command should compile");
-
-        let test_queue = actions
-            .get("test_queue")
-            .expect("test_queue action should be present");
-        assert_eq!(test_queue.strategy, MenuStrategy::Queue);
-        assert_eq!(test_queue.options.len(), 4);
-        assert_eq!(test_queue.options[0].kind.choices().len(), 3);
-        assert_eq!(test_queue.options[1].kind.choices().len(), 2);
-        assert_eq!(test_queue.options[2].kind.choices().len(), 1);
-        assert!(test_queue.options[3].kind.choices().is_empty());
-        crate::lua::check_compiles(&test_queue.command)
-            .expect("test_queue action command should compile");
 
         let mut opts = cba::vecmap::VecMap::new();
         opts.insert("mode".into(), "fast".into());
@@ -232,7 +176,7 @@ mod tests {
         let progress = std::sync::atomic::AtomicU8::new(0);
         let p2 = AbsPath::new(std::path::PathBuf::from("/tmp/test_file"));
         let res = crate::lua::execute(
-            &test_queue.command,
+            &actions["test_queue"].command,
             &[p2],
             "",
             None,

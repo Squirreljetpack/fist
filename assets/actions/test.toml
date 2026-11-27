@@ -168,7 +168,7 @@ print("Select result: " .. tostring(choice))
 prefix = ""
 strategy = "Queue"
 condition = { selected = "active" }
-help = "Queue action showcasing all per-row item option kinds (choice, toggle, placeholder text, blank text)."
+help = "Queue action showcasing every per-row item option shape (cycled values, toggle, placeholder text, blank text)."
 command = """
 assert(type(options) == "table", "options global must be a table for queued actions")
 assert(type(set_progress) == "function", "set_progress must be defined for queued actions")
@@ -191,7 +191,6 @@ toast("success", "test_queue finished (" .. mode .. ")")
 [[test_queue.options]]
 key = "mode"
 label = "Mode"
-kind = "choice"
 choices = ["fast", "balanced", "thorough"]
 default = "balanced"
 help = "Multi-choice option: cycle with right/left (or redo/undo)"
@@ -199,7 +198,6 @@ help = "Multi-choice option: cycle with right/left (or redo/undo)"
 [[test_queue.options]]
 key = "dry_run"
 label = "Dry run"
-kind = "choice"
 choices = ["false", "true"]
 default = "false"
 help = "Two-choice toggle: cycle between false and true"
@@ -207,13 +205,11 @@ help = "Two-choice toggle: cycle between false and true"
 [[test_queue.options]]
 key = "tag"
 label = "Tag"
-kind = "choice"
 choices = ["enter tag..."]
 help = "Text option with placeholder: lone choice renders dim until typed"
 
 [[test_queue.options]]
 key = "note"
 label = "Note"
-kind = "choice"
 choices = []
 help = "Plain text option: empty choices renders a blank editable field"

@@ -9,44 +9,38 @@
 use cba::vecmap::VecMap;
 use fist_copy::{ConflictStrategy, RootStrategy, TransferDefaults, TransferParams};
 
-/// How an option's value is chosen in the UI.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum OptionKind {
-    /// A fixed set of values, cycled in place. With fewer than two choices
-    /// the option is typed instead, and a lone choice is a placeholder.
-    Choice {
-        #[serde(default)]
-        choices: Vec<String>,
-    },
-}
-
-impl OptionKind {
-    /// The selectable values, in cycle order. Fewer than two means the
-    /// option is typed (see [`crate::ui::item_options_overlay`]).
-    pub fn choices(&self) -> &[String] {
-        match self {
-            Self::Choice { choices } => choices,
-        }
-    }
-}
-
-/// One configurable option of a queue row.
+/// One configurable option of a queue row or prompted menu action.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OptionSpec {
-    /// Stable identifier: the key in the row's override map and in the lua
-    /// `options` table.
-    pub key: String,
-    /// Menu row text.
+    /// Stable identifier: the key in the override map and in the lua `options`
+    /// table. Read it through [`Self::key`], which falls back to the label.
+    #[serde(default)]
+    key: String,
+    /// Menu row text. Doubles as the key when `key` is omitted.
     pub label: String,
-    #[serde(flatten)]
-    pub kind: OptionKind,
-    /// Effective value when the row has no override.
+    /// Selectable values, in cycle order. With fewer than two choices the
+    /// option is typed instead, and a lone choice is a placeholder (see
+    /// [`crate::ui::item_options_overlay`]).
+    #[serde(default)]
+    pub choices: Vec<String>,
+    /// Effective value while the option has no override.
     #[serde(default)]
     pub default: String,
     /// One-line explanation shown while the option is focused.
     #[serde(default)]
     pub help: String,
+}
+
+impl OptionSpec {
+    /// The stable identifier: the configured `key`, or the label when it is
+    /// omitted.
+    pub fn key(&self) -> &str {
+        if self.key.is_empty() {
+            &self.label
+        } else {
+            &self.key
+        }
+    }
 }
 
 /// Whether `kind` has any configurable per-row options.
@@ -82,22 +76,18 @@ pub fn builtin_specs(kind: &str) -> Vec<OptionSpec> {
         OptionSpec {
             key: "conflict".into(),
             label: "On conflict".into(),
-            kind: OptionKind::Choice {
-                choices: ["fail", "overwrite", "skip", "rename-suffix", "abort"]
-                    .map(String::from)
-                    .to_vec(),
-            },
+            choices: ["fail", "overwrite", "skip", "rename-suffix", "abort"]
+                .map(String::from)
+                .to_vec(),
             default: conflict_spelling(engine.conflict).into(),
             help: "What to do with an entry that already exists inside the tree".into(),
         },
         OptionSpec {
             key: "merge".into(),
             label: "If target exists".into(),
-            kind: OptionKind::Choice {
-                choices: ["overwrite", "merge", "rename", "fail"]
-                    .map(String::from)
-                    .to_vec(),
-            },
+            choices: ["overwrite", "merge", "rename", "fail"]
+                .map(String::from)
+                .to_vec(),
             default: root_spelling(engine.root).into(),
             help: "What to do when the destination itself already exists".into(),
         },
