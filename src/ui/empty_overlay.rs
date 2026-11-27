@@ -9,7 +9,10 @@ use ratatui::{
     widgets::{Clear, Paragraph},
 };
 
-use crate::run::{action::FsAction, item::PathItem};
+use crate::{
+    aliases::RenderCtx,
+    run::{action::FsAction, item::PathItem},
+};
 
 /// Static message overlay shown when opening the menu in panes with no actions
 /// (such as the app pane).
@@ -35,7 +38,7 @@ impl EmptyOverlay {
     }
 }
 
-impl Overlay<FsAction, PathItem, ()> for EmptyOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for EmptyOverlay {
     fn allow_scroll(&self) -> Option<bool> {
         Some(true)
     }
@@ -43,7 +46,7 @@ impl Overlay<FsAction, PathItem, ()> for EmptyOverlay {
     fn handle_input(
         &mut self,
         _c: char,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         OverlayEffect::None
     }
@@ -51,7 +54,7 @@ impl Overlay<FsAction, PathItem, ()> for EmptyOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         match action {
             Action::Quit(_) | Action::Custom(FsAction::ShowMenu) => OverlayEffect::Disable,

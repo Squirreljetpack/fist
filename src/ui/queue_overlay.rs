@@ -1,5 +1,6 @@
 use crate::{
     abspath::AbsPath,
+    aliases::RenderCtx,
     cli::paths::__home,
     display::human_size,
     run::{
@@ -633,7 +634,7 @@ impl QueueOverlay {
     }
 }
 
-impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
     fn allow_scroll(&self) -> Option<bool> {
         Some(true)
     }
@@ -641,7 +642,7 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
     fn on_enable(
         &mut self,
         _area: &Rect,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
         // keep the queue view live: force the ticker to run while it is open
         GLOBAL::send_bind(BindDirective::OverrideTickrate(Some(OVERLAY_TICK_RATE)));
@@ -672,7 +673,7 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
     fn handle_input(
         &mut self,
         c: char,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if self.item_options.is_active() {
             return self.item_options.handle_input(c);
@@ -705,7 +706,7 @@ impl Overlay<FsAction, PathItem, ()> for QueueOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if self.item_options.is_active() {
             if let ItemOptionsEffect::Help = self.item_options.handle_action(action) {
@@ -929,7 +930,7 @@ fn app_pending() -> Vec<AbsPath> {
     })
 }
 
-impl Overlay<FsAction, PathItem, ()> for AppOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for AppOverlay {
     fn allow_scroll(&self) -> Option<bool> {
         Some(true)
     }
@@ -937,7 +938,7 @@ impl Overlay<FsAction, PathItem, ()> for AppOverlay {
     fn on_enable(
         &mut self,
         _area: &Rect,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
         self.state.state.select(Some(0));
     }
@@ -947,7 +948,7 @@ impl Overlay<FsAction, PathItem, ()> for AppOverlay {
     fn handle_input(
         &mut self,
         c: char,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if self.state.editing.is_some() {
             return self.state.handle_input(c);
@@ -977,7 +978,7 @@ impl Overlay<FsAction, PathItem, ()> for AppOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         self.state.handle_action(action)
     }

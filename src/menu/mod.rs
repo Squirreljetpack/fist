@@ -11,6 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize as _, Serializer, ser::Serializ
 
 use crate::{
     abspath::AbsPath,
+    aliases::RenderCtx,
     lessfilter::{
         Categories, LessfilterConfig, LessfilterSettings,
         file_rule::{FileData, FileRule, FileRuleKind},
@@ -750,7 +751,7 @@ pub struct MenuSnapshot {
 }
 
 impl MenuSnapshot {
-    pub fn capture(state: &MMState<'_, PathItem, ()>) -> Self {
+    pub fn capture(state: &MMState<'_, PathItem, RenderCtx>) -> Self {
         let selected = state.map_selections_to_vec(|_, item| item.path.clone());
         let cursor_disabled = state.picker_ui.results.cursor_disabled();
         let cursor = if cursor_disabled {
@@ -783,7 +784,7 @@ pub struct MenuEvaluationContext<'a> {
 
 impl<'a> MenuEvaluationContext<'a> {
     pub fn new(
-        state: &MMState<'_, PathItem, ()>,
+        state: &MMState<'_, PathItem, RenderCtx>,
         lcfg: &'a LessfilterConfig,
     ) -> Self {
         Self::from_snapshot(MenuSnapshot::capture(state), lcfg)

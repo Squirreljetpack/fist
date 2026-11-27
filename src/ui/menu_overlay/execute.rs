@@ -9,6 +9,7 @@ use matchmaker::{
 
 use crate::{
     abspath::AbsPath,
+    aliases::RenderCtx,
     config::StashPaneKind,
     db::DbTable,
     menu::{MenuEvaluationContext, MenuSnapshot, MenuStrategy},
@@ -61,13 +62,13 @@ pub(super) fn extract_prompt_for(path: &AbsPath) -> MenuPrompt {
     MenuPrompt::new(PromptKind::Extract).initial(dest.to_string_lossy())
 }
 
-pub(super) fn resolve_prompt_target(state: &mut MMState<'_, PathItem, ()>) -> AbsPath {
+pub(super) fn resolve_prompt_target(state: &mut MMState<'_, PathItem, RenderCtx>) -> AbsPath {
     crate::run::register::resolve_target(state, true)
         .or_else(STACK::cwd)
         .unwrap_or_else(STACK::_cwd)
 }
 
-pub(super) fn resolve_prompt_parent(state: &mut MMState<'_, PathItem, ()>) -> AbsPath {
+pub(super) fn resolve_prompt_parent(state: &mut MMState<'_, PathItem, RenderCtx>) -> AbsPath {
     state
         .picker_ui
         .current_indexed()
@@ -76,7 +77,9 @@ pub(super) fn resolve_prompt_parent(state: &mut MMState<'_, PathItem, ()>) -> Ab
         .unwrap_or_else(STACK::_cwd)
 }
 
-pub(crate) fn capture_prompt_target(state: &mut MMState<'_, PathItem, ()>) -> MenuPromptTarget {
+pub(crate) fn capture_prompt_target(
+    state: &mut MMState<'_, PathItem, RenderCtx>
+) -> MenuPromptTarget {
     MenuPromptTarget {
         target: resolve_prompt_target(state),
         parent: resolve_prompt_parent(state),
@@ -114,7 +117,7 @@ fn snapshot_targets(snapshot: MenuSnapshot) -> (AbsPath, Vec<AbsPath>) {
 /// only known here.
 fn open_with(
     snapshot: MenuSnapshot,
-    state: &mut MMState<'_, PathItem, ()>,
+    state: &mut MMState<'_, PathItem, RenderCtx>,
 ) -> OverlayEffect {
     let (_, files) = snapshot_targets(snapshot);
 
@@ -134,7 +137,7 @@ impl MenuOverlay {
     pub(super) fn set_prompt(
         &mut self,
         mut prompt: MenuPrompt,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
         let paths = prompt
             .target
@@ -161,7 +164,7 @@ impl MenuOverlay {
 
     pub fn accept(
         &mut self,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         let Some(worker) = self.worker.as_ref() else {
             return OverlayEffect::Disable;
@@ -178,7 +181,7 @@ impl MenuOverlay {
     pub(super) fn execute(
         &mut self,
         item: MenuItem,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         let snapshot = MenuSnapshot::capture(state);
         if let MenuItem::Custom { action, .. } = item {
@@ -201,7 +204,7 @@ impl MenuOverlay {
         &mut self,
         item: MenuItem,
         snapshot: MenuSnapshot,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         let (path, targets) = snapshot_targets(snapshot);
         match item.action(path, targets) {

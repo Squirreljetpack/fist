@@ -140,6 +140,7 @@ pub fn fs_reload(
         state.picker_ui.results.clear_table();
     }
     state.worker_restart();
+    state.picker_ui.worker.set_data(STACK::render_ctx());
 
     let injector = state.injector();
 

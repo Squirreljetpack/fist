@@ -1,4 +1,5 @@
 use crate::{
+    aliases::RenderCtx,
     run::{
         FsPane,
         action::FsAction,
@@ -570,7 +571,7 @@ impl OptionsOverlay {
     }
 }
 
-impl Overlay<FsAction, PathItem, ()> for OptionsOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
     fn allow_scroll(&self) -> Option<bool> {
         Some(true)
     }
@@ -578,7 +579,7 @@ impl Overlay<FsAction, PathItem, ()> for OptionsOverlay {
     fn handle_input(
         &mut self,
         c: char,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         let mut refilter = false;
         let mut reload = false;
@@ -781,7 +782,7 @@ impl Overlay<FsAction, PathItem, ()> for OptionsOverlay {
     fn on_enable(
         &mut self,
         _area: &Rect,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
         self.pane_lens[0] = if STACK::with_current(|x| x.supports_vis()) {
             self.get_visibility_items().len()
@@ -818,7 +819,7 @@ impl Overlay<FsAction, PathItem, ()> for OptionsOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if let Action::Custom(FsAction::Help) = action {
             crate::run::register::request_overlay_help(

@@ -6,6 +6,7 @@ pub use execute::rename_prompt_for;
 
 use std::sync::Arc;
 
+use crate::aliases::RenderCtx;
 use execute::ActivePrompt;
 
 use matchmaker::{
@@ -181,7 +182,7 @@ impl MenuOverlay {
     /// into the worker on the blocking pool.
     fn start_populate(
         &mut self,
-        state: &MMState<'_, PathItem, ()>,
+        state: &MMState<'_, PathItem, RenderCtx>,
         restart: bool,
     ) {
         let Some(worker) = self.worker.as_mut() else {
@@ -241,7 +242,7 @@ impl MenuOverlay {
     }
 }
 
-impl Overlay<FsAction, PathItem, ()> for MenuOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
     fn allow_scroll(&self) -> Option<bool> {
         Some(true)
     }
@@ -249,7 +250,7 @@ impl Overlay<FsAction, PathItem, ()> for MenuOverlay {
     fn on_enable(
         &mut self,
         _area: &Rect,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
         // animate the menu: force the ticker to run while it is open
         GLOBAL::send_bind(BindDirective::OverrideTickrate(Some(OVERLAY_TICK_RATE)));
@@ -293,7 +294,7 @@ impl Overlay<FsAction, PathItem, ()> for MenuOverlay {
     fn handle_input(
         &mut self,
         c: char,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if let Some(active) = self.active_prompt.clone() {
             if let OverlayEffect::Disable = self.prompt.handle_input(c, state) {
@@ -325,7 +326,7 @@ impl Overlay<FsAction, PathItem, ()> for MenuOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        state: &mut MMState<'_, PathItem, ()>,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if let Action::Custom(FsAction::ReloadMenu) = action {
             if self.active_prompt.is_some() {
@@ -576,20 +577,21 @@ mod tests {
 
     fn offline_mm_state() -> (
         matchmaker::ui::UI,
-        matchmaker::ui::PickerUI<PathItem, ()>,
+        matchmaker::ui::PickerUI<PathItem, RenderCtx>,
         matchmaker::ui::DisplayUI,
         Option<matchmaker::ui::PreviewUI>,
         matchmaker::render::State,
         tokio::sync::mpsc::UnboundedSender<Event>,
     ) {
-        let worker = Worker::new_with_preprocessors(
-            [Column::new("path", |item: &PathItem, _: &()| {
+        let worker = Worker::new_with_data(
+            [Column::new("path", |item: &PathItem, _: &RenderCtx| {
                 item.path.to_string_lossy().to_string().into()
             })
-            .with_raw(|item: &PathItem, _: &()| item.path.to_string_lossy().to_string().into())],
+            .with_raw(|item: &PathItem, _: &RenderCtx| {
+                item.path.to_string_lossy().to_string().into()
+            })],
             0,
-            std::sync::Arc::new(|_: &PathItem| Some(())),
-            std::sync::Arc::new(|_: &PathItem| ()),
+            RenderCtx::default(),
         );
         let (ui, picker) = UI::new_offline(RenderConfig::default(), worker);
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel::<Event>();
@@ -651,7 +653,7 @@ mod tests {
         let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
 
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_enable(&UI_AREA, &mut mm_state);
             o.area(
                 &UI_AREA,
@@ -690,7 +692,7 @@ mod tests {
 
         // a bound FsAction is dropped while the menu is open
         let effect = {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.handle_action(&Action::Custom(FsAction::Move), &mut mm_state)
         };
         assert!(matches!(effect, OverlayEffect::None));
@@ -698,7 +700,7 @@ mod tests {
         // typing an alias exactly accepts the matching item, while any other
         // input only filters
         let (alias_effect, filter_effect) = {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             let alias = o.handle_input('M', &mut mm_state);
             let filter = o.handle_input('z', &mut mm_state);
             (alias, filter)
@@ -711,7 +713,7 @@ mod tests {
         );
 
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_disable();
         }
         assert!(
@@ -734,7 +736,7 @@ mod tests {
             crate::menu::MenuActions::default(),
         );
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_enable(&UI_AREA, &mut mm_state);
             o.area(
                 &UI_AREA,
@@ -747,7 +749,7 @@ mod tests {
         assert!(text.contains("new folder"), "items still listed:\n{text}");
         assert!(!text.contains('F'), "no builtin aliases rendered:\n{text}");
         let effect = {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.handle_input('F', &mut mm_state)
         };
         assert!(matches!(effect, OverlayEffect::None));
@@ -761,7 +763,7 @@ mod tests {
             crate::menu::MenuActions::default(),
         );
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_enable(&UI_AREA, &mut mm_state);
             o.area(
                 &UI_AREA,
@@ -836,7 +838,7 @@ mod tests {
         {
             let mut mm_state =
                 state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_enable(&UI_AREA, &mut mm_state);
             o.area(
                 &UI_AREA,
@@ -864,7 +866,7 @@ mod tests {
         {
             let mut mm_state =
                 state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             let effect = o.handle_action(&Action::Custom(FsAction::ReloadMenu), &mut mm_state);
             assert!(matches!(effect, OverlayEffect::None));
         }
@@ -896,7 +898,7 @@ mod tests {
         // host: cancelling closes instead of revealing the menu list
         STORE::set_menu_prompt(Some(MenuPrompt::new(PromptKind::New).return_menu(false)));
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_enable(&UI_AREA, &mut mm_state);
             o.area(
                 &UI_AREA,
@@ -905,14 +907,14 @@ mod tests {
         }
         assert!(overlay.active_prompt.is_some(), "the stored prompt opens");
         let effect = {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.handle_action(&Action::Quit(1), &mut mm_state)
         };
         assert!(matches!(effect, OverlayEffect::Disable));
 
         // a prompt launched by a menu item keeps the menu behind it
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_enable(&UI_AREA, &mut mm_state);
             o.area(
                 &UI_AREA,
@@ -921,7 +923,7 @@ mod tests {
         }
         overlay.set_prompt(MenuPrompt::new(PromptKind::New), &mut mm_state);
         let effect = {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.handle_action(&Action::Quit(1), &mut mm_state)
         };
         assert!(matches!(effect, OverlayEffect::None));
@@ -965,7 +967,7 @@ mod tests {
         );
 
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.on_enable(&UI_AREA, &mut mm_state);
             let layout = matchmaker::config::OverlayConfig::default().layout;
             o.area(&UI_AREA, &layout);
@@ -985,7 +987,7 @@ mod tests {
             height: 8,
         };
         {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, ()>;
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             let layout = matchmaker::config::OverlayConfig::default().layout;
             o.area(&small_ui, &layout);
         }

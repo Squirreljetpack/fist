@@ -836,6 +836,7 @@ pub fn map_reader_rg(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aliases::RenderCtx;
     use matchmaker::nucleo::{Column, Worker};
     use std::ffi::OsString;
     use std::sync::Mutex;
@@ -846,10 +847,13 @@ mod tests {
         GLOBAL::init_test_senders();
     }
 
-    fn test_worker() -> Worker<PathItem, ()> {
-        Worker::new(
-            [Column::new("_", |item: &PathItem, _: &()| item.render())],
+    fn test_worker() -> Worker<PathItem, RenderCtx> {
+        Worker::new_with_data(
+            [Column::new("_", |item: &PathItem, _: &RenderCtx| {
+                item.render(None)
+            })],
             0,
+            RenderCtx::default(),
         )
     }
 

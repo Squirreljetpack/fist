@@ -53,8 +53,9 @@ pub struct HideMetadata;
 pub struct ShouldNotAbortOnEmpty;
 
 /// Set by [`crate::cli::handlers`] (cd-mode dirs/custom panes): while it is set,
-/// populating at stack index 0 renders without a cwd (`RENDER_PATH = None`),
-/// so `path.relative` never triggers on the initial pane.
+/// the initial pane (stack index 0) populates with an empty render cwd
+/// ([`crate::run::state::STACK::render_ctx`]), so `path.relative` never
+/// triggers on it.
 #[derive(Debug, Clone)]
 pub struct InitialNoRelative;
 

@@ -1,3 +1,4 @@
+use crate::aliases::RenderCtx;
 use crate::run::item::PathItem;
 use crate::ui::input::InputWidget;
 use crate::{run::action::FsAction, ui::input::InputWidgetConfig};
@@ -95,7 +96,7 @@ impl PromptOverlay {
     }
 }
 
-impl Overlay<FsAction, PathItem, ()> for PromptOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for PromptOverlay {
     fn allow_scroll(&self) -> Option<bool> {
         Some(true)
     }
@@ -107,7 +108,7 @@ impl Overlay<FsAction, PathItem, ()> for PromptOverlay {
     fn handle_input(
         &mut self,
         c: char,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if c == '\n' {
             return OverlayEffect::Disable;
@@ -148,7 +149,7 @@ impl Overlay<FsAction, PathItem, ()> for PromptOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         if let Some(_accept) = self.input.handle_action(action) {
             return OverlayEffect::Disable;

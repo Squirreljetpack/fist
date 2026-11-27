@@ -1,5 +1,5 @@
 use crate::{
-    aliases::MMState,
+    aliases::{MMState, RenderCtx},
     mount::{MountRegistry, MountRow, MountState, MountStrategy, custom, health, sys},
     run::{FsMatchmaker, FsPane, item::PathItem, state::STACK},
 };
@@ -197,7 +197,7 @@ pub(crate) fn format_mount_info(
 pub fn make_previewer(
     mm: &mut FsMatchmaker,
     mut previewer_config: PreviewerConfig,
-    formatter: AttachmentFormatter<PathItem, ()>,
+    formatter: AttachmentFormatter<PathItem, RenderCtx>,
     help_factory: Box<dyn Fn(&HelpDisplayConfig) -> Text<'static> + Send + Sync>,
 ) -> Previewer {
     // A parser with no picker to draw into would turn `<MM_IMAGE>` output into raw

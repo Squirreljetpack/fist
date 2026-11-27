@@ -15,7 +15,7 @@ use fist_types::When;
 
 use crate::run::state::GLOBAL::db;
 use crate::{
-    aliases::MMState,
+    aliases::{MMState, RenderCtx},
     cli::CliOpts,
     clipboard,
     config::Config,
@@ -51,8 +51,8 @@ use crate::{
     watcher::FsWatcher,
 };
 
-pub type FsInjector = WorkerInjector<PathItem>;
-pub type FsMatchmaker = Matchmaker<PathItem, PathItem>;
+pub type FsInjector = WorkerInjector<PathItem, RenderCtx>;
+pub type FsMatchmaker = Matchmaker<PathItem, PathItem, RenderCtx>;
 
 // todo: prompt needs to show initial fs pattern if given
 fn make_mm(
@@ -61,23 +61,25 @@ fn make_mm(
     template: Option<String>,
     separator: String,
     print_handle: AppendOnly<String>,
-) -> (FsMatchmaker, FsInjector) {
-    let worker = Worker::new(
+) -> FsMatchmaker {
+    // the render cwd is set per populate with `set_data`, before the injector
+    // for that populate is created
+    let worker = Worker::new_with_data(
         [
-            Column::new_indexed("path", |item: &PathItem, _d: &(), id: Option<u32>| {
+            Column::new_indexed("path", |item: &PathItem, d: &RenderCtx, id: Option<u32>| {
                 if let Ok([_, o]) = &item.tail
                     && !o.is_empty()
                 {
                     return Text::from(o.clone());
                 }
-                item.render_indexed(id)
+                item.render_indexed(id, d.cwd())
             })
-            .with_raw(|item: &PathItem, _d: &()| item.match_name()),
+            .with_raw(|item: &PathItem, d: &RenderCtx| item.match_name(d.cwd())),
             Column::new("", |item: &PathItem, _| match item.mount_state() {
                 Some(state) => format_mount_state(state),
                 None => format_tail(item),
             })
-            .with_raw(|item: &PathItem, _d: &()| {
+            .with_raw(|item: &PathItem, _d: &RenderCtx| {
                 // the status glyph is not the row's text: mounts panes fuzzy
                 // over column 0 (target or custom name) alone
                 if item.mount_state().is_some() {
@@ -86,10 +88,10 @@ fn make_mm(
                     item.tail_raw()
                 }
             })
-            .highlight_if(|item: &PathItem, _: &()| {
+            .highlight_if(|item: &PathItem, _: &RenderCtx| {
                 item.mount_state().is_none() && !tail_shows_metadata(item)
             }),
-            Column::new("3", |item: &PathItem, _d: &()| {
+            Column::new("3", |item: &PathItem, _d: &RenderCtx| {
                 // rg panes only: there the sort is none and metadata holds the packed loc
                 if sort::order_is_none()
                     && let Some((line, _)) = item.loc()
@@ -102,11 +104,10 @@ fn make_mm(
             .without_filtering(),
         ],
         0,
+        RenderCtx::default(),
     );
     // the engaged sort is applied by sort::set_sort_from_pane
     // (start initializer + fs_reload), not here at worker construction
-
-    let injector = worker.injector();
 
     // One closure owns the entire accept decision (matchmaker-cli mm.output
     // pattern): the aliaser sets AcceptAsPrint when the keypress resolves to
@@ -162,7 +163,7 @@ fn make_mm(
         }
     });
 
-    (mm, injector)
+    mm
 }
 
 /// The mounts pane's status cell: a filled dot for live/lost mounts, hollow
@@ -262,7 +263,7 @@ pub async fn start(
     let copy_trailing_newline = tui.copy_trailing_newline;
 
     // init MM
-    let (mut mm, injector) = make_mm(
+    let mut mm = make_mm(
         render,
         tui,
         output.format.clone(),
@@ -278,7 +279,7 @@ pub async fn start(
     let bind_tx = event_loop.bind_controller();
 
     // init previewer
-    let formatter: AttachmentFormatter<PathItem, ()> = Either::Right(preview_formatter);
+    let formatter: AttachmentFormatter<PathItem, RenderCtx> = Either::Right(preview_formatter);
     let binds_ptr = event_loop.get_binds_ptr();
     let previewer = make_previewer(
         &mut mm,
@@ -376,7 +377,8 @@ pub async fn start(
     watcher.spawn()._ebog();
 
     // populate mm
-    STACK::populate(injector, || {});
+    mm.worker.set_data(STACK::render_ctx());
+    STACK::populate(mm.worker.injector(), || {});
 
     // run and wait for mm
     let ret = mm.pick(builder).await;

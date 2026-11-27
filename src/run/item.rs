@@ -15,7 +15,7 @@ use crate::{
     config::ui::PathDisplayConfig,
     db::Entry,
     mount::MountState,
-    run::state::{dir_probe, render_path, sort, ui::global_ui},
+    run::state::{dir_probe, sort, ui::global_ui},
 };
 use fist_types::{
     FileCategory,
@@ -383,18 +383,21 @@ impl PathItem {
         }
     }
 
-    pub fn render(&self) -> Text<'static> {
-        self.render_indexed(None)
+    pub fn render(
+        &self,
+        cwd: Option<&Path>,
+    ) -> Text<'static> {
+        self.render_indexed(None, cwd)
     }
 
     pub fn render_indexed(
         &self,
         id: Option<u32>,
+        cwd: Option<&Path>,
     ) -> Text<'static> {
         let kind = self.kind();
         let cfg = &global_ui().path;
-        let cwd = render_path();
-        let display = display_path(cfg, &self.path, cwd.as_ref().map(|p| p.as_ref()));
+        let display = display_path(cfg, &self.path, cwd);
         let mut dir_state = self.dir_state();
         if let Some(id) = id {
             if !kind.is_known() {
@@ -446,19 +449,17 @@ impl PathItem {
 
     /// Col-1 match/filter key: the `tail[1]` display override when set, else the
     /// clean, icon-free path string shown by [`Self::render`].
-    pub fn match_name(&self) -> Cow<'_, str> {
+    pub fn match_name(
+        &self,
+        cwd: Option<&Path>,
+    ) -> Cow<'_, str> {
         if let Ok([_, o]) = &self.tail {
             if !o.is_empty() {
                 return Cow::Borrowed(o.as_str());
             }
         }
 
-        let cwd = render_path();
-        match display_path(
-            &global_ui().path,
-            &self.path,
-            cwd.as_ref().map(|p| p.as_ref()),
-        ) {
+        match display_path(&global_ui().path, &self.path, cwd) {
             Cow::Borrowed(path) => path.to_string_lossy(),
             Cow::Owned(path) => Cow::Owned(path.to_string_lossy().into_owned()),
         }
@@ -580,8 +581,8 @@ fn display_path<'a>(
 
 /// Pure rendering logic, given the display config.
 ///
-/// `cwd: None` (no render path — initial pane) disables relative display:
-/// `path.relative` never triggers and paths render absolute.
+/// `cwd: None` (the initial pane) disables relative display: `path.relative`
+/// never triggers and paths render absolute.
 #[cfg(test)]
 fn render_with(
     cfg: &PathDisplayConfig,
@@ -711,7 +712,6 @@ mod tests {
     use super::*;
     use crate::cli::paths::{__cwd, __home};
     use crate::config::ui::PathDisplayConfig;
-    use crate::run::state::set_render_path;
     use fist_types::icons::icon_for_file;
     use std::path::Path;
 
@@ -908,20 +908,17 @@ mod tests {
     #[test]
     fn test_match_name_relative() {
         let cwd = __cwd();
-        // render() reads the global render path (set per populate) — point it
-        // at the cwd so relative display is exercised
-        set_render_path(Some(AbsPath::new_unchecked(cwd)));
         let path_in_cwd = cwd.join(".cargo");
-        let item = PathItem::new(path_in_cwd, cwd);
-        assert_eq!(item.match_name(), ".cargo");
+        let item = PathItem::new(path_in_cwd, &cwd);
+        assert_eq!(item.match_name(Some(&cwd)), ".cargo");
         assert!(
-            item.render()
+            item.render(Some(&cwd))
                 .to_string()
-                .ends_with(item.match_name().as_ref())
+                .ends_with(item.match_name(Some(&cwd)).as_ref())
         );
         assert!(
             !item
-                .match_name()
+                .match_name(Some(&cwd))
                 .contains(&cwd.to_string_lossy().to_string())
         );
     }
@@ -967,7 +964,7 @@ mod tests {
 
         // Unknown kind renders as a plain file without lstat on the render thread.
         let unknown_dir_item = PathItem::new_unchecked(empty_dir.path().to_path_buf());
-        let rendered = unknown_dir_item.render().to_string();
+        let rendered = unknown_dir_item.render(None).to_string();
         assert_eq!(
             rendered.chars().next().unwrap(),
             icon_for_entry(empty_dir.path(), false, false)

@@ -1,3 +1,4 @@
+use crate::aliases::RenderCtx;
 use crate::run::action::FsAction;
 use crate::run::item::PathItem;
 use crate::run::state::STORE;
@@ -134,7 +135,7 @@ impl ConfirmOverlay {
     }
 }
 
-impl Overlay<FsAction, PathItem, ()> for ConfirmOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for ConfirmOverlay {
     fn allow_scroll(&self) -> Option<bool> {
         Some(true)
     }
@@ -142,7 +143,7 @@ impl Overlay<FsAction, PathItem, ()> for ConfirmOverlay {
     fn on_enable(
         &mut self,
         _area: &Rect,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
         if let Some(prompt) = STORE::take::<ConfirmPrompt>() {
             self.prompt = prompt;
@@ -154,7 +155,7 @@ impl Overlay<FsAction, PathItem, ()> for ConfirmOverlay {
     fn handle_input(
         &mut self,
         c: char,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         for (i, (name, trigger_idx)) in self.prompt.options.iter().enumerate() {
             if let Some(trigger_char) = name.chars().nth(*trigger_idx) {
@@ -170,7 +171,7 @@ impl Overlay<FsAction, PathItem, ()> for ConfirmOverlay {
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,
-        _state: &mut MMState<'_, PathItem, ()>,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
         match action {
             Action::ForwardChar => {

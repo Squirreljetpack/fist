@@ -5,7 +5,7 @@ use std::{
     cell::RefCell,
     mem::discriminant,
     path::{Path, PathBuf},
-    sync::RwLock,
+    sync::Arc,
 };
 
 use log::{self};
@@ -15,6 +15,7 @@ use fist_types::filters::Visibility;
 
 use crate::{
     abspath::AbsPath,
+    aliases::RenderCtx,
     cli::paths::__home,
     run::{
         FsInjector, FsPane,
@@ -25,28 +26,6 @@ use crate::{
 
 thread_local! {
     static STACK: RefCell<STACK> = const { RefCell::new(STACK::new()) }
-}
-
-/// The cwd used by [`crate::run::item::PathItem::render`] for relative-path
-/// display. Set once per populate ([`STACK::populate`]); `None` disables
-/// relative display (initial pane, or no cwd).
-///
-/// Replaces the per-render `STACK::cwd()` lookup: render runs on background
-/// threads (injector/worker) that do not share the main thread's `STACK`
-/// thread-local, so the value is snapshotted here on the main thread instead.
-static RENDER_PATH: RwLock<Option<AbsPath>> = RwLock::new(None);
-
-/// Set the render cwd for the ongoing populate. `None` disables relative
-/// path display (see [`render_path`]).
-pub fn set_render_path(path: Option<AbsPath>) {
-    if let Ok(mut lock) = RENDER_PATH.write() {
-        *lock = path;
-    }
-}
-
-/// The render cwd for the ongoing populate, or `None` (no relative display).
-pub fn render_path() -> Option<AbsPath> {
-    RENDER_PATH.read().ok().and_then(|g| g.clone())
 }
 
 pub struct STACK {
@@ -223,15 +202,6 @@ impl STACK {
         injector: FsInjector,
         callback: impl FnOnce() + SSS,
     ) {
-        // the render cwd for this populate: the initial pane (index 0) with
-        // the InitialNoRelative marker renders without one — path.relative
-        // never triggers — otherwise the stack cwd
-        let no_relative = STACK.with(|cell| {
-            let Self { stack, index, .. } = &*cell.borrow();
-            *index == 0 && STORE::contains::<InitialNoRelative>()
-        });
-        set_render_path(if no_relative { None } else { Self::cwd() });
-
         let cfg = GLOBAL::cfg().clone();
         Self::with_current(|pane| {
             let msg = match pane {
@@ -259,6 +229,21 @@ impl STACK {
 
 // ---------------- utilities
 impl STACK {
+    /// The column context for the next populate: the initial cd-mode pane has
+    /// no parent to be relative to, so it renders absolute paths; every other
+    /// pane renders relative to its cwd.
+    pub fn render_ctx() -> RenderCtx {
+        let no_relative = STACK.with(|cell| {
+            let Self { index, .. } = &*cell.borrow();
+            *index == 0 && STORE::contains::<InitialNoRelative>()
+        });
+        RenderCtx::new(if no_relative {
+            None
+        } else {
+            Self::cwd().map(Arc::new)
+        })
+    }
+
     /// Return the cwd for Nav/Custom/Fd/Rg
     pub fn cwd() -> Option<AbsPath> {
         STACK.with(|cell| {
@@ -504,8 +489,8 @@ mod tests {
         assert_eq!(STACK::cwd(), Some(p2.clone()));
 
         // the thread-local stack is main-thread only: `STACK::cwd()` on a
-        // background thread sees an empty stack (the ACTIVE_CWD sync was
-        // replaced by RENDER_PATH — see set_render_path/populate)
+        // background thread sees an empty stack (the render cwd is snapshotted
+        // main-thread-side by STACK::render_ctx)
         let bg_cwd = std::thread::spawn(STACK::cwd).join().unwrap();
         assert_eq!(bg_cwd, None);
     }
