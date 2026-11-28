@@ -310,10 +310,12 @@ fn search_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
 
 fn apps_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
     let accept = keys_or_unbound(Action::Accept, binds);
+    let print = keys_or_unbound(Action::Print(String::new()), binds);
 
     format!(
         "Lists the apps on your system, most frecent first. {accept} runs the \
-         highlighted one on the items the pane was opened with."
+         highlighted one on the items the pane was opened with; {print} runs it \
+         without exiting."
     )
 }
 

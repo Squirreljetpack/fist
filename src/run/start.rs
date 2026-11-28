@@ -399,25 +399,10 @@ pub async fn start(
     // In the app pane, the picked program opens the pane's pending files
     // (fs :open, the OpenWith menu action); elsewhere the picked lines are
     // paths to open.
-    let app_files: Option<Vec<OsString>> = STACK::with_current(|p| match p {
-        FsPane::Apps { pending, .. } => Some(
-            pending
-                .iter()
-                .map(|p| p.inner().as_os_str().to_os_string())
-                .collect(),
-        ),
-        _ => None,
-    });
-    if let Some(files) = app_files {
+    if let Some(files) = app_pending_files() {
         match ret {
             Ok(lines) if !lines.is_empty() => {
-                let prog = &lines[0];
-                let mut conn = db().get_conn(DbTable::apps).await?;
-                let cmd = conn.get_cmd(&prog.path).await?;
-
-                let prog = Program::from_scanned_path(prog.path.clone(), cmd);
-
-                open_wrapped(Some(conn), Some(prog), &files, true).await?;
+                launch_app(lines[0].path.clone(), &files).await?;
                 Ok(())
             }
             Ok(_) => Ok(()),
@@ -448,6 +433,30 @@ pub async fn start(
             Err(e) => Err(e.into()),
         }
     }
+}
+
+/// The active app pane's pending files as `OsString` arguments, or `None` outside an app pane.
+pub(crate) fn app_pending_files() -> Option<Vec<OsString>> {
+    STACK::with_current(|p| match p {
+        FsPane::Apps { pending, .. } => Some(
+            pending
+                .iter()
+                .map(|p| p.inner().as_os_str().to_os_string())
+                .collect(),
+        ),
+        _ => None,
+    })
+}
+
+/// Launch `prog_path` detached on `files` and record the open in `DbTable::apps`.
+pub(crate) async fn launch_app(
+    prog_path: crate::abspath::AbsPath,
+    files: &[OsString],
+) -> Result<(), CliError> {
+    let mut conn = db().get_conn(DbTable::apps).await?;
+    let cmd = conn.get_cmd(&prog_path).await?;
+    let prog = Program::from_scanned_path(prog_path, cmd);
+    open_wrapped(Some(conn), Some(prog), files, true).await
 }
 
 fn set_envs(lines: &[PathItem]) {

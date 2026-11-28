@@ -32,7 +32,9 @@ use crate::{
     menu::{MenuEvaluationContext, MenuStrategy},
     mount,
     run::{
+        app_pending_files,
         item::short_display,
+        launch_app,
         mounts::{
             advance_file_mount, advance_mount_row, handle_mounts_unmount, handle_unmount_path,
             in_mounts_pane, is_mounts_pane_action, mounts_accept, pop_mounts_pane,
@@ -280,6 +282,25 @@ impl FsAction {
 /// accept to print, and the app pane always keeps the open flavor.
 fn accept_print_flavor(is_print: bool) -> bool {
     (GLOBAL::cfg().interface.alt_accept ^ is_print) && !STACK::in_app()
+}
+
+/// Launch the highlighted app on the app pane's pending files without exiting the TUI.
+fn launch_app_in_place(state: &MMState<'_>) {
+    let Some(prog) = state.current_raw() else {
+        return;
+    };
+    let Some(files) = app_pending_files() else {
+        return;
+    };
+    let display = match &prog.tail {
+        Ok([_, name]) if !name.is_empty() => Span::raw(name.clone()),
+        _ => short_display(&prog.path, prog.kind()),
+    };
+    TOAST::push(ToastStyle::Normal, "Opened", [display]);
+    let prog_path = prog.path.clone();
+    TASKS::spawn("open app", async move {
+        launch_app(prog_path, &files).await._elog();
+    });
 }
 
 /// Whether filesystem nav actions are remapped in the current pane: the app
@@ -592,6 +613,10 @@ pub fn fsaction_aliaser(
                     actions
                 } else {
                     let is_print = matches!(a, Action::Print(_));
+                    if is_print && STACK::in_app() {
+                        launch_app_in_place(state);
+                        return acs![];
+                    }
                     let print_flavor = accept_print_flavor(is_print);
 
                     // the emitted accepts end the session: confirm in-flight
