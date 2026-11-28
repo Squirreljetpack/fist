@@ -63,8 +63,9 @@ bitflags! {
 #[derive(Copy, Clone, Debug, Default, strum_macros::Display)]
 #[strum(serialize_all = "lowercase")]
 pub enum ToastStyle {
-    /// Standard notification (default label `"normal"`), styled dim/italic.
+    /// Plain note, styled dim/italic.
     #[default]
+    #[strum(to_string = "note")]
     Normal,
     /// Informational message (light blue).
     Info,

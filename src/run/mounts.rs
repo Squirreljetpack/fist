@@ -450,12 +450,23 @@ pub(crate) fn handle_mounts_unmount(
     force: bool,
     no_confirm: bool,
 ) {
-    let row_ids = state
+    let mut row_ids = state
         .map_selected_to_vec(|_, item| item.value())
         .into_iter()
         .flatten()
         .collect::<Vec<u64>>();
     if row_ids.is_empty() {
+        return;
+    }
+
+    // a custom mount with no destination is not mounted and has no row to
+    // remove, so its prompt could only end in "Nothing to unmount"
+    row_ids.retain(|id| {
+        mount::MountRegistry::get(*id)
+            .is_some_and(|row| row.strategy != mount::MountStrategy::Custom || row.dest.is_some())
+    });
+    if row_ids.is_empty() {
+        TOAST::notice(ToastStyle::Normal, "Nothing to unmount");
         return;
     }
 
