@@ -34,7 +34,7 @@ use crate::{
         reload::{fs_post_reload_new, sync_mode},
         state::{
             AcceptAsPrint, DB_FILTER, GLOBAL, HideMetadata, LockPromptSetting, STACK, STORE,
-            SmartGitVisibility, TASKS, context::ActionContext, sort, ui::global_ui_init,
+            SmartGitVisibility, TASKS, TOAST, context::ActionContext, sort, ui::global_ui_init,
         },
     },
     spawn::{Program, open_wrapped},
@@ -161,6 +161,9 @@ fn make_mm(
         if state.overlay_index() == Some(OverlayId::Menu.index()) {
             GLOBAL::send_action(crate::run::FsAction::ReloadMenu);
         }
+    });
+    mm.register_event_handler(Event::ResultsScrolled | Event::ResultsClicked, |_, _| {
+        TOAST::clear_sustained();
     });
 
     mm
@@ -304,7 +307,7 @@ pub async fn start(
     let empty_overlay = EmptyOverlay::new(
         menu.frame.as_ref().unwrap().clone(),
         menu.min_width,
-        "No available\nactions",
+        "\nNo available\nactions",
     );
     let builder = PickOptions::new()
         .previewer(previewer)
@@ -424,6 +427,10 @@ pub async fn start(
                 if prog.is_some() {
                     crate::spawn::init_spawn_with(Vec::new()); // if opener is set explicitly, ignore spawn_with
                 }
+                // Detach the default opener when stdout is piped (e.g. `$(...)`
+                // in shell wrappers) so it neither blocks the shell nor holds
+                // the command-substitution pipe open.
+                let detach = detach || (prog.is_none() && !atty::is(atty::Stream::Stdout));
 
                 // the default is the same behavior as fs :open, which also called by fs :tool lessfilter open
                 open_wrapped(Some(conn), prog, &files, detach).await?;

@@ -185,22 +185,53 @@ pub fn fs_reload(
     sync_mode();
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ActivePaneFilter {
+    None,
+    Mounts,
+    Apps,
+}
+
 /// Replace the matchmaker mode stack with the current pane's mode, keeping
-/// the `prompt` tag while the query bar is active. Called from [`fs_reload`]
-/// and the prompt transitions; startup calls it once for the initial pane.
+/// the `prompt` tag while the query bar is active, and sync the per-pane
+/// action filter when entering or leaving filtered panes. Called from
+/// [`fs_reload`] and the prompt transitions; startup calls it once for the
+/// initial pane.
 pub fn sync_mode() {
-    let mode = STACK::with_current(|pane| {
-        if STORE::contains::<InPrompt>() {
+    thread_local! {
+        static LAST_FILTER: std::cell::Cell<ActivePaneFilter> =
+            const { std::cell::Cell::new(ActivePaneFilter::None) };
+    }
+
+    let (mode, next_filter) = STACK::with_current(|pane| {
+        let mode = if STORE::contains::<InPrompt>() {
             format!("{},prompt", pane.mode())
         } else {
             pane.mode().to_string()
-        }
+        };
+        let next_filter = match pane {
+            FsPane::Mounts { .. } => ActivePaneFilter::Mounts,
+            FsPane::Apps { .. } => ActivePaneFilter::Apps,
+            _ => ActivePaneFilter::None,
+        };
+        (mode, next_filter)
     });
     // the pane stack is thread-local: publish mounts-pane visibility so the
     // discovery task wakes on entry and parks on exit
-    crate::mount::discovery::set_pane_active(STACK::with_current(|p| {
-        matches!(p, FsPane::Mounts { .. })
-    }));
+    crate::mount::discovery::set_pane_active(next_filter == ActivePaneFilter::Mounts);
+    if LAST_FILTER.with(|cell| cell.replace(next_filter)) != next_filter {
+        let filter = match next_filter {
+            ActivePaneFilter::None => None,
+            ActivePaneFilter::Mounts => Some(std::sync::Arc::new(
+                crate::run::mounts::mounts_pane_action_filter,
+            )
+                as matchmaker::message::ActionFilter<crate::run::FsAction>),
+            ActivePaneFilter::Apps => Some(crate::run::binds::app_pane_action_filter(
+                GLOBAL::cfg().interface.allow_nav_in_app,
+            )),
+        };
+        GLOBAL::send_bind(BindDirective::SetActionFilter(filter));
+    }
     GLOBAL::send_bind(BindDirective::SetMode(mode));
 }
 

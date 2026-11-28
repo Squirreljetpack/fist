@@ -48,7 +48,6 @@ pub enum ExecutionMode {
     HelpMenu = 14,
     HelpQueue = 15,
     HelpOptions = 16,
-    HelpMount = 17,
     HelpItemOptions = 18,
 }
 
@@ -64,7 +63,6 @@ impl ExecutionMode {
             14 => Some(Self::HelpMenu),
             15 => Some(Self::HelpQueue),
             16 => Some(Self::HelpOptions),
-            17 => Some(Self::HelpMount),
             18 => Some(Self::HelpItemOptions),
             _ => None,
         }
@@ -286,7 +284,6 @@ pub(super) fn build_exec_command(
         | ExecutionMode::HelpMenu
         | ExecutionMode::HelpQueue
         | ExecutionMode::HelpOptions
-        | ExecutionMode::HelpMount
         | ExecutionMode::HelpItemOptions
         | ExecutionMode::CustomMount => {
             return None;

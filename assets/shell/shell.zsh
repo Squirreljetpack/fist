@@ -39,6 +39,8 @@ $${Z_NAME}() {
     esac
   )" || return
 
+  [ -n "$__fist_results" ] || return 0
+
   if [ -d "$__fist_results" ]; then
     cd "$__fist_results" || return
   else
@@ -122,6 +124,7 @@ function $${Z_NAME}
         popd >/dev/null
     end
     test $__fist_status -eq 0; or return $__fist_status
+    test -n "$__fist_results"; or return 0
 
     if test -d "$__fist_results"
         cd "$__fist_results"; or return

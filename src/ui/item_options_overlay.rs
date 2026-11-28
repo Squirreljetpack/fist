@@ -17,6 +17,7 @@ use crate::{
             QUEUE, QueueView,
             options::{OptionSpec, specs_for},
         },
+        state::TOAST,
     },
     ui::input::{InputWidget, InputWidgetConfig},
     utils::serde::frame_result,
@@ -154,9 +155,16 @@ impl ItemOptionsOverlay {
     }
 
     /// Rebuild the specs and effective values from the targeted row. A row
-    /// without options (or a stale target) closes the overlay.
-    /// Text options ignore the spec default and start empty.
+    /// without options, a stale target, or a row already in progress closes the
+    /// overlay. Text options ignore the spec default and start empty.
     pub fn reload(&mut self) {
+        if self
+            .target
+            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+        {
+            self.close();
+            return;
+        }
         let specs = self
             .target
             .and_then(|(view, row)| QUEUE::view_kind(view, row))
@@ -209,15 +217,19 @@ impl ItemOptionsOverlay {
             None => choices.len() - 1,
         };
         let value = choices[next].clone();
-        self.values[self.cursor] = value.clone();
-        if let Some((view, row)) = self.target {
-            QUEUE::set_option(
+        if let Some((view, row)) = self.target
+            && !QUEUE::set_option(
                 view,
                 row,
                 spec.key(),
-                (value != spec.default).then_some(value),
-            );
+                (value != spec.default).then_some(value.clone()),
+            )
+        {
+            self.close();
+            TOAST::push_skipped();
+            return;
         }
+        self.values[self.cursor] = value;
     }
 
     /// Begin editing the focused text option, seeding the buffer with its
@@ -226,6 +238,14 @@ impl ItemOptionsOverlay {
         &mut self,
         c: char,
     ) {
+        if self
+            .target
+            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+        {
+            self.close();
+            TOAST::push_skipped();
+            return;
+        }
         let mut input = InputWidget::new(InputWidgetConfig::default());
         input.set_value(self.values[self.cursor].clone());
         input.handle_input(c);
@@ -242,16 +262,37 @@ impl ItemOptionsOverlay {
             return;
         };
         let value = input.value();
-        self.values[self.cursor] = value.clone();
-        if let Some((view, row)) = self.target {
-            QUEUE::set_option(view, row, spec.key(), (!value.is_empty()).then_some(value));
+        if let Some((view, row)) = self.target
+            && !QUEUE::set_option(
+                view,
+                row,
+                spec.key(),
+                (!value.is_empty()).then_some(value.clone()),
+            )
+        {
+            self.close();
+            TOAST::push_skipped();
+            return;
         }
+        self.values[self.cursor] = value;
     }
 
     pub fn handle_input(
         &mut self,
         c: char,
     ) -> OverlayEffect {
+        if self.editing.is_none() && c == 'q' {
+            self.close();
+            return OverlayEffect::None;
+        }
+        if self
+            .target
+            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+        {
+            self.close();
+            TOAST::push_skipped();
+            return OverlayEffect::None;
+        }
         if let Some(input) = &mut self.editing {
             input.handle_input(c);
             return OverlayEffect::None;
@@ -262,9 +303,6 @@ impl ItemOptionsOverlay {
             self.begin_edit(c);
             return OverlayEffect::None;
         }
-        if c == 'q' {
-            self.close();
-        }
         OverlayEffect::None
     }
 
@@ -274,6 +312,23 @@ impl ItemOptionsOverlay {
     ) -> ItemOptionsEffect {
         if self.specs.is_empty() {
             self.close();
+            return ItemOptionsEffect::None;
+        }
+        if self.editing.is_none()
+            && matches!(
+                action,
+                Action::Accept | Action::Quit(_) | Action::Custom(FsAction::ShowMenu)
+            )
+        {
+            self.close();
+            return ItemOptionsEffect::None;
+        }
+        if self
+            .target
+            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+        {
+            self.close();
+            TOAST::push_skipped();
             return ItemOptionsEffect::None;
         }
         if self.editing.is_some() {

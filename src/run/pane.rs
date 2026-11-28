@@ -381,7 +381,7 @@ impl FsPane {
             FsPane::Folders { .. } => "dirs",
             FsPane::Apps { .. } => "app",
             FsPane::Stash { .. } => "stash",
-            FsPane::Mounts { .. } => "mounts",
+            FsPane::Mounts { .. } => "mount",
             FsPane::Nav { .. } => "nav",
         }
     }

@@ -41,7 +41,6 @@ pub enum OverlayHelp {
     Menu,
     Queue,
     Options,
-    Mount,
     ItemOptions,
 }
 
@@ -51,7 +50,6 @@ impl OverlayHelp {
             Self::Menu => ExecutionMode::HelpMenu,
             Self::Queue => ExecutionMode::HelpQueue,
             Self::Options => ExecutionMode::HelpOptions,
-            Self::Mount => ExecutionMode::HelpMount,
             Self::ItemOptions => ExecutionMode::HelpItemOptions,
         }
     }
@@ -61,7 +59,6 @@ impl OverlayHelp {
             ExecutionMode::HelpMenu => Some(Self::Menu),
             ExecutionMode::HelpQueue => Some(Self::Queue),
             ExecutionMode::HelpOptions => Some(Self::Options),
-            ExecutionMode::HelpMount => Some(Self::Mount),
             ExecutionMode::HelpItemOptions => Some(Self::ItemOptions),
             _ => None,
         }
@@ -72,20 +69,17 @@ impl OverlayHelp {
             Self::Menu => include_str!("../../../assets/help/menu.txt"),
             Self::Queue => include_str!("../../../assets/help/queue.txt"),
             Self::Options => include_str!("../../../assets/help/options.txt"),
-            Self::Mount => include_str!("../../../assets/help/mount.txt"),
             Self::ItemOptions => include_str!("../../../assets/help/item_options.txt"),
         }
     }
 
     /// The overlay this document belongs to, for reopening it after paging.
-    /// Documents that belong to a pane rather than an overlay have none.
-    fn overlay_index(self) -> Option<usize> {
+    fn overlay_index(self) -> usize {
         match self {
-            Self::Menu => Some(OverlayId::Menu.index()),
-            Self::Queue => Some(OverlayId::Queue.index()),
-            Self::Options => Some(OverlayId::Options.index()),
-            Self::Mount => None,
-            Self::ItemOptions => Some(OverlayId::Queue.index()),
+            Self::Menu => OverlayId::Menu.index(),
+            Self::Queue => OverlayId::Queue.index(),
+            Self::Options => OverlayId::Options.index(),
+            Self::ItemOptions => OverlayId::Queue.index(),
         }
     }
 }
@@ -152,20 +146,38 @@ pub(super) fn register_help_handler(
             state.discriminant_payload = None;
             state.clear_interrupt();
 
-            let mut resolved =
-                resolve_static_preview(&Text::default(), &help_factory, &help_config);
-            // Pane-specific guidance follows the binds, separated by a rule.
-            if let Some(extra) = pane_extra_help(&binds.load()) {
-                resolved.lines.push(Line::from(Span::styled(
+            let loaded_binds = binds.load();
+            let resolved = resolve_static_preview(&Text::default(), &help_factory, &help_config);
+            let rule = || {
+                Line::from(Span::styled(
                     "  ─────────────────────────────────────────",
                     Style::default().fg(Color::DarkGray),
-                )));
-                resolved.lines.push(Line::from(""));
-                resolved
-                    .lines
-                    .extend(extra.lines().map(|line| Line::from(line.to_string())));
-            }
-            let ansi_text = text_to_ansi(&resolved);
+                ))
+            };
+            let out = if STACK::with_current(|p| matches!(p, FsPane::Mounts { .. })) {
+                let doc = mounts_extra_help(&loaded_binds);
+                let mut text = Text::from(
+                    doc.lines()
+                        .map(|line| Line::from(line.to_string()))
+                        .collect::<Vec<_>>(),
+                );
+                text.lines.push(Line::from(""));
+                text.lines.push(rule());
+                text.lines.push(Line::from(""));
+                text.lines.extend(resolved.lines);
+                text
+            } else {
+                let mut text = resolved;
+                // Pane-specific guidance follows the binds, separated by a rule.
+                if let Some(extra) = pane_extra_help(&loaded_binds) {
+                    text.lines.push(rule());
+                    text.lines.push(Line::from(""));
+                    text.lines
+                        .extend(extra.lines().map(|line| Line::from(line.to_string())));
+                }
+                text
+            };
+            let ansi_text = text_to_ansi(&out);
             let _ = crate::pager::page_reader(Cursor::new(ansi_text.into_bytes()), true);
             return;
         }
@@ -177,9 +189,6 @@ pub(super) fn register_help_handler(
         state.clear_interrupt();
 
         let mut page = fill_bind_column(document.contents(), &binds.load());
-        if document == OverlayHelp::Mount {
-            page = color_mount_markers(&page);
-        }
         if document == OverlayHelp::Menu {
             let actions = STORE::take::<MenuActionHelp>()
                 .map(|help| help.0)
@@ -188,9 +197,7 @@ pub(super) fn register_help_handler(
         }
         let _ = crate::pager::page_reader(Cursor::new(page.into_bytes()), true);
         // return to the overlay that asked for the document
-        if let Some(index) = document.overlay_index() {
-            GLOBAL::send_action(Action::Overlay(index));
-        }
+        GLOBAL::send_action(Action::Overlay(document.overlay_index()));
     });
 }
 
@@ -206,9 +213,9 @@ fn color_mount_markers(doc: &str) -> String {
     ];
     let mut out = doc.to_string();
     for (glyph, label, color) in MARKERS {
-        let needle = format!("- {glyph} {label}");
+        let needle = format!("{glyph} {label}");
         let colored = span_to_ansi(&Span::styled(glyph, Style::default().fg(color)));
-        let replacement = format!("- {colored} {label}");
+        let replacement = format!("{colored} {label}");
         out = out.replace(&needle, &replacement);
     }
     out
@@ -252,6 +259,11 @@ fn pane_extra_help(binds: &ResolvedBindMap<FsAction>) -> Option<String> {
         FsPane::Apps { .. } => Some(apps_extra_help(binds)),
         _ => None,
     })
+}
+
+fn mounts_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
+    let page = fill_bind_column(include_str!("../../../assets/help/mount.txt"), binds);
+    color_mount_markers(&page)
 }
 
 fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
@@ -313,7 +325,7 @@ fn apps_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
     let print = keys_or_unbound(Action::Print(String::new()), binds);
 
     format!(
-        "Lists the apps on your system, most frecent first. {accept} runs the \
+        "Lists the apps on your system according to frecency. {accept} runs the \
          highlighted one on the items the pane was opened with; {print} runs it \
          without exiting."
     )

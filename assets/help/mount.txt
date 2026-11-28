@@ -1,33 +1,19 @@
-F:st — Mounts
-=============
-
-The mounts pane lists discovered volumes and configured mounts in two
-columns: the mount name and its status.
+The mounts pane lists discovered volumes and configured mounts together with their status.
 
 Status markers
 --------------
-- ● Mounted
-- ● Pending
-- ● Failed
-- ● Unresponsive
-- ○ Inactive
+● Mounted
+● Pending
+● Failed
+● Unresponsive
+○ Inactive
 
-Keys
-----
+Actions
+-------
 | action | bind | description |
 |--------|------|-------------|
-| Up(1) | | move up |
-| Down(1) | | move down |
-| Advance | | enter a mounted row (or partial extraction dir) inside f:st; retries inactive or failed rows |
+| Advance | | mount or enter |
 | Parent | | leave the mounts pane |
-| Accept | | open or print the destination of a mounted row; retries inactive or failed rows without exiting |
-| LFPaged(Extended) | | page the contents of a mounted directory |
-| Lessfilter(Open) | | open the destination of a mounted row through lessfilter |
-| Lessfilter(Edit) | | edit or open the destination directory in your editor |
-| Remount | | retry the mount of the highlighted row in place |
-| ReloadMounts | | run a discovery pass now; the highlighted row stays under the cursor |
-| Trash | | graceful unmount; removes dead rows |
-| Delete | | force unmount: reclaims stuck loop devices by source and lazy-unmounts busy external or remote volumes; removes dead rows |
-| ShowMounts | | close or toggle the mounts pane |
-| Help | | show this document |
-| Quit(1) | | exit |
+| Accept | | mount or accept |
+| Trash | | unmount or drop a dead row |
+| Delete | | force (lazy) unmount |

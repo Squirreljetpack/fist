@@ -128,7 +128,7 @@ pub(crate) fn is_mounts_pane_action(fa: &FsAction) -> bool {
             | FsAction::CopyPath
             | FsAction::LockPrompt(_)
             | FsAction::JumpOrAccept(_)
-            // safe pane and UI switches
+        // safe pane and UI switches
             | FsAction::Undo
             | FsAction::Redo
             | FsAction::ShowQueue
@@ -137,6 +137,28 @@ pub(crate) fn is_mounts_pane_action(fa: &FsAction) -> bool {
             | FsAction::App
             | FsAction::Lessfilter { .. }
     )
+}
+
+/// Bindmap whitelist applied while the mounts pane is active: delegates custom
+/// actions to [`is_mounts_pane_action`] and drops shell/command execution
+/// builtins (while keeping empty `Reload`/`Print` which the pane handles).
+pub(crate) fn mounts_pane_action_filter(
+    a: &matchmaker::action::Action<FsAction>
+) -> Option<Actions<FsAction>> {
+    use matchmaker::action::Action;
+    let keep = match a {
+        Action::Custom(fa) => is_mounts_pane_action(fa),
+        Action::Execute(_)
+        | Action::ExecuteAsync(_)
+        | Action::ExecuteThen(_)
+        | Action::ExecuteSilent(_)
+        | Action::Become(_)
+        | Action::BecomeSilent(_)
+        | Action::Store(_) => false,
+        Action::Reload(s) | Action::Print(s) => s.is_empty(),
+        _ => true,
+    };
+    if keep { None } else { Some(acs![]) }
 }
 
 /// The accept behavior of the mounts pane, when it is current: `None` accepts a

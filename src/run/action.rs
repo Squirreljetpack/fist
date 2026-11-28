@@ -1529,10 +1529,6 @@ pub fn fsaction_handler(
             }
             let is_builtin = BUILTIN_KINDS.contains(&kind.as_str());
             if is_builtin {
-                if STACK::in_app() {
-                    TOAST::notice(ToastStyle::Error, format!("Unknown queue kind: {kind}"));
-                    return;
-                }
                 match kind.as_str() {
                     "move" => GLOBAL::send_action(FsAction::Move),
                     "copy" => GLOBAL::send_action(FsAction::Copy),
@@ -1780,13 +1776,7 @@ pub fn fsaction_handler(
         FsAction::Help => {
             // Overlays request help on their own state; this arm handles Help
             // from the main action stream.
-            let mode = if in_mounts_pane() {
-                // the pane's own document: no overlay to reopen afterwards
-                ExecutionMode::HelpMount
-            } else {
-                ExecutionMode::Help
-            };
-            state.discriminant_payload = Some(mode.discriminant());
+            state.discriminant_payload = Some(ExecutionMode::Help.discriminant());
             state.set_interrupt(Interrupt::Execute, String::new());
         }
         FsAction::Lessfilter {
@@ -1795,10 +1785,10 @@ pub fn fsaction_handler(
             header,
             special: _,
         } => {
-            if STACK::in_app() {
-                // todo
-                return;
-            }
+            // we allow Lessfilter actions
+            // if STACK::in_app() {
+            //     return;
+            // }
 
             if state.current_raw().is_none() && !state.picker_ui.results.cursor_disabled() {
                 return;
@@ -1948,11 +1938,6 @@ pub fn fsaction_handler(
         // gets first crack; when the menu itself is open they are handed
         // back so the menu can trigger the matching item.
         FsAction::New | FsAction::NewFolder | FsAction::Rename | FsAction::SetAlias(_) => {
-            // New/NewFolder/Rename act on filesystem items, and the app pane
-            // lists commands. SetAlias does apply: it labels the command.
-            if !matches!(a, FsAction::SetAlias(_)) && STACK::in_app() {
-                return;
-            }
             if state.overlay_index() == Some(OverlayId::Menu.index()) {
                 GLOBAL::send_action(a.clone());
                 return;

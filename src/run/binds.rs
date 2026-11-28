@@ -1,7 +1,9 @@
 use matchmaker::{
+    acs,
     action::Action,
     bindmap,
     binds::{BindMap, BindMapExt, key},
+    message::ActionFilter,
 };
 
 use crate::lessfilter::Preset;
@@ -50,6 +52,43 @@ pub fn retain_simple_ui(binds: &mut BindMap<FsAction>) {
         }
     }
     binds.filter_action(is_simple_ui_action);
+}
+
+/// Bindmap filter applied while the app pane is active: drops filesystem
+/// creations, renames, transfers, and mount-only actions, and remaps nav/delete
+/// actions to query-editing actions unless `allow_nav` is enabled.
+pub fn app_pane_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
+    std::sync::Arc::new(move |a: &Action<FsAction>| {
+        if !allow_nav {
+            match a {
+                Action::Custom(FsAction::Parent) => return Some(acs![Action::BackwardChar]),
+                Action::Custom(FsAction::Advance) => return Some(acs![Action::ForwardChar]),
+                Action::Custom(FsAction::Trash(_) | FsAction::Delete(_)) => {
+                    return Some(acs![Action::DeleteWord]);
+                }
+                _ => {}
+            }
+        }
+        if matches!(
+            a,
+            Action::Custom(
+                FsAction::New
+                    | FsAction::NewFolder
+                    | FsAction::Rename
+                    | FsAction::Move
+                    | FsAction::Copy
+                    | FsAction::Paste(_)
+                    | FsAction::Remount
+                    | FsAction::ReloadMounts
+                    | FsAction::Unmount(_)
+                    | FsAction::App
+            )
+        ) {
+            Some(acs![])
+        } else {
+            None
+        }
+    })
 }
 
 fn is_simple_ui_action(a: &Action<FsAction>) -> bool {

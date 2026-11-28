@@ -593,14 +593,17 @@ impl QUEUE {
     }
 
     /// Set (`Some`) or clear (`None`) one option override on the row.
+    /// Returns `false` if the row does not exist, is not in the shared queue,
+    /// or is already in progress.
     pub fn set_option(
         view: QueueView,
         index: usize,
         key: &str,
         value: Option<String>,
-    ) {
+    ) -> bool {
         if let QueueView::Shared = view
             && let Some(item) = QUEUE_STATE.lock().unwrap().shared.get_mut(index)
+            && !item.status.state.is_started()
         {
             match value {
                 Some(v) => {
@@ -610,7 +613,9 @@ impl QUEUE {
                     item.options.remove(key);
                 }
             }
+            return true;
         }
+        false
     }
 
     /// Whether the entry at `index` may have its source or destination
@@ -641,7 +646,9 @@ impl QUEUE {
         match view {
             QueueView::Shared => {
                 let mut state = QUEUE_STATE.lock().unwrap();
-                if let Some(item) = state.shared.get_mut(index) {
+                if let Some(item) = state.shared.get_mut(index)
+                    && !item.status.state.is_started()
+                {
                     if let Some(p) = path {
                         item.src = vec![p];
                     }
