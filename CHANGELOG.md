@@ -1,3 +1,57 @@
+## [0.0.7] - 2026-11-28
+
+## [0.0.7] - 2026-11-28
+
+### 🚀 Features
+
+- Remove pager tool
+- Better paged previews
+- Shutdown faster
+- *(queue)* Toggle ShowQueue, confirm accepts while transfers run
+- *(queue)* Per-row item options overlay
+- *(mount)* Use zbus UDisks2 D-Bus API on Linux
+- *(actions)* swap, organize: normalize filename
+- *(queue)* Patch selection style over current row, error toast for optionless rows
+- *(lua)* Bare and context-prefixed toast forms
+- Improve toasts
+- Alt-open in app pane
+
+### 🐛 Bug Fixes
+
+- *(execute)* Decode silent-mode discriminants correctly
+- *(clipboard)* Silent copies log failures instead of toasting
+- Preserve prompt-cursor through reload
+- Blocking fs ops in render
+- Skipped re-renders
+- *(mount)* Detect hotplug-bus and dm-backed external volumes
+- *(help)* Unify help discriminants in ExecutionMode
+- *(reload)* Repopulate on an empty Reload action
+- *(reload)* Drop the stale results table when entering a directory
+- *(menu)* Pasted newlines no longer submit the prompt
+- *(db)* Keep fist temp paths out of history
+- *(menu)* Show Extract for supported selections
+- Keep blocking fs work off the UI thread and the queue lock
+- Various
+
+### 💼 Other
+
+- Clearer destructive confirm labels
+- matchmaker 0.2.0
+
+### 🚜 Refactor
+
+- *(render)* Carry the render cwd in the picker's column context
+- *(results)* Delay_clear_ms bounds the reload hold
+
+### 📚 Documentation
+
+- Update
+
+### ⚡ Performance
+
+- *(fist-size)* Classify added paths on the pool, not the caller
+- Load menu actions on first menu open
+
 ## [0.0.6] - 2026-11-20
 
 ### 🐛 Bug Fixes
