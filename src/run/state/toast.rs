@@ -503,56 +503,74 @@ mod tests {
     }
 
     #[test]
-    fn test_scoped_flags_survive_clear() {
+    fn test_clear_and_targeted_op_policy() {
+        let entry = |flags: ToastFlags| ToastEntry {
+            prefix: Span::raw("policy"),
+            message: Vec::new(),
+            discriminant: flags.bits(),
+        };
+        let transient = entry(ToastFlags::empty());
+        let sustained = entry(ToastFlags::SUSTAINED);
+        let persist = entry(ToastFlags::PERSIST);
+        let lua = entry(ToastFlags::LUA);
+
+        // Pane switches drop transient and Lua toasts, keeping results and progress.
+        assert!(!keep_for_clear(&transient));
+        assert!(!keep_for_clear(&lua));
+        assert!(keep_for_clear(&sustained));
+        assert!(keep_for_clear(&persist));
+
+        // Cursor movement also drops sustained results.
+        assert!(!keep_for_clear_sustained(&transient));
+        assert!(!keep_for_clear_sustained(&lua));
+        assert!(!keep_for_clear_sustained(&sustained));
+        assert!(keep_for_clear_sustained(&persist));
+
+        // Targeted remove/replace/pop never match Lua entries.
+        assert!(same_target_scope(&transient, "policy", ToastFlags::empty()));
+        assert!(same_target_scope(&sustained, "policy", ToastFlags::empty()));
+        assert!(!same_target_scope(&lua, "policy", ToastFlags::empty()));
+        assert!(same_target_scope(&lua, "policy", ToastFlags::LUA));
+        assert!(!same_target_scope(&sustained, "other", ToastFlags::empty()));
+    }
+
+    /// The toast log is process-global, so every entry asserted on here is
+    /// [`ToastFlags::PERSIST`]: clears run by other tests keep it, leaving only
+    /// the Lua bit to decide which targeted ops match.
+    #[test]
+    fn test_targeted_ops_ignore_lua_entries() {
         let _guard = TEST_LOCK._lock();
         GLOBAL::init_test_senders();
 
-        const TRANSIENT: &str = "Test transient";
-        const SUSTAINED: &str = "Test sustained";
-        const PERSISTENT: &str = "Test persistent";
-        const MM_NATIVE: &str = "Test mm native";
         const LUA_SHARED: &str = "Test lua shared";
-        toast::remove(TRANSIENT);
-        toast::remove(SUSTAINED);
-        toast::remove(PERSISTENT);
-        toast::remove(MM_NATIVE);
-        toast::remove(LUA_SHARED);
-
-        Scoped(0).push(Span::raw(MM_NATIVE), Line::from("transient"));
-        TOAST::push(ToastStyle::Normal, TRANSIENT, [Span::raw("tmp")]);
-        TOAST::LUA.push(ToastStyle::Normal, LUA_SHARED, [Span::raw("from lua")]);
-        TOAST::SUSTAINED.push(ToastStyle::Success, SUSTAINED, [Span::raw("a.rs")]);
-        TOAST::PERSIST.push(ToastStyle::Info, PERSISTENT, [Span::raw("b.zip")]);
-
-        // Targeted remove/replace ignores Lua entries.
-        TOAST::remove(LUA_SHARED);
-        TOAST::replace(ToastStyle::Normal, LUA_SHARED, Span::raw("from rust"));
-        assert_eq!(
+        let count = || {
             toast::entries()
                 .iter()
                 .filter(|e| e.prefix.content == LUA_SHARED)
-                .count(),
-            2
+                .count()
+        };
+
+        toast::remove(LUA_SHARED);
+        (ToastFlags::LUA | ToastFlags::PERSIST).push(
+            ToastStyle::Normal,
+            LUA_SHARED,
+            [Span::raw("from lua")],
         );
+        TOAST::remove(LUA_SHARED);
+        assert_eq!(count(), 1, "targeted remove must ignore Lua entries");
 
-        TOAST::clear();
-        {
-            let entries = toast::entries();
-            assert!(entries.iter().all(|e| e.prefix.content != TRANSIENT));
-            assert!(entries.iter().all(|e| e.prefix.content != MM_NATIVE));
-            assert!(entries.iter().all(|e| e.prefix.content != LUA_SHARED));
-            assert!(entries.iter().any(|e| e.prefix.content == SUSTAINED));
-            assert!(entries.iter().any(|e| e.prefix.content == PERSISTENT));
-        }
+        TOAST::PERSIST.replace(ToastStyle::Normal, LUA_SHARED, Span::raw("from rust"));
+        assert_eq!(count(), 2, "replace must add its entry beside the Lua one");
+        let entries = toast::entries();
+        let lua_entry = entries
+            .iter()
+            .find(|e| {
+                e.prefix.content == LUA_SHARED && e.discriminant & ToastFlags::LUA.bits() != 0
+            })
+            .expect("Lua entry survives targeted replace");
+        assert_eq!(lua_entry.message, vec![Line::from("from lua")]);
 
-        TOAST::clear_sustained();
-        {
-            let entries = toast::entries();
-            assert!(entries.iter().all(|e| e.prefix.content != SUSTAINED));
-            assert!(entries.iter().any(|e| e.prefix.content == PERSISTENT));
-        }
-
-        TOAST::remove(PERSISTENT);
+        toast::remove(LUA_SHARED);
     }
 
     #[test]
@@ -564,9 +582,9 @@ mod tests {
         const SHOW: &str = "Test showing";
         TOAST::remove(SORT);
         TOAST::remove(SHOW);
-        TOAST::SUSTAINED.push(ToastStyle::Normal, SORT, [Span::raw("initial")]);
-        TOAST::replace(ToastStyle::Normal, SHOW, Span::raw("hidden"));
-        TOAST::replace(ToastStyle::Normal, SORT, Span::raw("recent"));
+        TOAST::PERSIST.push(ToastStyle::Normal, SORT, [Span::raw("initial")]);
+        TOAST::PERSIST.push(ToastStyle::Normal, SHOW, [Span::raw("hidden")]);
+        TOAST::PERSIST.replace(ToastStyle::Normal, SORT, Span::raw("recent"));
 
         {
             let entries = toast::entries();
@@ -578,7 +596,7 @@ mod tests {
             assert_eq!(positions, vec![SORT, SHOW]);
             let sort_entry = entries.iter().find(|e| e.prefix.content == SORT).unwrap();
             assert_eq!(sort_entry.message, vec![Line::from("recent")]);
-            assert_eq!(sort_entry.discriminant, 0);
+            assert_eq!(sort_entry.discriminant, ToastFlags::PERSIST.bits());
         }
 
         TOAST::remove(SORT);

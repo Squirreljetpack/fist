@@ -14,10 +14,7 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{
-        OnceLock,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 use cba::blaim::{ClaimPolicy, reserve_dir};
@@ -47,6 +44,8 @@ pub fn root() -> PathBuf {
 /// before the first extraction exists.
 #[cfg(unix)]
 fn arm_exit_hook() {
+    use std::sync::OnceLock;
+
     static ARMED: OnceLock<()> = OnceLock::new();
     ARMED.get_or_init(|| unsafe {
         libc::atexit(cleanup_on_exit);

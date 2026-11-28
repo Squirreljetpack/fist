@@ -960,6 +960,9 @@ mod tests {
         let f = dir.join("file.txt");
         let mut file = File::create(&f).unwrap();
         file.write_all(&[0; 42]).unwrap();
+        // Close the handle before sizing: Windows reports a stale (zero) size
+        // for a file still open for writing when its directory is enumerated.
+        drop(file);
         fs::create_dir(dir.join("sub")).unwrap();
 
         let cache = DirSizeCache::new();

@@ -2,12 +2,13 @@ use std::{
     collections::VecDeque,
     path::Path,
     sync::{
-        Arc, Condvar, LazyLock, Mutex, OnceLock,
+        Arc, Condvar, LazyLock, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread::JoinHandle,
-    time::Duration,
 };
+#[cfg(debug_assertions)]
+use std::{sync::OnceLock, time::Duration};
 
 use crate::{
     abspath::AbsPath,
@@ -263,7 +264,10 @@ pub fn bump_generation() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, AtomicUsize};
+    use std::{
+        sync::atomic::{AtomicBool, AtomicUsize},
+        time::Duration,
+    };
 
     /// Block until the gated worker is inside its probe (bounded, fail-fast),
     /// replacing sleep-based timing assumptions.
@@ -334,10 +338,11 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
 
-        assert_eq!(
-            *order.lock().unwrap(),
-            vec!["/gate", "/third", "/second", "/first"]
-        );
+        let expected: Vec<String> = ["/gate", "/third", "/second", "/first"]
+            .into_iter()
+            .map(|path| AbsPath::new(path).to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(*order.lock().unwrap(), expected);
         // Multiple completions before take_results coalesce to one notify.
         assert_eq!(notifies.load(Ordering::Acquire), 1);
 

@@ -411,6 +411,7 @@ fn exists_on_non_local(
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn run_shell_captures_stderr_and_exit_code() {
         let err = run_shell("echo 'probe failed' >&2; exit 3", None).unwrap_err();
@@ -418,6 +419,7 @@ mod tests {
         assert_eq!(err.code, Some(3));
     }
 
+    #[cfg(unix)]
     #[test]
     fn run_shell_fg_captures_stderr_and_exit_code() {
         let err = run_shell_fg("echo 'macOS: Error: disk /dev/disk4s1 not found.' >&2; exit 1")

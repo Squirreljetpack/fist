@@ -1,7 +1,9 @@
 use std::process::{Command, Stdio};
 
 use cba::broc::{CommandExt, EnvVars, tty_or_inherit};
-use log::{info, warn};
+use log::info;
+#[cfg(unix)]
+use log::warn;
 
 use crate::{
     abspath::AbsPath,
@@ -139,13 +141,13 @@ pub(super) fn run_menu_lua_paged(
     paths: &[AbsPath],
     nav_cwd: Option<&AbsPath>,
 ) {
-    let Some(source) = load_script(command, Some(actions_dir())) else {
-        log::error!("Failed to load menu action lua command: {command}");
-        return;
-    };
-
     #[cfg(unix)]
     {
+        let Some(source) = load_script(command, Some(actions_dir())) else {
+            log::error!("Failed to load menu action lua command: {command}");
+            return;
+        };
+
         let (reader, writer) = match std::io::pipe() {
             Ok(p) => p,
             Err(e) => {

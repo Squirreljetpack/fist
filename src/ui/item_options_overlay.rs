@@ -526,6 +526,11 @@ mod tests {
 
     #[test]
     fn choice_and_text_options_edit_and_clear_defaults() {
+        // The overlay targets a row in the process-global queue; hold the queue
+        // test lock so other modules cannot shift that row mid-test.
+        let _guard = crate::run::queue::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let actions: MenuActions = toml::from_str(
             r#"
             [custom_q]

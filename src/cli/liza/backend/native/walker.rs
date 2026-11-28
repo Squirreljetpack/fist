@@ -43,6 +43,7 @@ fn needs_metadata(config: &LizaConfig) -> bool {
         || config.view_mode == Some(ViewMode::Dirs)
 }
 
+#[cfg(unix)]
 fn format_symbolic_permissions(
     mode: u32,
     is_dir: bool,

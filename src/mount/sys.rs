@@ -272,6 +272,7 @@ pub fn discover_all(_table: &MountTable) -> Vec<DiscoveredMount> {
 /// Whether `source` is `device` itself or one of its partitions: `/dev/sdb`
 /// with `/dev/sdb1`, `/dev/mmcblk0` with `/dev/mmcblk0p1`, `/dev/loop0` with
 /// `/dev/loop0p1`.
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn is_device_or_partition(
     source: &Path,
     device: &Path,
@@ -292,6 +293,7 @@ fn is_device_or_partition(
 /// needs (`p` on `mmcblk0`, `s` on macOS `disk4`). Without the separator the
 /// digits extend a name that ends in a letter (`sda` -> `sda1`); anything else
 /// is another disk (`disk45` is not a slice of `disk4`).
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn partition_suffix(
     rest: &str,
     device: &str,

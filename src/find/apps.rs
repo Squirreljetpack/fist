@@ -1,4 +1,7 @@
-use crate::{abspath::AbsPath, cli::paths::__home, db::Entry};
+use crate::db::Entry;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use crate::{abspath::AbsPath, cli::paths::__home};
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use ignore::WalkBuilder;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]

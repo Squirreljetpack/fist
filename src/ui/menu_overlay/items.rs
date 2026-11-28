@@ -469,6 +469,10 @@ mod tests {
 
     #[tokio::test]
     async fn extract_action_starts_for_selections_queues_on_print_and_prompts_for_cursor() {
+        // Mutates the process-global queue, so serialize with the other writers.
+        let _guard = crate::run::queue::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         GLOBAL::init_test_senders();
         let dir = tempfile::tempdir().unwrap();
         let a = AbsPath::new_unchecked(dir.path().join("first.tar.gz"));

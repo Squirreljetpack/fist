@@ -232,6 +232,11 @@ pub static QUEUE_STATE: Mutex<QueueState> = Mutex::new(QueueState::new());
 
 pub static QUEUE_ACTION_HISTORY: Mutex<Vec<QueueItem>> = Mutex::new(Vec::new());
 
+/// Tests that write to the process-global [`QUEUE_STATE`] serialize on this so
+/// row indices observed elsewhere stay stable across modules.
+#[cfg(test)]
+pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
+
 /// Which list an overlay operation targets: the shared items or the
 /// pending files of the current app pane (the app view).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

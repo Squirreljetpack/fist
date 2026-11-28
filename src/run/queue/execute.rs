@@ -256,7 +256,11 @@ mod tests {
     /// Queue tests share the process-global [`QUEUE_STATE`]; tokio runs
     /// them in parallel, and dispatch/clear are index- and state-sensitive,
     /// so they are serialized explicitly.
-    static SERIAL: Mutex<()> = Mutex::new(());
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        crate::run::queue::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
 
     fn wait_terminal(
         watch: &QueueItemStatus,
@@ -274,7 +278,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_perform_copy_and_symlink() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         GLOBAL::init_test_senders();
         let dir = tempdir().unwrap();
         let src_dir = dir.path().join("src_folder");
@@ -351,7 +355,7 @@ mod tests {
     /// materialized under the given destination.
     #[tokio::test]
     async fn extract_row_runs_to_completion() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         GLOBAL::init_test_senders();
         if !std::process::Command::new("tar")
             .arg("--version")
@@ -416,7 +420,7 @@ mod tests {
 
     #[tokio::test]
     async fn start_extract_without_dest_uses_extensionless_unique_dir() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         GLOBAL::init_test_senders();
         let dir = tempdir().unwrap();
         let Some(archive) = create_tar_gz(dir.path(), "bundle.v1.tar.gz") else {
@@ -438,7 +442,7 @@ mod tests {
 
     #[tokio::test]
     async fn queued_extract_dispatches_to_unique_dir() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         GLOBAL::init_test_senders();
         let dir = tempdir().unwrap();
         let Some(archive) = create_tar_gz(dir.path(), "queued.tar.gz") else {
@@ -492,7 +496,7 @@ mod tests {
     /// by the watcher.
     #[tokio::test]
     async fn dispatched_copy_runs_to_completion() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         GLOBAL::init_test_senders();
         let dir = tempdir().unwrap();
         let src_dir = dir.path().join("disp_src");
@@ -547,7 +551,7 @@ mod tests {
     /// ones: a bulk clear must not leave them behind as permanent zombies.
     #[test]
     fn clear_selected_removes_pending_err_rows() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = serial();
         let dir = tempdir().unwrap();
         let src = dir.path().join("clr_src.txt");
         std::fs::write(&src, b"x").unwrap();
