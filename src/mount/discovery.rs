@@ -158,6 +158,7 @@ pub fn run_discovery_pass() {
     sys::update_cached_mount_table(table.clone());
 
     let custom_dests = custom::probe_all(&table);
+    MountRegistry::clear_stale_errors(&table);
     MountRegistry::remove_remote_at(&custom_dests);
     let known = MountRegistry::rows();
 

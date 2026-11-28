@@ -57,22 +57,15 @@ pub(crate) fn run_custom_fg() {
     match op {
         PendingCustomOp::Mount { id, name } => {
             if let Err(err) = mount::custom::mount_fg(id, &name) {
-                TOAST::notice(ToastStyle::Error, format!("Failed to mount {name}: {err}"));
+                TOAST::push(
+                    ToastStyle::Error,
+                    "Failed to mount",
+                    [Span::raw(format!("{name}: {}", error_summary(&err)))],
+                );
             }
         }
         PendingCustomOp::Unmount(rows) => {
-            for (row_id, force) in rows {
-                match mount::unmount_row(row_id, force) {
-                    Ok(UnmountOutcome::Unmounted | UnmountOutcome::Removed) => {}
-                    Ok(UnmountOutcome::Nothing) => {
-                        TOAST::notice(ToastStyle::Normal, "Nothing to unmount");
-                    }
-                    Err(err) => {
-                        TOAST::notice(ToastStyle::Error, format!("Failed to unmount: {err}"));
-                    }
-                }
-            }
-            mount::discovery::reload_if_active();
+            unmount_rows_with_feedback(rows);
         }
     }
 }
@@ -84,9 +77,14 @@ fn retry_mount_row(
     state: &mut MMState<'_>,
     row: mount::MountRow,
 ) {
+    let label = row_prompt_label(&row);
     if row.strategy.yields_tui() {
         if let Err(err) = mount::custom::validate_mount(&row.name) {
-            TOAST::notice(ToastStyle::Error, format!("Failed to mount: {err}"));
+            TOAST::push(
+                ToastStyle::Error,
+                "Failed to mount",
+                [Span::raw(format!("{label}: {}", error_summary(&err)))],
+            );
             return;
         }
         dispatch_custom_fg(
@@ -97,7 +95,11 @@ fn retry_mount_row(
             },
         );
     } else if let Err(err) = mount::remount_row(row.id) {
-        TOAST::notice(ToastStyle::Error, format!("Failed to mount: {err}"));
+        TOAST::push(
+            ToastStyle::Error,
+            "Failed to mount",
+            [Span::raw(format!("{label}: {}", error_summary(&err)))],
+        );
     }
 }
 
@@ -382,6 +384,41 @@ fn row_prompt_label(row: &mount::MountRow) -> String {
     short_display(path, None).content.into_owned()
 }
 
+fn error_summary(err: &mount::MountError) -> String {
+    let text = err.to_string();
+    text.lines()
+        .find(|line| !line.trim().is_empty())
+        .map(|line| line.trim().to_string())
+        .unwrap_or(text)
+}
+
+fn unmount_rows_with_feedback(rows: impl IntoIterator<Item = (u64, bool)>) {
+    for (row_id, force) in rows {
+        let label = mount::MountRegistry::get(row_id)
+            .map(|row| row_prompt_label(&row))
+            .unwrap_or_default();
+        match mount::unmount_row(row_id, force) {
+            Ok(UnmountOutcome::Unmounted) => {
+                TOAST::push(ToastStyle::Success, "Unmounted", [Span::raw(label)]);
+            }
+            Ok(UnmountOutcome::Removed) => {
+                TOAST::push(ToastStyle::Success, "Removed", [Span::raw(label)]);
+            }
+            Ok(UnmountOutcome::Nothing) => {
+                TOAST::notice(ToastStyle::Normal, "Nothing to unmount");
+            }
+            Err(err) => {
+                TOAST::push(
+                    ToastStyle::Error,
+                    "Failed to unmount",
+                    [Span::raw(format!("{label}: {}", error_summary(&err)))],
+                );
+            }
+        }
+    }
+    mount::discovery::reload_if_active();
+}
+
 /// Unmount (or remove if dead) the selected/highlighted mount rows: `Trash`
 /// unmounts gracefully, `Delete` forces. Follows the same `no_confirm` pattern
 /// as file `Trash`/`Delete`. Panes inside a destination are dropped first, so
@@ -491,18 +528,7 @@ pub(crate) fn handle_mounts_unmount(
 
     if !bg_ids.is_empty() {
         TASKS::spawn_blocking("unmount", move || {
-            for row_id in bg_ids {
-                match mount::unmount_row(row_id, force) {
-                    Ok(UnmountOutcome::Unmounted | UnmountOutcome::Removed) => {}
-                    Ok(UnmountOutcome::Nothing) => {
-                        TOAST::notice(ToastStyle::Normal, "Nothing to unmount");
-                    }
-                    Err(err) => {
-                        TOAST::notice(ToastStyle::Error, format!("Failed to unmount: {err}"));
-                    }
-                }
-            }
-            mount::discovery::reload_if_active();
+            unmount_rows_with_feedback(bg_ids.into_iter().map(|id| (id, force)));
         });
     }
 
@@ -530,9 +556,23 @@ pub(crate) fn handle_unmount_path(
 
     TASKS::spawn_blocking("unmount image", move || {
         match mount::unmount(&mount_point) {
-            Ok(true) => {}
+            Ok(true) => {
+                TOAST::push(
+                    ToastStyle::Success,
+                    "Unmounted",
+                    [short_display(&mount_point, None)],
+                );
+            }
             Ok(false) => TOAST::notice(ToastStyle::Normal, "Nothing to unmount"),
-            Err(err) => TOAST::notice(ToastStyle::Error, format!("Failed to unmount: {err}")),
+            Err(err) => TOAST::push(
+                ToastStyle::Error,
+                "Failed to unmount",
+                [Span::raw(format!(
+                    "{}: {}",
+                    short_display(&mount_point, None).content,
+                    error_summary(&err)
+                ))],
+            ),
         }
         mount::discovery::reload_if_active();
     });

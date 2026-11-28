@@ -136,18 +136,34 @@ impl MountRegistry {
         let mut registry = lock(&REGISTRY);
         for row in registry.iter_mut() {
             if row.strategy == MountStrategy::Custom && row.name == name {
+                let was_live = row.status == MountStatus::Success && row.dest.is_some();
                 row.dest = dest;
                 row.status = status;
                 if let Some(fs_type) = fs_type {
                     row.fs_type = fs_type.to_string();
                 }
-                if status == MountStatus::Success && row.dest.is_some() {
+                if status == MountStatus::Success && (row.dest.is_none() || !was_live) {
                     row.last_error = None;
                 }
                 return true;
             }
         }
         false
+    }
+
+    /// Clear `last_error` on non-custom rows that transitioned from live to
+    /// inactive (`status == Success` and no longer live in `table`).
+    pub fn clear_stale_errors(table: &sys::MountTable) {
+        let mut registry = lock(&REGISTRY);
+        for row in registry.iter_mut() {
+            if row.strategy != MountStrategy::Custom
+                && row.status == MountStatus::Success
+                && row.last_error.is_some()
+                && !row.is_live_with(table)
+            {
+                row.last_error = None;
+            }
+        }
     }
 
     /// Update a custom mount after a foreground `mount` attempt succeeded.
@@ -361,5 +377,90 @@ mod tests {
             .collect();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].source, PathBuf::from("srv:/two"));
+    }
+
+    #[test]
+    fn update_custom_preserves_unmount_error_while_mount_stays_live() {
+        let name = "__fist_mount_test_custom_unmount_err__";
+        let dest = source("custom/live");
+        MountRegistry::register(MountRow::custom(name));
+        let id = MountRegistry::custom_row(name).unwrap().id;
+
+        // Failed mount error is cleared when the mount transitions to live.
+        MountRegistry::fail_custom(id, MountError::msg("mount failed"));
+        assert!(MountRegistry::update_custom(
+            name,
+            Some(dest.clone()),
+            MountStatus::Success,
+            Some("nfs"),
+        ));
+        assert_eq!(MountRegistry::get(id).unwrap().last_error, None);
+
+        // Failed unmount error on an already-live mount survives probe ticks.
+        MountRegistry::set_error(id, Some(MountError::msg("resource busy")));
+        assert!(MountRegistry::update_custom(
+            name,
+            Some(dest.clone()),
+            MountStatus::Success,
+            Some("nfs"),
+        ));
+        assert_eq!(
+            MountRegistry::get(id).unwrap().last_error,
+            Some(MountError::msg("resource busy"))
+        );
+
+        // Transitioning Mounted -> Inactive clears the stale unmount error.
+        assert!(MountRegistry::update_custom(
+            name,
+            None,
+            MountStatus::Success,
+            None,
+        ));
+        assert_eq!(MountRegistry::get(id).unwrap().last_error, None);
+    }
+
+    #[test]
+    fn clear_stale_errors_clears_inactive_remote_but_keeps_failed() {
+        let live_dest = source("remote/live");
+        let gone_dest = source("remote/gone");
+        let failed_src = source("dmg/failed.img");
+
+        let live_id = MountRegistry::register(MountRow::remote(
+            PathBuf::from("srv:/live"),
+            live_dest.clone(),
+        ));
+        MountRegistry::set_error(live_id, Some(MountError::msg("busy")));
+
+        let gone_id = MountRegistry::register(MountRow::remote(
+            PathBuf::from("srv:/gone"),
+            gone_dest.clone(),
+        ));
+        MountRegistry::set_error(gone_id, Some(MountError::msg("busy")));
+
+        let failed_id = MountRegistry::register(
+            MountRow {
+                status: MountStatus::Failed,
+                ..MountRow::pending_dmg(failed_src.clone())
+            }
+            .with_error(Some(MountError::msg("attach failed"))),
+        );
+
+        let table = sys::MountTable::from_entries(vec![sys::SystemMount {
+            mount_point: live_dest,
+            source: PathBuf::from("srv:/live"),
+            fstype: "nfs".to_string(),
+            is_local: false,
+        }]);
+        MountRegistry::clear_stale_errors(&table);
+
+        assert_eq!(
+            MountRegistry::get(live_id).unwrap().last_error,
+            Some(MountError::msg("busy"))
+        );
+        assert_eq!(MountRegistry::get(gone_id).unwrap().last_error, None);
+        assert_eq!(
+            MountRegistry::get(failed_id).unwrap().last_error,
+            Some(MountError::msg("attach failed"))
+        );
     }
 }

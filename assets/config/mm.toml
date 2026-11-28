@@ -81,6 +81,7 @@ style = { modifier = "DIM | ITALIC", fg = "Gray" }
 
 [toast]
 frame.sides = ""
+frame.padding.top = 1
 max_height = 16
 
 [prompt_locked.query]
