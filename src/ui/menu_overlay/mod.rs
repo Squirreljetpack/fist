@@ -172,7 +172,7 @@ impl MenuOverlay {
                 other => other.is_lt(),
             },
         )));
-        // coarse stability buckets (like the db panes): equal scores keep the
+        // coarse stability buckets (like the db views): equal scores keep the
         // item order, so the menu order survives an empty query
         worker.set_stability(5);
         worker
@@ -380,7 +380,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
                 None => {}
                 Some(false) => {
                     self.active_prompt = None;
-                    // a prompt opened from a pane keybinding has no menu
+                    // a prompt opened from a view keybinding has no menu
                     // behind it the user asked for: close instead
                     if !active.return_menu {
                         return OverlayEffect::Disable;
@@ -532,7 +532,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{abspath::AbsPath, db::Pool, run::FsPane, watcher::WatcherMessage};
+    use crate::{abspath::AbsPath, db::Pool, run::FsView, watcher::WatcherMessage};
     use fist_types::filters::{SortOrder, Visibility};
     use matchmaker::{
         config::RenderConfig,
@@ -562,7 +562,7 @@ mod tests {
             lambda: None,
             exclude: None,
         };
-        let pane = FsPane::Nav {
+        let view = FsView::Nav {
             cwd: AbsPath::new("/tmp"),
             sort: SortOrder::default(),
             vis: Visibility::default(),
@@ -576,7 +576,7 @@ mod tests {
             render_tx,
             watcher_tx,
             pool,
-            pane,
+            view,
             bind_tx,
         );
         bind_rx
@@ -917,7 +917,7 @@ mod tests {
             Some(crate::menu::MenuActions::default()),
         );
 
-        // a prompt opened from a pane keybinding only borrows the menu as a
+        // a prompt opened from a view keybinding only borrows the menu as a
         // host: cancelling closes instead of revealing the menu list
         STORE::set_menu_prompt(Some(MenuPrompt::new(PromptKind::New).return_menu(false)));
         {

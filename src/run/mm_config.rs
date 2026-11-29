@@ -130,7 +130,7 @@ pub fn get_mm_cfg(
     results.separator = Default::default();
     results.min_width = results.min_width.max(10);
     results.autoscroll.initial_preserved = 2;
-    // loc column hidden by default (rg panes only)
+    // loc column hidden by default (rg views only)
     results.hidden_columns = HiddenColumns::from_iter([2]);
 
     if cfg.mm.reverse.is_some() {

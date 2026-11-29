@@ -210,7 +210,7 @@ pub fn image_viewer(
         #[cfg(any(feature = "image-defaults", feature = "image-all"))]
         {
             // A bounded width fills that many columns, the height following the
-            // aspect ratio (and scrolling when it overflows the pane).
+            // aspect ratio (and scrolling when it overflows the view).
             let options = max_w.map(|max_w| format!("hfit=fill:{max_w} vfit=crop"));
             return CommandStrategy::Image(path.to_path_buf(), options);
         }

@@ -1,6 +1,6 @@
-//! Reusable VM for pane `--transform` injections.
+//! Reusable VM for view `--transform` injections.
 //!
-//! Transforms are compiled once per pane and called per row; a fresh VM per
+//! Transforms are compiled once per view and called per row; a fresh VM per
 //! row would be far too slow, so this module keeps the process-wide leaked
 //! VM guarded by a lock (population tasks may overlap across reloads).
 //! Menu-action executions use [`super::execute::execute`] instead and never
@@ -35,7 +35,7 @@ fn compile_lua(script: &str) -> Result<LuaFn, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Call the pane's transform: `(path, tail) -> (path, display, tail)`.
+/// Call the view's transform: `(path, tail) -> (path, display, tail)`.
 /// Each return value is optional: a missing or non-string output yields
 /// `None` — a `None` path omits the entry from the listing, `None`
 /// display/tail keep the current values. Script errors are propagated.

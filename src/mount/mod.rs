@@ -257,7 +257,7 @@ pub enum MountStatus {
 }
 
 /// Display state, computed per read — never stored. `#[repr(u8)]` because the
-/// mounts pane packs it into an `ItemMeta` field.
+/// mounts view packs it into an `ItemMeta` field.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MountState {
@@ -733,7 +733,7 @@ pub fn unmount_row(
     })
 }
 
-/// Retry the mount of the row `id` without navigating anywhere: the pane's
+/// Retry the mount of the row `id` without navigating anywhere: the view's
 /// refresh shows the outcome.
 ///
 /// For strategies where [`MountStrategy::yields_tui`] is `true` (`Custom`),

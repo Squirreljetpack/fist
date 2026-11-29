@@ -28,7 +28,7 @@ use crate::{
 // The progress cell of the queue item whose command is running on this
 // thread, if any. The target is set only while a queue item's lua command
 // runs (see [`crate::run::queue::QueueItem`](crate::run::queue::execute));
-// `set_progress` is not defined at all in any other context (pane transform
+// `set_progress` is not defined at all in any other context (view transform
 // scripts, Exec/ExecSilent menu commands) since it could do nothing.
 thread_local! {
     static PROGRESS_TARGET: Cell<Option<NonNull<AtomicU8>>> = const { Cell::new(None) };

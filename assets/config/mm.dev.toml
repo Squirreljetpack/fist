@@ -77,7 +77,7 @@ max_height = 16
 "alt-up" = "VScroll(1)"
 "alt-down" = "VScroll(-1)"
 
-### Panes
+### Views
 "right" = "Advance"
 "left" = "Parent"
 "ctrl-f" = "Find"

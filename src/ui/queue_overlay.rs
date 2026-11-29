@@ -4,7 +4,7 @@ use crate::{
     cli::paths::__home,
     display::human_size,
     run::{
-        FsPane,
+        FsView,
         action::FsAction,
         item::PathItem,
         queue::{
@@ -876,7 +876,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
 }
 
 /// The app view (overlay index 1): single-column list of the paths collected
-/// while in the app pane, titled by its config border title (the "Queue"
+/// while in the app view, titled by its config border title (the "Queue"
 /// default, like the queue overlay), with a bold "To open:" header.
 /// Repurposed from the old 2-column scratch overlay; app entries have no
 /// destination column.
@@ -936,7 +936,7 @@ impl AppOverlay {
 /// The current app view's pending files, or an empty list outside it.
 fn app_pending() -> Vec<AbsPath> {
     STACK::with_current(|p| match p {
-        FsPane::Apps { pending, .. } => pending.clone(),
+        FsView::Apps { pending, .. } => pending.clone(),
         _ => Vec::new(),
     })
 }

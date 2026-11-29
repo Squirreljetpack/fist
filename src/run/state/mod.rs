@@ -55,7 +55,7 @@ mod tests {
 
     use crate::config::GlobalConfig;
     use crate::db::Pool;
-    use crate::run::{FsAction, pane::FsPane};
+    use crate::run::{FsAction, view::FsView};
     use fist_types::filters::SortOrder;
 
     #[tokio::test]
@@ -71,7 +71,7 @@ mod tests {
             lambda: None,
             exclude: None,
         };
-        let pane = FsPane::Nav {
+        let view = FsView::Nav {
             cwd: crate::abspath::AbsPath::new("/tmp"),
             sort: SortOrder::default(),
             vis: fist_types::filters::Visibility::default(),
@@ -85,7 +85,7 @@ mod tests {
             render_tx,
             watcher_tx,
             pool,
-            pane,
+            view,
             bind_tx,
         );
         // std::mem::forget((bind_rx, render_rx, watcher_rx));

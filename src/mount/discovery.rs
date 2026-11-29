@@ -1,11 +1,11 @@
 //! The lazy discovery pass: adoption of unowned mounts, custom-mount target
-//! probes, and the mounts pane's refresh heartbeat.
+//! probes, and the mounts view's refresh heartbeat.
 //!
-//! One background task loops while the mounts pane is current: it runs a pass
+//! One background task loops while the mounts view is current: it runs a pass
 //! on the blocking pool (a `spawn_blocking` per tick, so a slow `target`
-//! command never occupies an async worker), then asks the pane to repopulate.
+//! command never occupies an async worker), then asks the view to repopulate.
 //! Repopulating re-derives every row's state, so the same cadence both adopts
-//! new mounts and keeps `●`/`○` honest. With no mounts pane current the task
+//! new mounts and keeps `●`/`○` honest. With no mounts view current the task
 //! sleeps on [`WAKE`] and costs nothing.
 
 use std::{
@@ -23,29 +23,29 @@ use super::{
     sys::{self, DiscoveredMount, MountTable},
 };
 
-/// Whether a mounts pane is current. The pane stack is thread-local, so pane
+/// Whether a mounts view is current. The view stack is thread-local, so view
 /// transitions publish their visibility here instead.
-static PANE_ACTIVE: AtomicBool = AtomicBool::new(false);
+static VIEW_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// Wakes the discovery task: pane activation, and manual refresh.
+/// Wakes the discovery task: view activation, and manual refresh.
 static WAKE: LazyLock<tokio::sync::Notify> = LazyLock::new(tokio::sync::Notify::new);
 
 /// Whether the discovery task has been spawned.
 static STARTED: OnceLock<()> = OnceLock::new();
 
 /// Whether at least one discovery pass has completed since the current mounts
-/// pane visit started, so the initial empty listing before the first scan does
+/// view visit started, so the initial empty listing before the first scan does
 /// not flash a false "Nothing mounted" toast.
 static VISIT_SCANNED: AtomicBool = AtomicBool::new(false);
 
 type Snapshot = Vec<(MountRow, MountState)>;
 
-/// Last `(row, state)` snapshot rendered by the mounts pane, so unchanged
+/// Last `(row, state)` snapshot rendered by the mounts view, so unchanged
 /// discovery passes skip reloading the picker.
 static LAST_RENDERED: LazyLock<Mutex<Option<Snapshot>>> = LazyLock::new(|| Mutex::new(None));
 
-/// Period between discovery passes, from `[panes.mounts] poll_ms`. `0` disables
-/// periodic passes: the pane then refreshes on entry and on manual refresh only.
+/// Period between discovery passes, from `[views.mounts] poll_ms`. `0` disables
+/// periodic passes: the view then refreshes on entry and on manual refresh only.
 /// Overwritten from the config before the loop starts.
 static PASS_INTERVAL_MS: AtomicU64 = AtomicU64::new(2000);
 
@@ -58,40 +58,40 @@ fn poll_interval() -> Duration {
     Duration::from_millis(PASS_INTERVAL_MS.load(Ordering::Acquire))
 }
 
-/// Clear the per-visit discovery completion flag when entering the mounts pane.
+/// Clear the per-visit discovery completion flag when entering the mounts view.
 pub fn reset_visit_scanned() {
     VISIT_SCANNED.store(false, Ordering::Release);
     *LAST_RENDERED.lock().unwrap_or_else(|p| p.into_inner()) = None;
 }
 
-/// Record the mounts snapshot most recently rendered by the pane.
+/// Record the mounts snapshot most recently rendered by the view.
 pub fn record_rendered(rows: &[(MountRow, MountState)]) {
     *LAST_RENDERED.lock().unwrap_or_else(|p| p.into_inner()) = Some(rows.to_vec());
 }
 
-/// Whether at least one discovery pass has completed during this pane visit.
+/// Whether at least one discovery pass has completed during this view visit.
 pub fn visit_scanned() -> bool {
     VISIT_SCANNED.load(Ordering::Acquire)
 }
 
-/// Whether a mounts pane is current, i.e. whether discovery is worth running.
-pub fn is_pane_active() -> bool {
-    PANE_ACTIVE.load(Ordering::Acquire)
+/// Whether a mounts view is current, i.e. whether discovery is worth running.
+pub fn is_view_active() -> bool {
+    VIEW_ACTIVE.load(Ordering::Acquire)
 }
 
-/// Refresh an open mounts pane with the registry's current rows.
+/// Refresh an open mounts view with the registry's current rows.
 pub fn reload_if_active() {
-    if is_pane_active() {
+    if is_view_active() {
         GLOBAL::send_action(FsAction::ReloadMounts);
     }
 }
 
-/// Publish whether a mounts pane is current. Activation starts the discovery
-/// task (once) and runs a pass right away; leaving the pane parks the task.
-/// Publishing the state it already holds does nothing: pane transitions that
-/// keep the mounts pane current (prompt toggles) must not wake a new pass.
-pub fn set_pane_active(active: bool) {
-    if PANE_ACTIVE.swap(active, Ordering::AcqRel) == active {
+/// Publish whether a mounts view is current. Activation starts the discovery
+/// task (once) and runs a pass right away; leaving the view parks the task.
+/// Publishing the state it already holds does nothing: view transitions that
+/// keep the mounts view current (prompt toggles) must not wake a new pass.
+pub fn set_view_active(active: bool) {
+    if VIEW_ACTIVE.swap(active, Ordering::AcqRel) == active {
         return;
     }
     if active {
@@ -109,12 +109,12 @@ pub fn trigger_now() {
     WAKE.notify_one();
 }
 
-/// The discovery task: a pass every poll interval while the pane is current,
+/// The discovery task: a pass every poll interval while the view is current,
 /// parked on [`WAKE`] otherwise. A zero interval parks the task on [`WAKE`]
 /// after each pass.
 async fn discovery_loop() {
     loop {
-        if !is_pane_active() {
+        if !is_view_active() {
             WAKE.notified().await;
             continue;
         }
@@ -123,7 +123,7 @@ async fn discovery_loop() {
             .await
             .unwrap_or(false);
 
-        if changed && is_pane_active() {
+        if changed && is_view_active() {
             GLOBAL::send_action(FsAction::ReloadMounts);
         }
 

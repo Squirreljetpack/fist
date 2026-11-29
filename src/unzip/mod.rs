@@ -122,7 +122,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
     Ok(Some(AbsPath::new_unchecked(dest)))
 }
 
-/// Retry the extraction of `source` without navigating: the mounts pane's
+/// Retry the extraction of `source` without navigating: the mounts view's
 /// refresh shows the outcome.
 pub fn remount(source: &Path) -> Result<(), MountError> {
     TOAST::notice(

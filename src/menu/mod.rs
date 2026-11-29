@@ -530,7 +530,7 @@ pub enum SelectedCondition {
     Cursor,
     /// The current directory. Non-strict requires a current directory while
     /// the cursor is disabled (the prompt state); strict requires the Nav
-    /// pane directory, regardless of the cursor. The rule is evaluated
+    /// view directory, regardless of the cursor. The rule is evaluated
     /// against that directory.
     Cwd,
     /// The selected items: strict requires exactly *n*, non-strict at least

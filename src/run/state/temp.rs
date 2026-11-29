@@ -42,8 +42,8 @@ pub struct ExecuteHandlerShouldProcessParent;
 #[derive(Debug)]
 pub struct ConfirmStderr;
 
-/// Set by [`crate::run::reload::fs_reload`] when a new pane's sort
-/// override (panesetting `default_sort`) is applied; consumed by
+/// Set by [`crate::run::reload::fs_reload`] when a new view's sort
+/// override (viewsetting `default_sort`) is applied; consumed by
 /// [`crate::run::FsAction::ReSort`]. While present, the column-2 metadata
 /// override (the sort-value display) is skipped (see [`crate::run::start::format_tail`]).
 #[derive(Debug, Clone)]
@@ -52,8 +52,8 @@ pub struct HideMetadata;
 #[derive(Debug, Clone)]
 pub struct ShouldNotAbortOnEmpty;
 
-/// Set by [`crate::cli::handlers`] (cd-mode dirs/custom panes): while it is set,
-/// the initial pane (stack index 0) populates with an empty render cwd
+/// Set by [`crate::cli::handlers`] (cd-mode dirs/custom views): while it is set,
+/// the initial view (stack index 0) populates with an empty render cwd
 /// ([`crate::run::state::STACK::render_ctx`]), so `path.relative` never
 /// triggers on it.
 #[derive(Debug, Clone)]
@@ -72,18 +72,18 @@ pub struct InitialPreserveWhitespaceInSearch;
 #[derive(Debug, Clone)]
 pub struct InPrompt;
 
-/// The active pane's configured [`fist_types::When`] prompt-locking setting,
-/// tracked in [`STORE`] on pane reload/startup so [`crate::run::register::query_handler`]
+/// The active view's configured [`fist_types::When`] prompt-locking setting,
+/// tracked in [`STORE`] on view reload/startup so [`crate::run::register::query_handler`]
 /// and other components can query it directly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LockPromptSetting(pub When);
 
-/// Marker set in [`STORE`] when `smart_visibility.git_repo` is [`When::Always`], enabling git visibility transitions in `enter_dir_pane`.
+/// Marker set in [`STORE`] when `smart_visibility.git_repo` is [`When::Always`], enabling git visibility transitions in `enter_dir_view`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SmartGitVisibility;
 
 /// Set by the action aliaser when an accept keypress resolves to the *print*
-/// flavor (`alt_accept` XOR alt-enter, outside app panes); consumed by the
+/// flavor (`alt_accept` XOR alt-enter, outside app views); consumed by the
 /// [`matchmaker::Matchmaker`] accept hook, which then emits the selection and
 /// returns nothing for the opener/apps to consume.
 #[derive(Debug)]
@@ -95,7 +95,7 @@ pub struct AcceptAsPrint;
 #[derive(Debug)]
 pub struct QueueExitConfirmed;
 
-/// Set by the Apps pane populate when it spawns the recache task; ensures
+/// Set by the Apps view populate when it spawns the recache task; ensures
 /// recache isn't run more than once (thread-local, so only checked on the
 /// populating thread).
 #[derive(Debug, Clone)]
@@ -138,7 +138,7 @@ pub struct MenuPrompt {
     /// the live cursor when this is left `None`.
     pub target: Option<MenuPromptTarget>,
     /// Whether cancelling the prompt returns to the menu list. A prompt opened
-    /// from a pane keybinding was not asked for through the menu, so
+    /// from a view keybinding was not asked for through the menu, so
     /// cancelling closes the overlay instead.
     pub return_menu: bool,
 }

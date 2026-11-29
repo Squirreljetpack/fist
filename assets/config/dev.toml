@@ -1,18 +1,18 @@
-### PANES ###
+### VIEWS ###
 #
-[panes.nav]
+[views.nav]
 show_preview = 60
 lock_prompt = "never"
 
 default_visibility = { hidden = true }
 ignore_patterns = [".DS_Store"]
 
-[panes.find]
+[views.find]
 show_preview = 60
 # lock_prompt = "auto"
 # exclusions = [ "~/.cache", "~/.Trash", "node_modules", "target" ]
 
-[panes.search]
+[views.search]
 lock_prompt = "auto"
 show_preview = 20
 preview_layout_index = 1
@@ -28,7 +28,7 @@ fs_status_template = '''
 {red:query: {}} \s\m/\t
 '''
 
-[panes.mounts]
+[views.mounts]
 prompt = "⏏ > "
 
 ### STYLES ####
@@ -44,7 +44,7 @@ prompt = "⏏ > "
 ### SETTINGS ###
 #
 [interface]
-# Lock the prompt onto the pane's cwd when the query bar is clicked.
+# Lock the prompt onto the view's cwd when the query bar is clicked.
 lock_prompt_on_click = true
 
 # Milliseconds within which a second click on the same results row advances

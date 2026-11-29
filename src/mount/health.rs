@@ -41,7 +41,7 @@ fn lock() -> MutexGuard<'static, HashMap<PathBuf, MountCooldown>> {
 
 /// Whether `mount` is currently quarantined: in cooldown, or holding a probe
 /// that is still stuck in the kernel. A probe on it must be skipped rather
-/// than started, and the mounts pane shows it as unresponsive.
+/// than started, and the mounts view shows it as unresponsive.
 pub fn is_blocked(mount: &Path) -> bool {
     remaining_cooldown(mount).is_some()
 }
@@ -80,7 +80,7 @@ pub fn mark_timed_out(
         state.stuck.retain(|stuck| stuck.load(Ordering::Acquire));
         state.stuck.push(stuck);
     }
-    // an open mounts pane shows the quarantined mount as unresponsive right
+    // an open mounts view shows the quarantined mount as unresponsive right
     // away, without waiting out the discovery cadence
     super::discovery::reload_if_active();
 }

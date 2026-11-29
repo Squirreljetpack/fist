@@ -2,51 +2,51 @@ use std::{collections::HashMap, path::PathBuf};
 
 use cba::vec_;
 
-use crate::run::{FsPane, mm_config::PromptLockedConfig};
+use crate::run::{FsView, mm_config::PromptLockedConfig};
 use fist_types::{When, filters::*};
 use matchmaker::config::{ShowCondition, StyleSetting};
 use ratatui::style::Color;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-/// Pane-specific settings
-pub struct PanesConfig {
-    pub app: AppPaneSettings,
-    pub files: HistoryPaneSettings,
-    pub dirs: HistoryPaneSettings,
-    pub nav: NavPaneSettings,
-    pub find: FindPaneSettings,
-    pub search: SearchPaneSettings,
-    pub custom: PaneSettings,
-    pub stashes: StashPaneSettings,
-    pub mounts: MountPaneSettings,
+/// View-specific settings
+pub struct ViewsConfig {
+    pub app: AppViewSettings,
+    pub files: HistoryViewSettings,
+    pub dirs: HistoryViewSettings,
+    pub nav: NavViewSettings,
+    pub find: FindViewSettings,
+    pub search: SearchViewSettings,
+    pub custom: ViewSettings,
+    pub stashes: StashViewSettings,
+    pub mounts: MountViewSettings,
 }
 
 // enter prompt by default because it is less surprising
-impl Default for PanesConfig {
+impl Default for ViewsConfig {
     fn default() -> Self {
         Self {
-            app: AppPaneSettings {
+            app: AppViewSettings {
                 ..Default::default()
             },
-            files: HistoryPaneSettings {
+            files: HistoryViewSettings {
                 ..Default::default()
             },
-            dirs: HistoryPaneSettings {
+            dirs: HistoryViewSettings {
                 ..Default::default()
             },
-            nav: NavPaneSettings::default(),
-            find: FindPaneSettings {
+            nav: NavViewSettings::default(),
+            find: FindViewSettings {
                 ..Default::default()
             },
-            search: SearchPaneSettings {
+            search: SearchViewSettings {
                 ..Default::default()
             },
-            custom: PaneSettings {
+            custom: ViewSettings {
                 ..Default::default()
             },
-            stashes: StashPaneSettings::default(),
-            mounts: MountPaneSettings::default(),
+            stashes: StashViewSettings::default(),
+            mounts: MountViewSettings::default(),
         }
     }
 }
@@ -57,22 +57,22 @@ const fn default_never() -> When {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct PaneSettings {
+pub struct ViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
-    /// Whether to enter the prompt when switching to this pane
+    /// Whether to enter the prompt when switching to this view
     #[serde(default = "default_never")]
     pub lock_prompt: When,
 
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
 }
 
-impl Default for PaneSettings {
+impl Default for ViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -111,27 +111,27 @@ impl Default for FdConfig {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct FindPaneSettings {
+pub struct FindViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
-    /// Whether to enter the prompt when switching to this pane
+    /// Whether to enter the prompt when switching to this view
     #[serde(default = "default_never")]
     pub lock_prompt: When,
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
     // ----------------------------
     /// Default visibility.
     /// - When None: show hidden files and hide ignored files when inside a git repository and the inverse otherwise
     pub default_visibility: Option<PartialVisibility>,
-    /// Initial sort when entering this pane.
+    /// Initial sort when entering this view.
     pub default_sort: Option<SortOrder>,
-    /// If the number of items added is less than this threshold, enable the directory watcher to auto-refresh the pane on changes.
+    /// If the number of items added is less than this threshold, enable the directory watcher to auto-refresh the view on changes.
     pub max_refresh_items_threshold: usize,
-    /// If the execution time is less than this threshold (in milliseconds), enable the directory watcher to auto-refresh the pane on changes.
+    /// If the execution time is less than this threshold (in milliseconds), enable the directory watcher to auto-refresh the view on changes.
     #[serde(with = "crate::watcher::serde_duration_ms")]
     pub max_refresh_execution_time_threshold: std::time::Duration,
 
@@ -142,7 +142,7 @@ pub struct FindPaneSettings {
     pub fd: FdConfig,
 }
 
-impl Default for FindPaneSettings {
+impl Default for FindViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -196,24 +196,24 @@ impl Default for RgConfig {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct SearchPaneSettings {
+pub struct SearchViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
-    /// Whether to enter the prompt when switching to this pane
+    /// Whether to enter the prompt when switching to this view
     #[serde(default = "default_never")]
     pub lock_prompt: When,
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
     // ----------------------------
-    /// Initial visibility when entering this pane.
+    /// Initial visibility when entering this view.
     ///
     /// - When None: show hidden files and hide ignored files when inside a git repository and the inverse otherwise
     pub default_visibility: Option<PartialVisibility>,
-    /// Initial sort order when entering this pane.
+    /// Initial sort order when entering this view.
     pub default_sort: Option<SortOrder>,
     #[serde(alias = "no_heading")]
     /// Whether to display each match on a seperate line. This can be overridden with the --one-line command line option.
@@ -233,7 +233,7 @@ pub struct SearchPaneSettings {
     pub rg: RgConfig,
 }
 
-impl Default for SearchPaneSettings {
+impl Default for SearchViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -255,21 +255,21 @@ impl Default for SearchPaneSettings {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct NavPaneSettings {
+pub struct NavViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to enter the prompt when switching to this pane
+    /// Whether to enter the prompt when switching to this view
     #[serde(default = "default_never")]
     pub lock_prompt: When,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
 
     // ----------------------------
-    /// Initial sort order when entering this pane.
+    /// Initial sort order when entering this view.
     pub default_sort: Option<SortOrder>,
     /// Default visibility.
     /// - When None: show hidden files and hide ignored files when inside a git repository and the inverse otherwise
@@ -280,7 +280,7 @@ pub struct NavPaneSettings {
     pub ignore_patterns: Vec<String>,
 }
 
-impl Default for NavPaneSettings {
+impl Default for NavViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -298,22 +298,22 @@ impl Default for NavPaneSettings {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct HistoryPaneSettings {
+pub struct HistoryViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
     #[serde(default = "default_never")]
     pub lock_prompt: When,
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
-    /// Initial sort order when entering this pane.
+    /// Initial sort order when entering this view.
     pub default_sort: Option<SortOrder>,
 }
 
-impl Default for HistoryPaneSettings {
+impl Default for HistoryViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -340,13 +340,13 @@ pub enum InsertionStrategy {
     Duplicate,
 }
 
-/// Per-stash pane settings, keyed by stash name (the unnamed stash is "").
-pub type StashPaneSettings = HashMap<String, StashPaneSetting>;
+/// Per-stash view settings, keyed by stash name (the unnamed stash is "").
+pub type StashViewSettings = HashMap<String, StashViewSetting>;
 
-/// How a stash pane treats its entries.
+/// How a stash view treats its entries.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum StashPaneKind {
+pub enum StashViewKind {
     /// While populating, delete entries whose path no longer exists from
     /// the db (in addition to hiding them).
     Prune,
@@ -358,29 +358,29 @@ pub enum StashPaneKind {
     Transient,
 }
 
-/// Settings of a single stash pane, looked up by stash name.
+/// Settings of a single stash view, looked up by stash name.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct StashPaneSetting {
+pub struct StashViewSetting {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
-    /// Whether to enter the prompt when switching to this pane
+    /// Whether to enter the prompt when switching to this view
     #[serde(default = "default_never")]
     pub lock_prompt: When,
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
     // ----------------------------
     /// How the stash treats its entries while populating.
-    pub kind: StashPaneKind,
+    pub kind: StashViewKind,
     /// What to do when stashing a path that is already in the stash.
     pub insert: InsertionStrategy,
 }
 
-impl Default for StashPaneSetting {
+impl Default for StashViewSetting {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -388,14 +388,14 @@ impl Default for StashPaneSetting {
             show_preview: None,
             lock_prompt: When::Never,
             preview_layout_index: 0,
-            kind: StashPaneKind::Transient,
+            kind: StashViewKind::Transient,
             insert: InsertionStrategy::Replace,
         }
     }
 }
 
-impl StashPaneSetting {
-    /// Fallback applied to stash panes without a configured entry: kind
+impl StashViewSetting {
+    /// Fallback applied to stash views without a configured entry: kind
     /// Transient, insert Replace, white prompt.
     pub const DEFAULT: Self = Self {
         prompt: None,
@@ -406,26 +406,26 @@ impl StashPaneSetting {
         show_preview: None,
         lock_prompt: When::Never,
         preview_layout_index: 0,
-        kind: StashPaneKind::Transient,
+        kind: StashViewKind::Transient,
         insert: InsertionStrategy::Replace,
     };
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct AppPaneSettings {
+pub struct AppViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
     #[serde(default = "default_never")]
     pub lock_prompt: When,
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
     // ----------------------------
-    /// Locked-prompt overrides for the app pane, layered over the global
+    /// Locked-prompt overrides for the app view, layered over the global
     /// `[prompt_locked]` config.
     #[serde(default)]
     pub prompt_locked: PromptLockedConfig,
@@ -435,7 +435,7 @@ pub struct AppPaneSettings {
     pub require_icon: bool,
 }
 
-impl Default for AppPaneSettings {
+impl Default for AppViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -452,24 +452,24 @@ impl Default for AppPaneSettings {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct MountPaneSettings {
+pub struct MountViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
     pub prompt_style: Option<StyleSetting>,
-    /// Whether to show the preview when switching to this pane. (Default: inherit).
+    /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
     #[serde(default = "default_never")]
     pub lock_prompt: When,
-    /// Default preview layout index for this pane
+    /// Default preview layout index for this view
     pub preview_layout_index: u8,
-    /// Period between discovery passes while the pane is open (`0`: refresh on
+    /// Period between discovery passes while the view is open (`0`: refresh on
     /// entry and on manual refresh only).
     #[serde(with = "crate::watcher::serde_duration_ms")]
     pub poll_ms: std::time::Duration,
 }
 
-impl Default for MountPaneSettings {
+impl Default for MountViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -484,136 +484,136 @@ impl Default for MountPaneSettings {
 
 // -------------------------------------------------------------------
 
-impl PanesConfig {
+impl ViewsConfig {
     pub fn prompt(
         &self,
-        pane: &FsPane,
+        view: &FsView,
     ) -> Option<String> {
-        match pane {
-            FsPane::Custom { .. } => self.custom.prompt.clone(),
-            FsPane::Find { .. } => self.find.prompt.clone(),
-            FsPane::Files { .. } => self.files.prompt.clone(),
-            FsPane::Folders { .. } => self.dirs.prompt.clone(),
-            FsPane::Apps { .. } => self.app.prompt.clone(),
-            FsPane::Nav { .. } => self.nav.prompt.clone(),
-            FsPane::Search { .. } => self.search.prompt.clone(),
-            FsPane::Stash { stash_name, .. } => Some(
+        match view {
+            FsView::Custom { .. } => self.custom.prompt.clone(),
+            FsView::Find { .. } => self.find.prompt.clone(),
+            FsView::Files { .. } => self.files.prompt.clone(),
+            FsView::Folders { .. } => self.dirs.prompt.clone(),
+            FsView::Apps { .. } => self.app.prompt.clone(),
+            FsView::Nav { .. } => self.nav.prompt.clone(),
+            FsView::Search { .. } => self.search.prompt.clone(),
+            FsView::Stash { stash_name, .. } => Some(
                 self.stash_setting(stash_name)
                     .prompt
                     .clone()
                     .unwrap_or_else(|| format!("{stash_name}> ")),
             ),
-            FsPane::Mounts { .. } => self.mounts.prompt.clone(),
+            FsView::Mounts { .. } => self.mounts.prompt.clone(),
         }
     }
 
     pub fn prompt_style(
         &self,
-        pane: &FsPane,
+        view: &FsView,
     ) -> Option<StyleSetting> {
-        match pane {
-            FsPane::Custom { .. } => self.custom.prompt_style,
-            FsPane::Find { .. } => self.find.prompt_style,
-            FsPane::Files { .. } => self.files.prompt_style,
-            FsPane::Folders { .. } => self.dirs.prompt_style,
-            FsPane::Apps { .. } => self.app.prompt_style,
-            FsPane::Nav { .. } => self.nav.prompt_style,
-            FsPane::Search { .. } => self.search.prompt_style,
-            FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).prompt_style,
-            FsPane::Mounts { .. } => self.mounts.prompt_style,
+        match view {
+            FsView::Custom { .. } => self.custom.prompt_style,
+            FsView::Find { .. } => self.find.prompt_style,
+            FsView::Files { .. } => self.files.prompt_style,
+            FsView::Folders { .. } => self.dirs.prompt_style,
+            FsView::Apps { .. } => self.app.prompt_style,
+            FsView::Nav { .. } => self.nav.prompt_style,
+            FsView::Search { .. } => self.search.prompt_style,
+            FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).prompt_style,
+            FsView::Mounts { .. } => self.mounts.prompt_style,
         }
     }
 
     pub fn locks_prompt(
         &self,
-        pane: &FsPane,
+        view: &FsView,
     ) -> When {
-        match pane {
-            FsPane::Custom { .. } => self.custom.lock_prompt,
-            FsPane::Find { .. } => self.find.lock_prompt,
-            FsPane::Files { .. } => self.files.lock_prompt,
-            FsPane::Folders { .. } => self.dirs.lock_prompt,
-            FsPane::Apps { .. } => self.app.lock_prompt,
-            FsPane::Nav { .. } => self.nav.lock_prompt,
-            FsPane::Search { .. } => self.search.lock_prompt,
-            FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).lock_prompt,
-            FsPane::Mounts { .. } => self.mounts.lock_prompt,
+        match view {
+            FsView::Custom { .. } => self.custom.lock_prompt,
+            FsView::Find { .. } => self.find.lock_prompt,
+            FsView::Files { .. } => self.files.lock_prompt,
+            FsView::Folders { .. } => self.dirs.lock_prompt,
+            FsView::Apps { .. } => self.app.lock_prompt,
+            FsView::Nav { .. } => self.nav.lock_prompt,
+            FsView::Search { .. } => self.search.lock_prompt,
+            FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).lock_prompt,
+            FsView::Mounts { .. } => self.mounts.lock_prompt,
         }
     }
 
     pub fn show_preview(
         &self,
-        pane: &FsPane,
+        view: &FsView,
     ) -> Option<ShowCondition> {
-        match pane {
-            FsPane::Custom { .. } => self.custom.show_preview,
-            FsPane::Find { .. } => self.find.show_preview,
-            FsPane::Files { .. } => self.files.show_preview,
-            FsPane::Folders { .. } => self.dirs.show_preview,
-            FsPane::Apps { .. } => self.app.show_preview,
-            FsPane::Nav { .. } => self.nav.show_preview,
-            FsPane::Search { .. } => self.search.show_preview,
-            FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).show_preview,
-            FsPane::Mounts { .. } => self.mounts.show_preview,
+        match view {
+            FsView::Custom { .. } => self.custom.show_preview,
+            FsView::Find { .. } => self.find.show_preview,
+            FsView::Files { .. } => self.files.show_preview,
+            FsView::Folders { .. } => self.dirs.show_preview,
+            FsView::Apps { .. } => self.app.show_preview,
+            FsView::Nav { .. } => self.nav.show_preview,
+            FsView::Search { .. } => self.search.show_preview,
+            FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).show_preview,
+            FsView::Mounts { .. } => self.mounts.show_preview,
         }
     }
 
     pub fn default_visibility(
         &self,
-        pane: &FsPane,
+        view: &FsView,
     ) -> Option<PartialVisibility> {
-        match pane {
+        match view {
             // todo: lowpri: maybe we aggregate more than just apps later, and add visibility
-            FsPane::Custom { .. }
-            | FsPane::Apps { .. }
-            | FsPane::Files { .. }
-            | FsPane::Folders { .. }
-            | FsPane::Stash { .. }
-            | FsPane::Mounts { .. } => None,
-            FsPane::Find { .. } => self.find.default_visibility,
-            FsPane::Nav { .. } => self.nav.default_visibility,
-            FsPane::Search { .. } => self.search.default_visibility,
+            FsView::Custom { .. }
+            | FsView::Apps { .. }
+            | FsView::Files { .. }
+            | FsView::Folders { .. }
+            | FsView::Stash { .. }
+            | FsView::Mounts { .. } => None,
+            FsView::Find { .. } => self.find.default_visibility,
+            FsView::Nav { .. } => self.nav.default_visibility,
+            FsView::Search { .. } => self.search.default_visibility,
         }
     }
 
     pub fn default_sort(
         &self,
-        pane: &FsPane,
+        view: &FsView,
     ) -> Option<SortOrder> {
-        match pane {
+        match view {
             // todo: lowpri: maybe we aggregate more than just apps later, and add visibility
-            FsPane::Nav { .. } => self.nav.default_sort,
-            FsPane::Search { .. } => self.search.default_sort,
-            FsPane::Find { .. } => self.find.default_sort,
-            FsPane::Files { .. } => self.files.default_sort,
-            FsPane::Folders { .. } => self.dirs.default_sort,
+            FsView::Nav { .. } => self.nav.default_sort,
+            FsView::Search { .. } => self.search.default_sort,
+            FsView::Find { .. } => self.find.default_sort,
+            FsView::Files { .. } => self.files.default_sort,
+            FsView::Folders { .. } => self.dirs.default_sort,
             _ => None,
         }
     }
 
     pub fn preview_layout_index(
         &self,
-        pane: &FsPane,
+        view: &FsView,
     ) -> u8 {
-        match pane {
-            FsPane::Custom { .. } => self.custom.preview_layout_index,
-            FsPane::Find { .. } => self.find.preview_layout_index,
-            FsPane::Files { .. } => self.files.preview_layout_index,
-            FsPane::Folders { .. } => self.dirs.preview_layout_index,
-            FsPane::Apps { .. } => self.app.preview_layout_index,
-            FsPane::Nav { .. } => self.nav.preview_layout_index,
-            FsPane::Search { .. } => self.search.preview_layout_index,
-            FsPane::Stash { stash_name, .. } => self.stash_setting(stash_name).preview_layout_index,
-            FsPane::Mounts { .. } => self.mounts.preview_layout_index,
+        match view {
+            FsView::Custom { .. } => self.custom.preview_layout_index,
+            FsView::Find { .. } => self.find.preview_layout_index,
+            FsView::Files { .. } => self.files.preview_layout_index,
+            FsView::Folders { .. } => self.dirs.preview_layout_index,
+            FsView::Apps { .. } => self.app.preview_layout_index,
+            FsView::Nav { .. } => self.nav.preview_layout_index,
+            FsView::Search { .. } => self.search.preview_layout_index,
+            FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).preview_layout_index,
+            FsView::Mounts { .. } => self.mounts.preview_layout_index,
         }
     }
 
-    /// Settings for the stash pane `name`. Stashes without an entry fall
+    /// Settings for the stash view `name`. Stashes without an entry fall
     /// back to the default setting.
     pub fn stash_setting(
         &self,
         name: &str,
-    ) -> &StashPaneSetting {
-        self.stashes.get(name).unwrap_or(&StashPaneSetting::DEFAULT)
+    ) -> &StashViewSetting {
+        self.stashes.get(name).unwrap_or(&StashViewSetting::DEFAULT)
     }
 }

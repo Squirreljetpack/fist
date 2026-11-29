@@ -31,7 +31,7 @@ use crate::{
     abspath::AbsPath,
     cli::paths::__home,
     run::{
-        FsPane,
+        FsView,
         item::short_display,
         state::{STACK, TASKS, TOAST, ToastStyle, menu_actions},
     },
@@ -523,7 +523,7 @@ impl QUEUE {
         match scope {
             QueueScope::Shared => QUEUE_STATE.lock().unwrap().shared.len(),
             QueueScope::Apps => STACK::with_current(|p| match p {
-                FsPane::Apps { pending, .. } => pending.len(),
+                FsView::Apps { pending, .. } => pending.len(),
                 _ => 0,
             }),
         }
@@ -554,7 +554,7 @@ impl QUEUE {
                 .get(index)
                 .map(|item| (item.src.clone(), item.data.clone())),
             QueueScope::Apps => STACK::with_current(|p| match p {
-                FsPane::Apps { pending, .. } => pending
+                FsView::Apps { pending, .. } => pending
                     .get(index)
                     .cloned()
                     .map(|p| (vec![p], OsString::new())),
@@ -664,8 +664,8 @@ impl QUEUE {
             }
             QueueScope::Apps => {
                 if let Some(p) = path {
-                    STACK::with_current_mut(|pane| {
-                        if let FsPane::Apps { pending, .. } = pane
+                    STACK::with_current_mut(|view| {
+                        if let FsView::Apps { pending, .. } = view
                             && let Some(slot) = pending.get_mut(index)
                         {
                             *slot = p;
@@ -683,8 +683,8 @@ impl QUEUE {
     ) {
         match scope {
             QueueScope::Shared => QUEUE_STATE.lock().unwrap().shared.swap(i, j),
-            QueueScope::Apps => STACK::with_current_mut(|pane| {
-                if let FsPane::Apps { pending, .. } = pane
+            QueueScope::Apps => STACK::with_current_mut(|view| {
+                if let FsView::Apps { pending, .. } = view
                     && i < pending.len()
                     && j < pending.len()
                 {
@@ -705,8 +705,8 @@ impl QUEUE {
                     state.shared.remove(index);
                 }
             }
-            QueueScope::Apps => STACK::with_current_mut(|pane| {
-                if let FsPane::Apps { pending, .. } = pane
+            QueueScope::Apps => STACK::with_current_mut(|view| {
+                if let FsView::Apps { pending, .. } = view
                     && index < pending.len()
                 {
                     pending.remove(index);

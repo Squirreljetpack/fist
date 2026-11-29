@@ -6,7 +6,7 @@
 //!   used for menu-action commands (direct and queued). Concurrent
 //!   executions never share or serialize on VM state, and scripts cannot
 //!   leak globals into later runs.
-//! - [`inject`] provides a **reusable leaked VM** for pane `--transform`
+//! - [`inject`] provides a **reusable leaked VM** for view `--transform`
 //!   scripts, whose per-row invocation must be cheap.
 //!
 //! [`load_script`] resolves the `@file` syntax shared by both models.
@@ -23,7 +23,7 @@ use std::path::Path;
 /// `@path` → file contents; anything else → the string itself. A relative
 /// `@path` resolves against `base` when given (menu actions use the actions
 /// folder); the base-less form keeps cwd-relative resolution (`--transform`
-/// panes, lessfilter presets).
+/// views, lessfilter presets).
 pub fn load_script(
     s: &str,
     base: Option<&Path>,

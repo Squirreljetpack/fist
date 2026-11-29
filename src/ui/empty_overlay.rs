@@ -14,8 +14,8 @@ use crate::{
     run::{action::FsAction, item::PathItem},
 };
 
-/// Static message overlay shown when opening the menu in panes with no actions
-/// (such as the app pane).
+/// Static message overlay shown when opening the menu in views with no actions
+/// (such as the app view).
 pub struct EmptyOverlay {
     frame: FrameSetting,
     min_width: u16,

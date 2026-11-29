@@ -625,7 +625,7 @@ fn unescape_mountinfo_field(s: &str) -> String {
 #[cfg(any(target_os = "linux", test))]
 fn is_remote_fstype(fstype: &str) -> bool {
     // a `fuse.` prefix is deliberately not a rule: every non-local filesystem
-    // becomes a row in the mounts pane ([`discover_remote_mounts`]), so a
+    // becomes a row in the mounts view ([`discover_remote_mounts`]), so a
     // blanket rule would list local FUSE filesystems (ntfs-3g, mergerfs,
     // encfs) as network volumes and push them into the guarded probe path
     matches!(

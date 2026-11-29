@@ -49,7 +49,7 @@ impl Entry {
     }
 }
 
-/// Row of the `stashes` table backing the [`crate::run::FsPane::Stash`] pane.
+/// Row of the `stashes` table backing the [`crate::run::FsView::Stash`] view.
 #[derive(Debug, Clone, FromRow)]
 pub struct StashEntry {
     pub id: i64,

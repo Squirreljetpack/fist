@@ -222,7 +222,7 @@ fn finalize(
 }
 
 /// Record the finished extraction in the mount registry: that is what makes it
-/// enterable (and visible in the mounts pane) once its contents are settled.
+/// enterable (and visible in the mounts view) once its contents are settled.
 /// `data` carries the destination directory. The per-process extraction root
 /// is removed as a whole on exit, so no row claims cleanup.
 fn register_extraction(

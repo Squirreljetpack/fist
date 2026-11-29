@@ -1,7 +1,7 @@
 use crate::{
     aliases::RenderCtx,
     run::{
-        FsPane,
+        FsView,
         action::FsAction,
         item::PathItem,
         state::{GLOBAL, STACK, sort},
@@ -24,7 +24,7 @@ use ratatui::{
 };
 
 // todo: support compact
-const PANE_WIDTH: u16 = const { 4 + 17 + 1 };
+const VIEW_WIDTH: u16 = const { 4 + 17 + 1 };
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -38,7 +38,7 @@ pub struct OptionsBaseConfig {
 
 #[derive(Default, Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct OptionsPaneConfig {
+pub struct OptionsViewConfig {
     pub frame: FrameSetting,
     pub alignment: Option<HorizontalAlignment>,
 }
@@ -63,23 +63,23 @@ impl Default for OptionsBaseConfig {
 pub struct OptionsConfig {
     #[serde(flatten)]
     pub base: OptionsBaseConfig,
-    pub filter: OptionsPaneConfig,
-    pub sort: OptionsPaneConfig,
-    pub pane: OptionsPaneConfig,
+    pub filter: OptionsViewConfig,
+    pub sort: OptionsViewConfig,
+    pub view: OptionsViewConfig,
 }
 
 impl OptionsConfig {
-    pub fn into_tuple(self) -> (OptionsBaseConfig, [OptionsPaneConfig; 3]) {
-        (self.base, [self.filter, self.sort, self.pane])
+    pub fn into_tuple(self) -> (OptionsBaseConfig, [OptionsViewConfig; 3]) {
+        (self.base, [self.filter, self.sort, self.view])
     }
 }
 
 #[derive(Default)]
 pub struct OptionsOverlay {
-    cursor: [usize; 2], // [pane_index, item_index]
-    pane_lens: [usize; 3],
+    cursor: [usize; 2], // [view_index, item_index]
+    view_lens: [usize; 3],
     config: OptionsBaseConfig,
-    pub configs: [OptionsPaneConfig; 3],
+    pub configs: [OptionsViewConfig; 3],
     area: Rect, // inner area
 }
 
@@ -105,7 +105,7 @@ impl OptionsOverlay {
     }
 
     pub fn height(&self) -> u16 {
-        self.pane_lens
+        self.view_lens
             .iter()
             .max()
             .map(|v| *v as u16 + 2)
@@ -113,19 +113,19 @@ impl OptionsOverlay {
             + self.frame().height()
     }
     pub fn width(&self) -> u16 {
-        self.pane_lens.iter().filter(|&&v| v != 0).count() as u16 * PANE_WIDTH
+        self.view_lens.iter().filter(|&&v| v != 0).count() as u16 * VIEW_WIDTH
             + self.frame().width()
     }
-    pub fn num_panes(&self) -> usize {
-        self.pane_lens.iter().filter(|&&v| v > 0).count()
+    pub fn num_views(&self) -> usize {
+        self.view_lens.iter().filter(|&&v| v > 0).count()
     }
 
     pub fn handle_action_nav(
         &mut self,
         action: &Action<FsAction>,
     ) -> OverlayEffect {
-        let num_panes = self.pane_lens.len();
-        if num_panes == 0 {
+        let num_views = self.view_lens.len();
+        if num_views == 0 {
             return OverlayEffect::Disable;
         }
         let mut down = false;
@@ -133,7 +133,7 @@ impl OptionsOverlay {
         match action {
             Action::Up(_) | Action::Down(_) => {
                 down = matches!(action, Action::Down(_));
-                let max_y = self.pane_lens[self.cursor[0]].saturating_sub(1);
+                let max_y = self.view_lens[self.cursor[0]].saturating_sub(1);
                 if down {
                     self.cursor[1] = (self.cursor[1] + 1).min(max_y);
                 } else {
@@ -142,17 +142,17 @@ impl OptionsOverlay {
             }
             Action::ForwardChar => {
                 // Right
-                self.cursor[0] = (self.cursor[0] + 1) % num_panes;
-                while self.pane_lens[self.cursor[0]] == 0 {
-                    self.cursor[0] = (self.cursor[0] + 1) % num_panes;
+                self.cursor[0] = (self.cursor[0] + 1) % num_views;
+                while self.view_lens[self.cursor[0]] == 0 {
+                    self.cursor[0] = (self.cursor[0] + 1) % num_views;
                 }
             }
             Action::BackwardChar => {
                 // Left
-                self.cursor[0].wsub(1, num_panes);
+                self.cursor[0].wsub(1, num_views);
 
-                while self.pane_lens[self.cursor[0]] == 0 {
-                    self.cursor[0].wsub(1, num_panes);
+                while self.view_lens[self.cursor[0]] == 0 {
+                    self.cursor[0].wsub(1, num_views);
                 }
             }
             Action::Accept => self.toggle_selected_option(),
@@ -160,8 +160,8 @@ impl OptionsOverlay {
             _ => return crate::run::action::overlay_fallback(action),
         }
 
-        // Cap cursor-y to pane length and skip inactive items
-        let max_y = self.pane_lens[self.cursor[0]].saturating_sub(1);
+        // Cap cursor-y to view length and skip inactive items
+        let max_y = self.view_lens[self.cursor[0]].saturating_sub(1);
         self.cursor[1] = self.cursor[1].min(max_y);
         while self.on_inactive_y() {
             if down {
@@ -182,15 +182,15 @@ impl OptionsOverlay {
 
     // ----------------- MAKE WIDGETS -------------------------------
 
-    /// The sort orders the modal lists. Other panes hide atime, which takes
-    /// over the mtime row while it is the active sort. SQL-sorted db panes
+    /// The sort orders the modal lists. Other views hide atime, which takes
+    /// over the mtime row while it is the active sort. SQL-sorted db views
     /// instead hide mtime — reachable via the sort keys with no row of its
     /// own — and give atime a row above size.
     fn sort_orders(&self) -> Vec<SortOrder> {
         STACK::with_current(|p| {
             let sql_db = matches!(
                 p,
-                FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+                FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
             );
             p.sort_options()
                 .iter()
@@ -209,17 +209,17 @@ impl OptionsOverlay {
     // Returns items as Vec<(Vec<Span>, bool)> so make_widgets can add checkboxes
     fn get_sort_items(&self) -> Vec<(Vec<Span<'static>>, Option<bool>)> {
         let (current_sort_order, db) = STACK::with_current(|p| {
-            // SQL-sorted db panes use name/count/frecency labels; Stash is
+            // SQL-sorted db views use name/count/frecency labels; Stash is
             // nucleo-sorted like Nav/fd and uses the plain labels
             let db = matches!(
                 p,
-                FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+                FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
             );
             (p.sort_order(), db)
         });
-        // the pane's options are the list: non-db panes hide atime (it
+        // the view's options are the list: non-db views hide atime (it
         // replaces the mtime row's label while it is the active sort), db
-        // panes list atime above size and hide mtime
+        // views list atime above size and hide mtime
         self.sort_orders()
             .iter()
             .map(|so| {
@@ -297,9 +297,9 @@ impl OptionsOverlay {
 
     // Returns Vec<Span> for sort options
     // Returns items as Vec<(Vec<Span>, bool)> so make_widgets can add checkboxes
-    fn get_pane_items(&self) -> Vec<(Vec<Span<'static>>, Option<bool>)> {
+    fn get_view_items(&self) -> Vec<(Vec<Span<'static>>, Option<bool>)> {
         STACK::with_current(|p| match p {
-            FsPane::Search {
+            FsView::Search {
                 context: [before, after],
                 case,
                 one_line,
@@ -341,7 +341,7 @@ impl OptionsOverlay {
                     (regex, Some(!*fixed_strings)),
                 ]
             }
-            // FsPane::Fd { .. } => {
+            // FsView::Fd { .. } => {
 
             // }
             _ => vec![],
@@ -350,11 +350,11 @@ impl OptionsOverlay {
 
     fn on_inactive_y(&self) -> bool {
         let [x, y] = self.cursor;
-        assert!(self.pane_lens[x] != 0);
+        assert!(self.view_lens[x] != 0);
 
         match x {
             2 => matches!(y, 0 | 3),
-            // the sort pane only lists orders the current pane supports,
+            // the sort view only lists orders the current view supports,
             // so no row is inactive there
             _ => false,
         }
@@ -362,7 +362,7 @@ impl OptionsOverlay {
 
     // make_widgets now just prepends checkboxes and handles cursor styling
     fn make_widgets(&self) -> Vec<Paragraph<'static>> {
-        let make_pane = |pane_idx: usize, items: &[(Vec<Span<'static>>, Option<bool>)]| {
+        let make_view = |view_idx: usize, items: &[(Vec<Span<'static>>, Option<bool>)]| {
             let max_width = items
                 .iter()
                 .map(|(spans, checked)| {
@@ -381,7 +381,7 @@ impl OptionsOverlay {
                 .max()
                 .unwrap_or(0);
 
-            let alignment = self.configs[pane_idx]
+            let alignment = self.configs[view_idx]
                 .alignment
                 .unwrap_or(self.config.alignment);
 
@@ -405,7 +405,7 @@ impl OptionsOverlay {
                         line.spans.push(Span::raw(padding));
                     }
 
-                    if pane_idx == self.cursor[0] && idx == self.cursor[1] {
+                    if view_idx == self.cursor[0] && idx == self.cursor[1] {
                         line = line.patch_style(Style::default().add_modifier(Modifier::BOLD));
                     }
 
@@ -413,21 +413,21 @@ impl OptionsOverlay {
                 })
                 .collect();
 
-            Paragraph::new(lines).block(self.configs[pane_idx].frame.as_static_block())
+            Paragraph::new(lines).block(self.configs[view_idx].frame.as_static_block())
         };
 
         let mut widgets = vec![];
         for (i, x) in [
             self.get_visibility_items(),
             self.get_sort_items(),
-            self.get_pane_items(),
+            self.get_view_items(),
         ]
         .iter()
         .enumerate()
         {
-            if self.pane_lens[i] > 0 {
-                let pane = make_pane(i, x);
-                widgets.push(pane);
+            if self.view_lens[i] > 0 {
+                let view = make_view(i, x);
+                widgets.push(view);
             }
         }
 
@@ -443,7 +443,7 @@ impl OptionsOverlay {
         let mut reload = false;
 
         match x {
-            // visibility pane
+            // visibility view
             0 => {
                 reload = STACK::with_current_mut(|p| {
                     if let Some(vis) = p.vis_mut() {
@@ -479,16 +479,16 @@ impl OptionsOverlay {
                 });
             }
 
-            // sort pane: the pane is the source of truth for sort
+            // sort view: the view is the source of truth for sort
             1 => {
                 let orders = self.sort_orders();
                 let sql_db = STACK::with_current(|p| {
                     matches!(
                         p,
-                        FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
                     )
                 });
-                let shows_metadata = !STACK::with_current(FsPane::is_externally_sorted);
+                let shows_metadata = !STACK::with_current(FsView::is_externally_sorted);
                 refilter = STACK::with_current_mut(|p| {
                     if let Some(&new_sort_order) = orders.get(y) {
                         let current = *p.sort_mut();
@@ -534,7 +534,7 @@ impl OptionsOverlay {
             2 => {
                 reload = true;
                 STACK::with_current_mut(|p| match p {
-                    FsPane::Search {
+                    FsView::Search {
                         context,
                         case,
                         one_line,
@@ -583,15 +583,15 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
         match c {
             'q' => return OverlayEffect::Disable,
 
-            // context keys. The rg pane shows the context pane alongside
-            // the sort and visibility panes, and 'c' (a sort key on db
-            // panes) and 'd'/'D' (dirs/files visibility keys) collide
-            // with those panes' keys, so they must be dispatched first.
-            'b' | 'B' | 'd' | 'D' | 'c' | 'C' | 'e' | '1' | 'r' if self.pane_lens[2] > 0 => {
+            // context keys. The rg view shows the context view alongside
+            // the sort and visibility views, and 'c' (a sort key on db
+            // views) and 'd'/'D' (dirs/files visibility keys) collide
+            // with those views' keys, so they must be dispatched first.
+            'b' | 'B' | 'd' | 'D' | 'c' | 'C' | 'e' | '1' | 'r' if self.view_lens[2] > 0 => {
                 reload = true;
 
                 STACK::with_current_mut(|p| match p {
-                    FsPane::Search {
+                    FsView::Search {
                         context,
                         case,
                         one_line,
@@ -623,18 +623,18 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
             }
 
             // time-sort cycle key (the highlighted 't'):
-            // For SQL db panes (Files/Folders/Apps), 't' toggles atime:
+            // For SQL db views (Files/Folders/Apps), 't' toggles atime:
             // non-atime -> atime, atime -> mtime (unset / insertion order).
-            // For other panes: any other sort -> mtime, mtime -> atime, atime -> none.
+            // For other views: any other sort -> mtime, mtime -> atime, atime -> none.
             // If HideMetadata is set on an active mtime/atime sort, first press unhides metadata.
-            't' if self.pane_lens[1] > 0 => {
+            't' if self.view_lens[1] > 0 => {
                 let sql_db = STACK::with_current(|p| {
                     matches!(
                         p,
-                        FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
                     )
                 });
-                let shows_metadata = !STACK::with_current(FsPane::is_externally_sorted);
+                let shows_metadata = !STACK::with_current(FsView::is_externally_sorted);
                 refilter = STACK::with_current_mut(|p| {
                     let current = p.sort_order();
                     let target = if sql_db {
@@ -666,19 +666,19 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
                 });
             }
 
-            // sort toggles: write the pane's sort, dispatch Refilter.
-            // db panes (Files/Folders/Apps) label their sorts name/atime/
-            // count/frecency and key them n/c/f; other panes key name/size
+            // sort toggles: write the view's sort, dispatch Refilter.
+            // db views (Files/Folders/Apps) label their sorts name/atime/
+            // count/frecency and key them n/c/f; other views key name/size
             // n/s. Toggling an active sort off lands on mtime (insertion
-            // order, no row) on SQL db panes, the default frecency
+            // order, no row) on SQL db views, the default frecency
             // elsewhere.
-            'n' | 's' | 'c' | 'f' if self.pane_lens[1] > 0 => {
+            'n' | 's' | 'c' | 'f' if self.view_lens[1] > 0 => {
                 let (is_db, sql_db) = STACK::with_current(|p| {
                     let sql_db = matches!(
                         p,
-                        FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
                     );
-                    (sql_db || matches!(p, FsPane::Stash { .. }), sql_db)
+                    (sql_db || matches!(p, FsView::Stash { .. }), sql_db)
                 });
                 let named = match (c, is_db) {
                     ('n', _) => SortOrder::name,
@@ -687,8 +687,8 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
                     ('f', true) => SortOrder::none,
                     _ => return OverlayEffect::None,
                 };
-                // keys target their named order when the pane supports it,
-                // else fall back to none ('s' on an rg pane toggles none)
+                // keys target their named order when the view supports it,
+                // else fall back to none ('s' on an rg view toggles none)
                 let target = STACK::with_current(|p| {
                     if p.sort_options().contains(&named) {
                         named
@@ -703,7 +703,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
                         return true;
                     }
                     let sort = p.sort_mut();
-                    // SQL db panes: the 'other' state is insertion
+                    // SQL db views: the 'other' state is insertion
                     // order (mtime), shown with no row checked
                     let new_sort = if on_target && sql_db {
                         SortOrder::mtime
@@ -719,7 +719,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
             }
 
             // visibility toggles
-            'h' | 'H' | 'I' | 'd' | 'D' | 'F' | 'a' if self.pane_lens[0] > 0 => {
+            'h' | 'H' | 'I' | 'd' | 'D' | 'F' | 'a' if self.view_lens[0] > 0 => {
                 let in_rg = STACK::in_rg();
                 reload = STACK::with_current_mut(|p| {
                     if let Some(vis) = p.vis_mut() {
@@ -780,22 +780,22 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
         _area: &Rect,
         _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
-        self.pane_lens[0] = if STACK::with_current(|x| x.supports_vis()) {
+        self.view_lens[0] = if STACK::with_current(|x| x.supports_vis()) {
             self.get_visibility_items().len()
         } else {
             0
         };
 
-        self.pane_lens[1] = if STACK::with_current(|x| x.supports_sort()) {
+        self.view_lens[1] = if STACK::with_current(|x| x.supports_sort()) {
             self.get_sort_items().len()
         } else {
             0
         };
 
-        self.pane_lens[2] = self.get_pane_items().len();
+        self.view_lens[2] = self.get_view_items().len();
 
         self.cursor = [
-            self.pane_lens
+            self.view_lens
                 .iter()
                 .position(|l| *l > 0)
                 .unwrap_or_default(),
@@ -807,7 +807,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
 
         log::debug!(
             "Filter: lens: {:?}, cursor: {:?}",
-            self.pane_lens,
+            self.view_lens,
             self.cursor
         );
     }
@@ -849,9 +849,9 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
             return;
         }
 
-        // make layout of constant width panes
+        // make layout of constant width views
         let constraints: Vec<Constraint> = (0..widgets.len())
-            .map(|_| Constraint::Length(PANE_WIDTH))
+            .map(|_| Constraint::Length(VIEW_WIDTH))
             .collect();
 
         let inner_area = self.frame().as_block().inner(area);
@@ -878,7 +878,7 @@ mod tests {
     #[test]
     fn test_options_overlay_cursor_clamping() {
         let mut overlay = OptionsOverlay {
-            pane_lens: [4, 3, 0],
+            view_lens: [4, 3, 0],
             cursor: [0, 0],
             ..Default::default()
         };
@@ -889,7 +889,7 @@ mod tests {
         }
         assert_eq!(overlay.cursor[1], 3);
 
-        // Switch right to pane 1 (length 3, indices 0..2)
+        // Switch right to view 1 (length 3, indices 0..2)
         overlay.handle_action_nav(&Action::ForwardChar);
         assert_eq!(overlay.cursor[0], 1);
         assert_eq!(overlay.cursor[1], 2);
@@ -898,7 +898,7 @@ mod tests {
     #[test]
     fn test_options_overlay_sql_db_sort_toggling() {
         GLOBAL::init_test_senders();
-        STACK::init(FsPane::Files {
+        STACK::init(FsView::Files {
             sort: SortOrder::none,
             input: (String::new(), 0),
         });
@@ -915,27 +915,27 @@ mod tests {
             ]
         );
 
-        overlay.pane_lens = [0, orders.len(), 0];
+        overlay.view_lens = [0, orders.len(), 0];
         // Position on 'atime' row (index 1)
         overlay.cursor = [1, 1];
 
         // Enter on 'atime' sets sort to atime
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::atime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::atime);
 
         // Enter again on 'atime' unsets sort to mtime (insertion order)
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::mtime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::mtime);
 
         // Enter again sets back to atime
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::atime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::atime);
     }
 
     #[test]
     fn test_options_overlay_stash_sort_cycling() {
         GLOBAL::init_test_senders();
-        STACK::init(FsPane::new_stash("test-stash".into()));
+        STACK::init(FsView::new_stash("test-stash".into()));
 
         let mut overlay = OptionsOverlay::default();
         let orders = overlay.sort_orders();
@@ -949,28 +949,28 @@ mod tests {
             ]
         );
 
-        overlay.pane_lens = [0, orders.len(), 0];
+        overlay.view_lens = [0, orders.len(), 0];
         // Position on 'mtime' row (index 1)
         overlay.cursor = [1, 1];
 
         // Stash starts on SortOrder::none. Enter on mtime sets sort to mtime
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::none);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::none);
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::mtime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::mtime);
 
         // Enter again on mtime row cycles to atime
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::atime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::atime);
 
         // Enter again on atime row cycles to none
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::none);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::none);
     }
 
     #[test]
     fn test_options_overlay_nav_hidemetadata_unhide_before_cycle() {
         GLOBAL::init_test_senders();
-        STACK::init(FsPane::new_nav(
+        STACK::init(FsView::new_nav(
             AbsPath::new("/tmp"),
             Visibility::DEFAULT,
             SortOrder::mtime,
@@ -979,7 +979,7 @@ mod tests {
 
         let mut overlay = OptionsOverlay::default();
         let orders = overlay.sort_orders();
-        overlay.pane_lens = [0, orders.len(), 0];
+        overlay.view_lens = [0, orders.len(), 0];
         // Position on 'mtime' row (index 1)
         overlay.cursor = [1, 1];
 
@@ -987,18 +987,18 @@ mod tests {
         assert!(STORE::contains::<HideMetadata>());
         overlay.handle_action_nav(&Action::Accept);
         assert!(!STORE::contains::<HideMetadata>());
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::mtime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::mtime);
 
         // 2nd press of Enter on mtime cycles to atime
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::atime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::atime);
 
         // 3rd press of Enter on atime cycles to none
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::none);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::none);
 
         // 4th press of Enter on none cycles to mtime
         overlay.handle_action_nav(&Action::Accept);
-        assert_eq!(STACK::with_current(FsPane::sort_order), SortOrder::mtime);
+        assert_eq!(STACK::with_current(FsView::sort_order), SortOrder::mtime);
     }
 }

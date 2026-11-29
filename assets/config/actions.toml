@@ -18,7 +18,7 @@
 #                                strict additionally requires that nothing
 #                                is selected
 #   selected = "cwd"             non-strict requires the prompt directory be visible;
-#                                strict requires additionally that the current pane be a nav pane
+#                                strict requires additionally that the current view be a nav view
 #   selected = n                 exactly (strict) / at least n selected
 #                                items; the rule must match every one
 #   selected = "active"          Applies to the selected when any items are selected,

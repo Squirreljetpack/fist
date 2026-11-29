@@ -2,7 +2,7 @@
 
 //! Sort state: the single `SORT_MODE` global and the nucleo application points.
 //!
-//! The pane is the source of truth for its sort; this module only records the
+//! The view is the source of truth for its sort; this module only records the
 //! *engaged* sort mode and pushes it into nucleo ([`set_sort_in_nucleo`]).
 
 use std::{
@@ -18,7 +18,7 @@ use crate::{
     abspath::AbsPath,
     aliases::MMState,
     run::{
-        FsAction, FsPane,
+        FsAction, FsView,
         item::PathItem,
         state::{GLOBAL, HideMetadata, STACK, STORE, TASKS},
     },
@@ -30,10 +30,10 @@ pub struct SortMode {
     pub threshold: u32,
 }
 
-// order:    SortOrder::none = no nucleo sort fn (db/rg panes, or the pane sort is none)
+// order:    SortOrder::none = no nucleo sort fn (db/rg views, or the view sort is none)
 //           anything else   = hard sort engaged; while the fresh default sort is
 //                             hiding metadata (the HideMetadata marker) the threshold
-//                             is the pane stability, else u32::MAX
+//                             is the view stability, else u32::MAX
 static SORT_MODE: Mutex<SortMode> = Mutex::new(SortMode {
     order: SortOrder::none,
     threshold: 0,
@@ -57,7 +57,7 @@ pub fn get_sort() -> SortMode {
     *SORT_MODE.lock().unwrap()
 }
 
-/// Whether the engaged sort is `SortOrder::none` (db/rg panes, or the pane
+/// Whether the engaged sort is `SortOrder::none` (db/rg views, or the view
 /// sort is `none`): no nucleo sort fn is engaged.
 pub fn order_is_none() -> bool {
     matches!(get_sort().order, SortOrder::none)
@@ -65,7 +65,7 @@ pub fn order_is_none() -> bool {
 
 /// Updates the global `SORT_MODE` lock and returns the new `SortMode`.
 /// If `unhide_meta` is true: attempts to remove HideMetadata (or sets it if the new sort is none).
-pub fn set_global_sort_from_pane(unhide_meta: bool) -> SortMode {
+pub fn set_global_sort_from_view(unhide_meta: bool) -> SortMode {
     if unhide_meta {
         STACK::with_current(|p| {
             if p.sort_order() == SortOrder::none {
@@ -76,7 +76,7 @@ pub fn set_global_sort_from_pane(unhide_meta: bool) -> SortMode {
         });
     }
 
-    // db/rg panes order by insertion order (SQL/rg already ordered)
+    // db/rg views order by insertion order (SQL/rg already ordered)
     let order = STACK::with_current(|p| {
         if p.is_externally_sorted() {
             SortOrder::none
@@ -85,13 +85,13 @@ pub fn set_global_sort_from_pane(unhide_meta: bool) -> SortMode {
         }
     });
     let threshold = match order {
-        SortOrder::none => STACK::with_current(FsPane::stability_threshold),
+        SortOrder::none => STACK::with_current(FsView::stability_threshold),
         // hard sort while a fresh default sort is hiding the metadata column
         // (marker set by fs_reload / the start initializer, consumed by ReSort):
-        // engage the pane stability instead of u32::MAX so the match list
+        // engage the view stability instead of u32::MAX so the match list
         // re-sorts with the configured tolerance
         _ if STORE::get::<HideMetadata>().is_some() => {
-            STACK::with_current(FsPane::stability_threshold)
+            STACK::with_current(FsView::stability_threshold)
         }
         _ => u32::MAX,
     };
@@ -105,21 +105,21 @@ pub fn set_global_sort_from_pane(unhide_meta: bool) -> SortMode {
 
 /// Unhide the metadata column: the explicit re-sort / sort-cycle flows.
 ///
-/// No-op on panes that never show a metadata column (rg and SQL db panes,
-/// which reload externally by sorting). Checking `!pane.is_externally_sorted()`
+/// No-op on views that never show a metadata column (rg and SQL db views,
+/// which reload externally by sorting). Checking `!view.is_externally_sorted()`
 /// prevents swallowing the first sort keypress/toggle in the options overlay.
-pub fn take_hide_metadata(pane: &FsPane) -> bool {
-    !pane.is_externally_sorted() && STORE::take::<HideMetadata>().is_some()
+pub fn take_hide_metadata(view: &FsView) -> bool {
+    !view.is_externally_sorted() && STORE::take::<HideMetadata>().is_some()
 }
 
-/// Pushes the current pane's sort into global and updates Nucleo.
+/// Pushes the current view's sort into global and updates Nucleo.
 /// If `unhide_meta` is true: unhides metadata (or sets HideMetadata if sort is none).
-pub fn set_sort_from_pane(
+pub fn set_sort_from_view(
     state: &mut MMState<'_>,
     unhide_meta: bool,
 ) {
-    let SortMode { order, threshold } = set_global_sort_from_pane(unhide_meta);
-    let sort_fn = if STACK::with_current(FsPane::uses_sql_sort) {
+    let SortMode { order, threshold } = set_global_sort_from_view(unhide_meta);
+    let sort_fn = if STACK::with_current(FsView::uses_sql_sort) {
         Some(sql_rank_sort_fn())
     } else {
         sort_fn_for(order)
@@ -129,7 +129,7 @@ pub fn set_sort_from_pane(
     state.picker_ui.worker.nucleo.set_stability(threshold);
 }
 
-/// Rank-based comparator for SQL-sorted DB panes: lets local items stream in
+/// Rank-based comparator for SQL-sorted DB views: lets local items stream in
 /// immediately while remote items slot into their SQL rank order if/when they
 /// resolve.
 fn sql_rank_sort_fn() -> SortFn {
@@ -148,7 +148,7 @@ fn sql_rank_sort_fn() -> SortFn {
 pub type SortFn = Arc<dyn Fn((u32, &PathItem), (u32, &PathItem)) -> bool + Send + Sync>;
 fn sort_fn_for(order: SortOrder) -> Option<SortFn> {
     match order {
-        // no sort fn: match-score/insertion order (db/rg panes, sort none)
+        // no sort fn: match-score/insertion order (db/rg views, sort none)
         SortOrder::none => None,
         // plain name via sort_name(), with insertion-order tie-breaker
         SortOrder::name => Some(Arc::new(|(i, a), (j, b)| {
@@ -194,8 +194,8 @@ pub fn dir_size() -> &'static fist_size::DirSizeCache {
 
 /// Drop all cached sizes and cancel any in-flight walks.
 ///
-/// Called when (re-)engaging a size sort so the pane always works on fresh
-/// sizes; also cancels stale fills from a previous pane/sort.
+/// Called when (re-)engaging a size sort so the view always works on fresh
+/// sizes; also cancels stale fills from a previous view/sort.
 pub fn clear_dir_sizes() {
     DIR_SIZE.clear();
 }
@@ -234,10 +234,10 @@ pub fn store_sort_value(
     }
 }
 
-/// Fill flow for a mid-pane sort change (no reload): snapshot the existing
+/// Fill flow for a mid-view sort change (no reload): snapshot the existing
 /// items, compute the new sort values off-thread, then dispatch `ReSort`.
 pub fn fill_then_resort(state: &MMState<'_>) {
-    let SortMode { order, threshold } = set_global_sort_from_pane(false);
+    let SortMode { order, threshold } = set_global_sort_from_view(false);
 
     match order {
         // no fill needed: name compares paths, none unsorts
@@ -284,30 +284,30 @@ mod tests {
     /// process-global of this module ([`STACK`], [`STORE`] and `GLOBAL::cfg`
     /// are thread-local, so each test thread gets its own), which means the
     /// default parallel runner lets one test's engaged sort leak into
-    /// another's [`FsPane::set_initial_sort`].
+    /// another's [`FsView::set_initial_sort`].
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn test_set_initial_sort_inherits_when_unhidden() {
         let _guard = TEST_LOCK.lock().unwrap();
         GLOBAL::init_test_senders();
-        STACK::init(FsPane::new_nav(
+        STACK::init(FsView::new_nav(
             AbsPath::new("/tmp"),
             Visibility::DEFAULT,
             SortOrder::mtime,
         ));
         STORE::take::<HideMetadata>();
-        set_global_sort_from_pane(false);
+        set_global_sort_from_view(false);
 
-        // HideMetadata is none (actively sorted) -> Find pane should inherit mtime
-        let find_pane = FsPane::new_fd(
+        // HideMetadata is none (actively sorted) -> Find view should inherit mtime
+        let find_view = FsView::new_fd(
             AbsPath::new("/tmp"),
             Default::default(),
             Visibility::DEFAULT,
         )
         .set_initial_sort();
 
-        assert_eq!(find_pane.sort_order(), SortOrder::mtime);
+        assert_eq!(find_view.sort_order(), SortOrder::mtime);
         assert!(!STORE::contains::<HideMetadata>());
     }
 
@@ -315,30 +315,30 @@ mod tests {
     fn test_set_initial_sort_uses_default_when_hidden() {
         let _guard = TEST_LOCK.lock().unwrap();
         GLOBAL::init_test_senders();
-        STACK::init(FsPane::new_nav(
+        STACK::init(FsView::new_nav(
             AbsPath::new("/tmp"),
             Visibility::DEFAULT,
             SortOrder::mtime,
         ));
         STORE::set(HideMetadata);
-        set_global_sort_from_pane(false);
+        set_global_sort_from_view(false);
 
-        // HideMetadata is some -> Find pane gets default sort (none)
-        let find_pane = FsPane::new_fd(
+        // HideMetadata is some -> Find view gets default sort (none)
+        let find_view = FsView::new_fd(
             AbsPath::new("/tmp"),
             Default::default(),
             Visibility::DEFAULT,
         )
         .set_initial_sort();
 
-        assert_eq!(find_pane.sort_order(), SortOrder::none);
+        assert_eq!(find_view.sort_order(), SortOrder::none);
     }
 
     #[test]
     fn test_set_global_sort_sets_hidemetadata_on_none() {
         let _guard = TEST_LOCK.lock().unwrap();
         GLOBAL::init_test_senders();
-        STACK::init(FsPane::new_nav(
+        STACK::init(FsView::new_nav(
             AbsPath::new("/tmp"),
             Visibility::DEFAULT,
             SortOrder::none,
@@ -346,7 +346,7 @@ mod tests {
         STORE::take::<HideMetadata>();
         assert!(!STORE::contains::<HideMetadata>());
 
-        set_global_sort_from_pane(true);
+        set_global_sort_from_view(true);
         assert!(STORE::contains::<HideMetadata>());
     }
 

@@ -1,4 +1,4 @@
-# Custom mount definitions for the Mounts pane (`ShowMounts`), keyed by name.
+# Custom mount definitions for the Mounts view (`ShowMounts`), keyed by name.
 #
 # Each entry defines shell commands run under `/bin/sh -c`:
 # - `target`: prints the full active mount path on stdout (2s timeout);

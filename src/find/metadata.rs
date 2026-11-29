@@ -1,9 +1,9 @@
 //! Metadata sort helpers for the non-interactive (`--list`) paths.
 //!
-//! The interactive pane sorts through nucleo ([`crate::run::state::sort`]);
+//! The interactive view sorts through nucleo ([`crate::run::state::sort`]);
 //! these helpers are the `--list` equivalents. Size is computed through the
 //! shared [`fist_size::DirSizeCache`] (see [`sort_by_size`]) so every size
-//! read shares one source with the interactive pane.
+//! read shares one source with the interactive view.
 use std::{
     cmp::Ordering,
     path::{Path, PathBuf},

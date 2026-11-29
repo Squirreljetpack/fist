@@ -3,7 +3,7 @@ use std::{path::Path, sync::Arc};
 use crate::{abspath::AbsPath, run::item::PathItem};
 
 /// Column context for the picker: the cwd rows display relative to, or `None`
-/// for absolute display (the initial cd-mode pane).
+/// for absolute display (the initial cd-mode view).
 #[derive(Clone, Default)]
 pub struct RenderCtx(Option<Arc<AbsPath>>);
 

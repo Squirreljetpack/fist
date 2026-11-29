@@ -26,7 +26,7 @@ use crate::{
     aliases::MMState,
     cli::paths::__home,
     clipboard::{CopyMode, Payload, copy_paths},
-    config::{InsertionStrategy, RemoveDbRecordAction, StashPaneKind},
+    config::{InsertionStrategy, RemoveDbRecordAction, StashViewKind},
     db::DbTable,
     lessfilter::Preset,
     menu::{MenuEvaluationContext, MenuStrategy},
@@ -37,22 +37,22 @@ use crate::{
         launch_app,
         mounts::{
             advance_file_mount, advance_mount_row, handle_mounts_unmount, handle_unmount_path,
-            in_mounts_pane, is_mounts_pane_action, mounts_accept, pop_mounts_pane,
-            reload_mounts_pane, remount_selected, toggle_mounts_pane,
+            in_mounts_view, is_mounts_view_action, mounts_accept, pop_mounts_view,
+            reload_mounts_view, remount_selected, toggle_mounts_view,
         },
-        pane::FsPane,
         query_prompt::{enter_prompt, in_prompt, lock_prompt, refresh_prompt},
         queue::{
             BUILTIN_KINDS, QUEUE, QueueKind, QueueSelector, SelectorResult, show_queue_variant,
             validate_queue_kind,
         },
         register::{ExecutionMode, resolve_target},
-        reload::{enter_dir_pane, fs_reload},
+        reload::{enter_dir_view, fs_reload},
         state::{
             AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL, InPrompt,
             MenuPrompt, PromptKind, QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle,
             context::ActionContext, lessfilter_cfg, menu_actions, sort,
         },
+        view::FsView,
     },
     spawn::{open_wrapped, reveal},
     ui::{
@@ -72,8 +72,8 @@ pub enum FsAction {
     // ----------------------------------
     /// Enter a file or directory.
     Advance,
-    /// In [FsPane::Nav], enter the parent of the current directory.
-    /// In other panes, enter the parent of the current item.
+    /// In [FsView::Nav], enter the parent of the current directory.
+    /// In other views, enter the parent of the current item.
     Parent,
     /// Search in the current directory.
     Find,
@@ -89,7 +89,7 @@ pub enum FsAction {
     Jump(Vec<PathBuf>),
     /// Unmount the volume the given path is mounted from, leaving it first.
     Unmount(PathBuf),
-    /// Enter app launching pane. No-op when already in an app pane.
+    /// Enter app launching view. No-op when already in an app view.
     App,
 
     /// Go back
@@ -108,13 +108,13 @@ pub enum FsAction {
     ShowOptions,
     /// Display keybind help.
     Help,
-    /// Display the queue overlay (the app view while in the app pane).
+    /// Display the queue overlay (the app view while in the app view).
     ShowQueue,
-    /// Display the mounts pane (toggle when already current).
+    /// Display the mounts view (toggle when already current).
     ShowMounts,
-    /// Retry mounting the highlighted row in the mounts pane without navigating.
+    /// Retry mounting the highlighted row in the mounts view without navigating.
     Remount,
-    /// Refresh the mounts pane when it is currently active.
+    /// Refresh the mounts view when it is currently active.
     ReloadMounts,
     /// Clear the queued operations selected by a queue-kind selector;
     /// `true` skips the confirmation.
@@ -126,11 +126,11 @@ pub enum FsAction {
     // ----------------------------------
     /// Show available actions on the current item(s).
     ShowMenu,
-    /// Cycle sort order (in database/stash panes) or directory/file visibility (in other panes).
+    /// Cycle sort order (in database/stash views) or directory/file visibility (in other views).
     CycleFilter,
     /// Set the sort order to the named display label (e.g. `SetSort(count)`).
     SetSort(String),
-    /// Toggle between frecency and atime ordering (in database panes) or toggle hidden file visibility (in other panes).
+    /// Toggle between frecency and atime ordering (in database views) or toggle hidden file visibility (in other views).
     ToggleFilter,
 
     // File actions
@@ -178,12 +178,12 @@ pub enum FsAction {
 
     // Queue & Stash
     // ----------------------------------
-    /// Switch to the named stash pane. Empty name = the unnamed stash.
+    /// Switch to the named stash view. Empty name = the unnamed stash.
     OpenStash(String),
     /// Add the active items to the named stash.
     PushStash(String),
     /// Add selections (or cwd) to the named stash; when there is nothing
-    /// to add, switch to its pane instead.
+    /// to add, switch to its view instead.
     Stash(String),
     /// Execute the queued operations selected by a queue-kind selector.
     ExecuteQueue(QueueSelector),
@@ -230,13 +230,13 @@ pub enum FsAction {
     SaveInput,
     SetHeader(Option<Text<'static>>),
     Reload,
-    /// Apply the current pane sort to the worker (also lands pending fill values).
+    /// Apply the current view sort to the worker (also lands pending fill values).
     ReSort,
     /// Leaner re-sort when background size computation completes (preserves HideMetadata).
     ResortSizes,
     /// Apply off-thread empty-dir probe results and evict newly empty rows.
     ApplyDirStates,
-    /// Sync visibility pane ← global, then reload (db/rg/vis change) or fill+resort (sort change).
+    /// Sync visibility view ← global, then reload (db/rg/vis change) or fill+resort (sort change).
     Refilter,
     /// Accept on the prompt cwd: `true` prints, `false` opens.
     AcceptPrompt(bool),
@@ -279,12 +279,12 @@ impl FsAction {
 
 // todo: get rid of aliaser for effects
 /// Print-vs-open flavor of an accept keypress: `alt_accept` flips the plain
-/// accept to print, and the app pane always keeps the open flavor.
+/// accept to print, and the app view always keeps the open flavor.
 fn accept_print_flavor(is_print: bool) -> bool {
     (GLOBAL::cfg().interface.alt_accept ^ is_print) && !STACK::in_app()
 }
 
-/// Launch the highlighted app on the app pane's pending files without exiting the TUI.
+/// Launch the highlighted app on the app view's pending files without exiting the TUI.
 fn launch_app_in_place(state: &MMState<'_>) {
     let Some(prog) = state.current_raw() else {
         return;
@@ -303,8 +303,8 @@ fn launch_app_in_place(state: &MMState<'_>) {
     });
 }
 
-/// Whether filesystem nav actions are remapped in the current pane: the app
-/// pane remaps them the way `--simple-ui` does unless `allow_nav_in_app` opts out.
+/// Whether filesystem nav actions are remapped in the current view: the app
+/// view remaps them the way `--simple-ui` does unless `allow_nav_in_app` opts out.
 fn nav_gated_in_app() -> bool {
     STACK::in_app() && !GLOBAL::cfg().interface.allow_nav_in_app
 }
@@ -448,14 +448,14 @@ pub fn fsaction_aliaser(
                 }
             }
 
-            // The mounts pane opts in to a fixed set of actions. Everything
+            // The mounts view opts in to a fixed set of actions. Everything
             // else (except internal passthrough updates) is dropped here, so a
             // file action never runs against a mount row's destination
             // directory (or an empty path).
             fa if !raw_input
-                && in_mounts_pane()
+                && in_mounts_view()
                 && !is_custom_passthrough(&fa)
-                && !is_mounts_pane_action(&fa) =>
+                && !is_mounts_view_action(&fa) =>
             {
                 acs![]
             }
@@ -470,7 +470,7 @@ pub fn fsaction_aliaser(
                 acs![fa]
             }
             FsAction::ShowQueue => {
-                // the queue overlay in a nav pane, the app view in the app pane
+                // the queue overlay in a nav view, the app view in the app view
                 acs![Action::Overlay(show_queue_variant().index())]
             }
             FsAction::ShowOptions => {
@@ -567,7 +567,7 @@ pub fn fsaction_aliaser(
                     }
                 } else if i as u32 > state.picker_ui.results.index() && !state.picker_ui.reverse() {
                     // going up past the first item: enter the prompt and lock
-                    // the active item onto the cwd. Apps panes never enter
+                    // the active item onto the cwd. Apps views never enter
                     // the prompt — the Up then passes through untouched.
                     if enter_prompt(state) { acs![] } else { acs![a] }
                 } else {
@@ -589,7 +589,7 @@ pub fn fsaction_aliaser(
                     }
                 } else if i as u32 > state.picker_ui.results.index() && state.picker_ui.reverse() {
                     // mirror of Up: past the last item in reverse mode enters
-                    // the prompt and locks onto the cwd (Apps panes pass the
+                    // the prompt and locks onto the cwd (Apps views pass the
                     // Down through untouched)
                     if enter_prompt(state) { acs![] } else { acs![a] }
                 } else {
@@ -609,7 +609,7 @@ pub fn fsaction_aliaser(
                 {
                     acs![a]
                 } else if let Some(actions) = mounts_accept(state) {
-                    // accept leaves the mounts pane only for a settled mount
+                    // accept leaves the mounts view only for a settled mount
                     actions
                 } else {
                     let is_print = matches!(a, Action::Print(_));
@@ -648,14 +648,14 @@ pub fn fsaction_aliaser(
 
             Action::Reload(s)
                 if s.is_empty()
-                    && STACK::with_current(|c| matches!(c, FsPane::Custom { cmd: None, .. })) =>
+                    && STACK::with_current(|c| matches!(c, FsView::Custom { cmd: None, .. })) =>
             {
                 TOAST::msg("Cannot reload streams", false);
                 acs![]
             }
 
             // an explicit refresh also runs the discovery pass right away
-            Action::Reload(s) if s.is_empty() && in_mounts_pane() => {
+            Action::Reload(s) if s.is_empty() && in_mounts_view() => {
                 mount::discovery::trigger_now();
                 acs![]
             }
@@ -665,7 +665,7 @@ pub fn fsaction_aliaser(
     }
 }
 
-/// Open a menu-hosted prompt from a pane keybinding: the input bar shows over
+/// Open a menu-hosted prompt from a view keybinding: the input bar shows over
 /// the menu frame, and cancelling closes the overlay instead of revealing a
 /// menu the user never asked for.
 fn open_menu_prompt(
@@ -689,22 +689,22 @@ pub fn fsaction_handler(
     match a {
         FsAction::Reload => fs_reload(state, false, false),
         FsAction::ReloadMounts => {
-            if in_mounts_pane() {
-                reload_mounts_pane(state);
+            if in_mounts_view() {
+                reload_mounts_view(state);
             }
         }
-        // user sets sort => ::Refilter => set_sort_from_pane => fill_and_resort => ::ReSort => set_sort_from_pane
+        // user sets sort => ::Refilter => set_sort_from_view => fill_and_resort => ::ReSort => set_sort_from_view
         // problem: we set global sort to tell what to inject, but rendered sizes may be stale, this is not a big problem as this only
         // conflates mtime/atime, the other sort modes don't depend on the Atomic metadata field.
         FsAction::ReSort => {
             // sort explicitly set: unhide the metadata column (or set HideMetadata if sort is none)
-            sort::set_sort_from_pane(state, true);
+            sort::set_sort_from_view(state, true);
             state.worker_resort();
             state.picker_ui.results.set_dirty();
         }
         FsAction::ResortSizes => {
             if sort::get_sort().order == SortOrder::size
-                && STACK::with_current(FsPane::sort_order) == SortOrder::size
+                && STACK::with_current(FsView::sort_order) == SortOrder::size
             {
                 state.worker_resort();
                 state.picker_ui.results.set_dirty();
@@ -753,10 +753,10 @@ pub fn fsaction_handler(
             }
         }
         FsAction::Refilter => {
-            // db/rg panes
+            // db/rg views
             // order via SQL/rg, so a reload is required; everything
             // else fills metadata and dispatches ReSort.
-            if STACK::with_current(FsPane::is_externally_sorted) {
+            if STACK::with_current(FsView::is_externally_sorted) {
                 fs_reload(state, false, false);
             } else {
                 sort::fill_then_resort(state);
@@ -793,21 +793,21 @@ pub fn fsaction_handler(
             let (content, index) = state.get_content_and_index();
             STACK::save_input(content, index);
 
-            // pane
-            let pane = FsPane::new_fd(STACK::_cwd(), Default::default(), STACK::visibility())
+            // view
+            let view = FsView::new_fd(STACK::_cwd(), Default::default(), STACK::visibility())
                 .set_initial_sort();
 
-            // don't push if same pane: changes in filter/vis already should be the ones to responsible for that (todo?)
+            // don't push if same view: changes in filter/vis already should be the ones to responsible for that (todo?)
             // todo: there is a problem
-            if STACK::with_current(|p| *p == pane) {
+            if STACK::with_current(|p| *p == view) {
                 fs_reload(state, false, false);
             } else {
-                STACK::push(pane);
+                STACK::push(view);
                 fs_reload(state, true, false);
             }
 
             // not this because this erases current settings when the intutive behavior is to just reload
-            // if STACK::set_or_push(pane) {
+            // if STACK::set_or_push(view) {
             //     prepare_prompt(state);
             //     fs_reload(state, true);
             // } else {
@@ -827,7 +827,7 @@ pub fn fsaction_handler(
 
         FsAction::Search => {
             if STACK::with_current_mut(|x| match x {
-                FsPane::Search {
+                FsView::Search {
                     filtering,
                     patterns,
                     input,
@@ -865,8 +865,8 @@ pub fn fsaction_handler(
                 STACK::save_input(content, index);
 
                 let [one_line, fixed_strings] = [
-                    GLOBAL::cfg().panes.search.one_line,
-                    GLOBAL::cfg().panes.search.fixed_strings,
+                    GLOBAL::cfg().views.search.one_line,
+                    GLOBAL::cfg().views.search.fixed_strings,
                 ];
 
                 let cwd = STACK::_cwd();
@@ -883,7 +883,7 @@ pub fn fsaction_handler(
                 let context = Default::default();
                 let case = Default::default();
 
-                let pane = FsPane::new_rg(
+                let view = FsView::new_rg(
                     cwd,
                     Default::default(),
                     STACK::visibility(),
@@ -900,13 +900,13 @@ pub fn fsaction_handler(
                     vec![],
                 )
                 .set_initial_sort();
-                STACK::push(pane);
+                STACK::push(view);
                 fs_reload(state, true, false);
             }
         }
 
         FsAction::App => {
-            // entering the app pane while already in it is a no-op
+            // entering the app view while already in it is a no-op
             if STACK::in_app() {
                 return;
             }
@@ -915,8 +915,8 @@ pub fn fsaction_handler(
             let (content, index) = state.get_content_and_index();
             STACK::save_input(content, index);
 
-            let pane = FsPane::new_apps(vec![]);
-            if STACK::set_or_push(pane) {
+            let view = FsView::new_apps(vec![]);
+            if STACK::set_or_push(view) {
                 fs_reload(state, true, false);
             } else {
                 fs_reload(state, false, false);
@@ -972,7 +972,7 @@ pub fn fsaction_handler(
             if target_path.is_dir() {
                 let abs_target = AbsPath::new_unchecked(target_path);
                 if Some(&abs_target) != STACK::cwd().as_ref() {
-                    enter_dir_pane(state, abs_target);
+                    enter_dir_view(state, abs_target);
                 }
             } else {
                 TOAST::msg(
@@ -986,8 +986,8 @@ pub fn fsaction_handler(
         }
         FsAction::Unmount(mount_point) => handle_unmount_path(state, mount_point),
         FsAction::Parent => {
-            if in_mounts_pane() {
-                pop_mounts_pane(state);
+            if in_mounts_view() {
+                pop_mounts_view(state);
                 return;
             }
             // If Nav, go to the parent of the cwd, otherwise go to the parent of the current item
@@ -1011,13 +1011,13 @@ pub fn fsaction_handler(
 
             // save current for lookup
             STORE::set(current);
-            // pane
-            enter_dir_pane(state, path);
+            // view
+            enter_dir_view(state, path);
         }
 
         FsAction::Advance => {
             // mounts rows carry the registry id, not a path to enter
-            if in_mounts_pane() {
+            if in_mounts_view() {
                 if let Some(id) = state.current_raw().and_then(|item| item.value()) {
                     advance_mount_row(state, id);
                 }
@@ -1030,8 +1030,8 @@ pub fn fsaction_handler(
             let path = item.path.clone();
 
             if path.is_dir() {
-                // pane
-                enter_dir_pane(state, path);
+                // view
+                enter_dir_view(state, path);
             } else if path.exists() {
                 // Mounting or navigating away from the file counts as a visit;
                 // the edit fallback records through lessfilter's tracked preset.
@@ -1108,23 +1108,23 @@ pub fn fsaction_handler(
             };
         }
 
-        // Toggle the mounts pane: entering it from elsewhere saves the input;
+        // Toggle the mounts view: entering it from elsewhere saves the input;
         // pressing it again leaves.
-        FsAction::ShowMounts => toggle_mounts_pane(state),
+        FsAction::ShowMounts => toggle_mounts_view(state),
 
-        // Switch to the named stash pane; does not add paths — adding the
+        // Switch to the named stash view; does not add paths — adding the
         // selection is `PushStash`.
         FsAction::OpenStash(name) => {
             let (content, index) = state.get_content_and_index();
             STACK::save_input(content, index);
-            // a same-variant current pane is replaced in place, which
+            // a same-variant current view is replaced in place, which
             // also covers switching between stash names
-            STACK::set_or_push(FsPane::new_stash(name).set_initial_sort());
+            STACK::set_or_push(FsView::new_stash(name).set_initial_sort());
             fs_reload(state, true, false);
         }
 
-        // Add the selection (or cwd) to the named stash (no pane switch);
-        // the db task reloads afterwards only when this stash pane was
+        // Add the selection (or cwd) to the named stash (no view switch);
+        // the db task reloads afterwards only when this stash view was
         // current at the time of stashing.
         FsAction::PushStash(name) => {
             let mut toast_vec = vec![];
@@ -1144,7 +1144,7 @@ pub fn fsaction_handler(
             }
 
             let reload = STACK::with_current(
-                |p| matches!(p, FsPane::Stash { stash_name, .. } if stash_name == &name),
+                |p| matches!(p, FsView::Stash { stash_name, .. } if stash_name == &name),
             );
             db_stash(name.clone(), items, reload);
 
@@ -1159,7 +1159,7 @@ pub fn fsaction_handler(
         }
 
         // Add the selection to the named stash; with nothing selected,
-        // switch to its pane instead.
+        // switch to its view instead.
         FsAction::Stash(name) => {
             let mut toast_vec = vec![];
             let items = if !state.selections().is_empty() {
@@ -1175,23 +1175,23 @@ pub fn fsaction_handler(
             } else {
                 let (content, index) = state.get_content_and_index();
                 STACK::save_input(content, index);
-                // already on this stash pane: go back instead of re-entering
+                // already on this stash view: go back instead of re-entering
                 let on_this_stash = STACK::with_current(
-                    |p| matches!(p, FsPane::Stash { stash_name, .. } if stash_name == &name),
+                    |p| matches!(p, FsView::Stash { stash_name, .. } if stash_name == &name),
                 );
                 if on_this_stash {
                     if STACK::stack_prev() {
                         fs_reload(state, true, true);
                     }
                 } else {
-                    STACK::set_or_push(FsPane::new_stash(name).set_initial_sort());
+                    STACK::set_or_push(FsView::new_stash(name).set_initial_sort());
                     fs_reload(state, true, false);
                 }
                 return;
             };
 
             let reload = STACK::with_current(
-                |p| matches!(p, FsPane::Stash { stash_name, .. } if stash_name == &name),
+                |p| matches!(p, FsView::Stash { stash_name, .. } if stash_name == &name),
             );
             db_stash(name.clone(), items, reload);
 
@@ -1207,19 +1207,19 @@ pub fn fsaction_handler(
 
         FsAction::Trash(no_confirm) => {
             // mount rows unmount (or drop dead rows); there is no path to send to the trash
-            if in_mounts_pane() {
+            if in_mounts_view() {
                 handle_mounts_unmount(state, false, no_confirm);
                 return;
             }
 
             let (stash_name, history_table) = STACK::with_current(|p| match p {
-                FsPane::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
-                FsPane::Files { .. } => (None, Some(DbTable::files)),
-                FsPane::Folders { .. } => (None, Some(DbTable::dirs)),
-                FsPane::Apps { .. } => (None, Some(DbTable::apps)),
+                FsView::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
+                FsView::Files { .. } => (None, Some(DbTable::files)),
+                FsView::Folders { .. } => (None, Some(DbTable::dirs)),
+                FsView::Apps { .. } => (None, Some(DbTable::apps)),
                 _ => (None, None),
             });
-            let is_db_pane = stash_name.is_some() || history_table.is_some();
+            let is_db_view = stash_name.is_some() || history_table.is_some();
 
             let mut items = vec![];
             state.map_selected_to_vec(|_, s| {
@@ -1230,7 +1230,7 @@ pub fn fsaction_handler(
                 return;
             }
 
-            if is_db_pane
+            if is_db_view
                 && GLOBAL::cfg().interface.remove_db_record_action == RemoveDbRecordAction::Trash
             {
                 handle_db_record_removal(
@@ -1243,7 +1243,7 @@ pub fn fsaction_handler(
                 return;
             }
 
-            let no_yes_default = is_db_pane;
+            let no_yes_default = is_db_view;
 
             if !no_confirm {
                 let prompt = if items.len() == 1 {
@@ -1272,7 +1272,7 @@ pub fn fsaction_handler(
                     content: None,
                     content_above: false,
                     title_in_border: false,
-                    // never default to Yes on the db-backed panes
+                    // never default to Yes on the db-backed views
                     cursor: if no_yes_default { 1 } else { 0 },
                     scroll: 0,
                 });
@@ -1305,19 +1305,19 @@ pub fn fsaction_handler(
         }
         FsAction::Delete(no_confirm) => {
             // mount rows force-unmount (or drop dead rows); never delete files on disk
-            if in_mounts_pane() {
+            if in_mounts_view() {
                 handle_mounts_unmount(state, true, no_confirm);
                 return;
             }
 
             let (stash_name, history_table) = STACK::with_current(|p| match p {
-                FsPane::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
-                FsPane::Files { .. } => (None, Some(DbTable::files)),
-                FsPane::Folders { .. } => (None, Some(DbTable::dirs)),
-                FsPane::Apps { .. } => (None, Some(DbTable::apps)),
+                FsView::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
+                FsView::Files { .. } => (None, Some(DbTable::files)),
+                FsView::Folders { .. } => (None, Some(DbTable::dirs)),
+                FsView::Apps { .. } => (None, Some(DbTable::apps)),
                 _ => (None, None),
             });
-            let is_db_pane = stash_name.is_some() || history_table.is_some();
+            let is_db_view = stash_name.is_some() || history_table.is_some();
 
             let mut items = vec![];
             state.map_selected_to_vec(|_, s| {
@@ -1328,7 +1328,7 @@ pub fn fsaction_handler(
                 return;
             }
 
-            if is_db_pane
+            if is_db_view
                 && GLOBAL::cfg().interface.remove_db_record_action == RemoveDbRecordAction::Delete
             {
                 handle_db_record_removal(
@@ -1586,9 +1586,9 @@ pub fn fsaction_handler(
         }
         // filters
         FsAction::CycleFilter => {
-            if STACK::with_current(|p| matches!(p, FsPane::Search { .. })) {
+            if STACK::with_current(|p| matches!(p, FsView::Search { .. })) {
                 let case = STACK::with_current_mut(|p| {
-                    let FsPane::Search { case, .. } = p else {
+                    let FsView::Search { case, .. } = p else {
                         return fist_types::When::Auto;
                     };
                     case.cycle();
@@ -1608,16 +1608,16 @@ pub fn fsaction_handler(
             } else if STACK::with_current(|p| {
                 matches!(
                     p,
-                    FsPane::Files { .. }
-                        | FsPane::Folders { .. }
-                        | FsPane::Apps { .. }
-                        | FsPane::Stash { .. }
+                    FsView::Files { .. }
+                        | FsView::Folders { .. }
+                        | FsView::Apps { .. }
+                        | FsView::Stash { .. }
                 )
             }) {
                 let (sort, db) = STACK::with_current_mut(|p| {
                     let db = matches!(
                         p,
-                        FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
                     );
                     let sort = p.sort_mut();
                     sort.cycle();
@@ -1673,9 +1673,9 @@ pub fn fsaction_handler(
             refresh_prompt(state);
         }
         FsAction::ToggleFilter => {
-            if STACK::with_current(|p| matches!(p, FsPane::Search { .. })) {
+            if STACK::with_current(|p| matches!(p, FsView::Search { .. })) {
                 let fixed = STACK::with_current_mut(|p| {
-                    let FsPane::Search { fixed_strings, .. } = p else {
+                    let FsView::Search { fixed_strings, .. } = p else {
                         return false;
                     };
                     *fixed_strings = !*fixed_strings;
@@ -1694,7 +1694,7 @@ pub fn fsaction_handler(
             } else if STACK::with_current(|p| {
                 matches!(
                     p,
-                    FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+                    FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
                 )
             }) {
                 let sort = STACK::with_current_mut(|p| {
@@ -1802,7 +1802,7 @@ pub fn fsaction_handler(
                 return;
             }
 
-            // since in Nav pane, Advance is bound to edit cursor item, it's more useful to make the action always edit the menu item.
+            // since in Nav view, Advance is bound to edit cursor item, it's more useful to make the action always edit the menu item.
             if matches!(preset, Preset::Edit)
                 && state.current_raw().is_some_and(|x| x.path.is_file())
             {
@@ -1899,7 +1899,7 @@ pub fn fsaction_handler(
                     state.picker_ui.clear_selections();
                     state.should_quit = true;
                 } else {
-                    // accepting on nav pane prompt opens the displayed directory
+                    // accepting on nav view prompt opens the displayed directory
                     let path = p.inner().into();
                     TASKS::spawn("open", async move {
                         let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
@@ -1928,7 +1928,7 @@ pub fn fsaction_handler(
                     state.should_quit = true;
                     return;
                 }
-                enter_dir_pane(state, cwd);
+                enter_dir_view(state, cwd);
             }
         }
 
@@ -1983,8 +1983,8 @@ pub fn fsaction_handler(
             }
         }
 
-        // Retry the highlighted row's mount: the pane's discovery refresh
-        // shows the outcome, and the pane is never left.
+        // Retry the highlighted row's mount: the view's discovery refresh
+        // shows the outcome, and the view is never left.
         FsAction::Remount => remount_selected(state),
         _ => {
             log::error!("Encountered unreachable {a:?}");
@@ -2002,13 +2002,13 @@ fn db_stash(
     reload: bool,
 ) {
     let c = GLOBAL::cfg();
-    let setting = c.panes.stashes.get(&name);
+    let setting = c.views.stashes.get(&name);
     let (insert, kind) = (
         setting.map(|s| s.insert).unwrap_or_default(),
         setting.map(|s| s.kind).unwrap_or_default(),
     );
 
-    if kind == StashPaneKind::Transient {
+    if kind == StashViewKind::Transient {
         for path in paths {
             match insert {
                 InsertionStrategy::Duplicate => {
@@ -2070,20 +2070,20 @@ fn db_stash(
 }
 
 /// Remove `paths` from the named stash, then reload once the removals
-/// complete. Used by Trash/Delete inside a stash pane.
+/// complete. Used by Trash/Delete inside a stash view.
 fn db_stash_remove(
     name: String,
     paths: Vec<PathBuf>,
 ) {
     let c = GLOBAL::cfg();
     let kind = c
-        .panes
+        .views
         .stashes
         .get(&name)
         .map(|s| s.kind)
         .unwrap_or_default();
 
-    if kind == StashPaneKind::Transient {
+    if kind == StashViewKind::Transient {
         let paths: Vec<AbsPath> = paths.iter().map(AbsPath::new_unchecked).collect();
         let n = crate::run::stash::mem_remove(&name, &paths);
         TOAST::notice(
@@ -2127,8 +2127,8 @@ fn copy_payload(mode: CopyMode) -> Option<Payload> {
     enabled.then_some(Payload::Files(mode))
 }
 
-/// Remove `paths` from the db table backing a history pane (files/dirs/apps),
-/// then reload once the removals complete. Used by Delete inside a history pane.
+/// Remove `paths` from the db table backing a history view (files/dirs/apps),
+/// then reload once the removals complete. Used by Delete inside a history view.
 fn db_remove_history_entries(
     table: DbTable,
     paths: Vec<PathBuf>,

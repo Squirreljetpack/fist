@@ -227,7 +227,7 @@ fn test_application_matching() {
 #[test]
 fn desktop_files_advance_to_the_editor() {
     // `Advance` runs the edit preset with the default preset appended (see
-    // `handle`); on linux the apps pane entries are .desktop files, which
+    // `handle`); on linux the apps view entries are .desktop files, which
     // must resolve to Text (editor) rather than Application (launch).
     for config_path in [
         "assets/config/lessfilter.toml",

@@ -8,12 +8,12 @@ use matchmaker::message::Event;
 use crate::{
     aliases::MMState,
     run::{
-        pane::FsPane,
         query_prompt,
         queue::{QUEUE, QueueSelector, SelectorResult},
         reload::fs_reload,
         selection,
         state::{GLOBAL, InPrompt, LockPromptSetting, STACK, STORE, TOAST, ToastStyle},
+        view::FsView,
     },
 };
 
@@ -41,9 +41,9 @@ pub fn sync_handler(
         state.picker_ui.results.cursor_jump(index);
     };
 
-    // peek: only refill once the pane has finished populating
+    // peek: only refill once the view has finished populating
     let ready = STORE::with::<selection::PendingSelections, _>(|pending| {
-        !pending.0.is_empty() && STACK::with_current(FsPane::is_complete)
+        !pending.0.is_empty() && STACK::with_current(FsView::is_complete)
     })
     .unwrap_or(false);
     if !ready {
@@ -75,10 +75,10 @@ pub fn query_handler(
         }
     }
 
-    let should_reload = STACK::with_current(|pane| {
+    let should_reload = STACK::with_current(|view| {
         matches!(
-            pane,
-            FsPane::Search {
+            view,
+            FsView::Search {
                 filtering: false,
                 ..
             }

@@ -10,11 +10,11 @@ use matchmaker::{
 use crate::{
     abspath::AbsPath,
     aliases::RenderCtx,
-    config::StashPaneKind,
+    config::StashViewKind,
     db::DbTable,
     menu::{MenuEvaluationContext, MenuSnapshot, MenuStrategy},
     run::{
-        FsAction, FsPane,
+        FsAction, FsView,
         item::{PathItem, short_display},
         queue::QUEUE,
         reload::fs_reload,
@@ -111,8 +111,8 @@ fn snapshot_targets(snapshot: MenuSnapshot) -> (AbsPath, Vec<AbsPath>) {
     (path, targets)
 }
 
-/// OpenWith creates the app pane right there: the selected items (or the
-/// cursor item when nothing is selected) preload it, then the pane reloads —
+/// OpenWith creates the app view right there: the selected items (or the
+/// cursor item when nothing is selected) preload it, then the view reloads —
 /// the same bookkeeping as `FsAction::App`, done inline since the selection is
 /// only known here.
 fn open_with(
@@ -123,12 +123,12 @@ fn open_with(
 
     let displays: Vec<_> = files.iter().map(|p| short_display(p, None)).collect();
 
-    // save input, then switch to the app pane and reload
+    // save input, then switch to the app view and reload
     let (content, index) = state.get_content_and_index();
     STACK::save_input(content, index);
-    STACK::push(FsPane::new_apps(files));
+    STACK::push(FsView::new_apps(files));
     fs_reload(state, true, false);
-    // after the switch: entering a pane clears the toasts of the one left
+    // after the switch: entering a view clears the toasts of the one left
     TOAST::push(ToastStyle::Normal, "Opening", displays);
     OverlayEffect::Disable
 }
@@ -558,15 +558,15 @@ impl MenuOverlay {
                 let path = active.paths.target;
                 let alias = self.prompt.input.value();
 
-                // in a stash pane this edits the entry's tail column instead
+                // in a stash view this edits the entry's tail column instead
                 let stash_name = STACK::with_current(|p| match p {
-                    FsPane::Stash { stash_name, .. } => Some(stash_name.clone()),
+                    FsView::Stash { stash_name, .. } => Some(stash_name.clone()),
                     _ => None,
                 });
 
                 if let Some(name) = stash_name {
                     let kind = GLOBAL::cfg()
-                        .panes
+                        .views
                         .stashes
                         .get(&name)
                         .map(|s| s.kind)
@@ -574,7 +574,7 @@ impl MenuOverlay {
                     let tail = alias.clone();
                     let path = path.clone();
 
-                    if kind == StashPaneKind::Transient {
+                    if kind == StashViewKind::Transient {
                         // in-memory stash: nothing async needed
                         crate::run::stash::mem_set_tail(&name, &path, &tail);
                         GLOBAL::send_action(FsAction::Reload);

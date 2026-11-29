@@ -40,7 +40,7 @@ use crate::{
     find::fd::{last_query_starts_with_dot, resolve_group_types},
     lessfilter::{self, LessfilterConfig},
     run::{
-        FsPane,
+        FsView,
         binds::retain_simple_ui,
         mm_config::{MMConfig, get_mm_binds, get_mm_cfg},
         start,
@@ -99,15 +99,15 @@ async fn handle_open(
 ) -> Result<(), CliError> {
     let pool = Pool::new_from_cfg(&cfg).await?;
 
-    // fs :o without files opens the app pane
+    // fs :o without files opens the app view
     if cmd.files.is_empty() {
         cfg.global.interface.no_multi_print = true;
-        // the files ride on the app pane; the program picked there opens them
-        let pane = FsPane::new_apps(cmd.files.into_iter().map(AbsPath::new_unchecked).collect());
+        // the files ride on the app view; the program picked there opens them
+        let view = FsView::new_apps(cmd.files.into_iter().map(AbsPath::new_unchecked).collect());
 
         let mm_cfg = resolve_mm_cfg(&cli, &cfg);
 
-        start(pane, cfg, mm_cfg, pool, cli).await
+        start(view, cfg, mm_cfg, pool, cli).await
     } else {
         let (opener, detach) = cli.output.opener_parts();
         let prog = opener.and_then(Program::from_os_string);
@@ -171,7 +171,7 @@ fn keywords(query: &str) -> Vec<String> {
     query.split_whitespace().map(str::to_owned).collect()
 }
 
-/// Point the pane's accept keys at its sink, returning the opener and whether it
+/// Point the view's accept keys at its sink, returning the opener and whether it
 /// is detached. A stdout sink is consumed by the caller, so accepting prints; an
 /// opener consumes the selection directly, so accepting opens.
 fn sink_accept(
@@ -262,17 +262,17 @@ async fn handle_files(
         }
     }
 
-    let pane = FsPane::Files {
+    let view = FsView::Files {
         sort: SortOrder::none,
         input: (cmd.query, 0),
     }
     .sort(
         cmd.sort
-            .unwrap_or(cfg.global.panes.files.default_sort.unwrap_or_default()),
+            .unwrap_or(cfg.global.views.files.default_sort.unwrap_or_default()),
     )?;
 
     let mm_cfg = resolve_mm_cfg(&cli, &cfg);
-    start(pane, cfg, mm_cfg, pool, cli).await
+    start(view, cfg, mm_cfg, pool, cli).await
 }
 
 async fn handle_rg(
@@ -281,7 +281,7 @@ async fn handle_rg(
     mut cfg: Config,
 ) -> Result<(), CliError> {
     let mut vis = cmd.vis.into_resolved(
-        cfg.global.panes.search.default_visibility,
+        cfg.global.views.search.default_visibility,
         cfg.smart_visibility.git_repo != When::Never,
     );
 
@@ -293,13 +293,13 @@ async fn handle_rg(
 
     let sort = cmd.sort.unwrap_or(
         cfg.global
-            .panes
+            .views
             .search
             .default_sort
             .unwrap_or(SortOrder::none),
     );
 
-    if !FsPane::search_sort_options().contains(&sort) {
+    if !FsView::search_sort_options().contains(&sort) {
         return Err(CliError::UnsupportedSort(sort.to_string(), "rg"));
     }
 
@@ -321,12 +321,12 @@ async fn handle_rg(
     if cmd._no_heading_alias {
         cmd.one_line = Some(true);
     };
-    cfg.global.panes.search.one_line._take(cmd.one_line);
-    let no_heading = cfg.global.panes.search.one_line;
+    cfg.global.views.search.one_line._take(cmd.one_line);
+    let no_heading = cfg.global.views.search.one_line;
 
     let fixed_strings = cmd
         .fixed_strings()
-        .unwrap_or(cfg.global.panes.search.fixed_strings);
+        .unwrap_or(cfg.global.views.search.fixed_strings);
 
     if cmd.list {
         return super::list::rg_list(
@@ -349,7 +349,7 @@ async fn handle_rg(
         STORE::set(InitialPreserveWhitespaceInSearch);
     }
 
-    let pane = FsPane::new_rg(
+    let view = FsView::new_rg(
         AbsPath::initial(),
         sort,
         vis,
@@ -365,7 +365,7 @@ async fn handle_rg(
     );
 
     let mm_cfg = resolve_mm_cfg(&cli, &cfg);
-    start(pane, cfg, mm_cfg, pool, cli).await
+    start(view, cfg, mm_cfg, pool, cli).await
 }
 
 async fn handle_dirs(
@@ -438,17 +438,17 @@ async fn handle_dirs(
     } else {
         (String::new(), 0)
     };
-    let pane = FsPane::Folders {
+    let view = FsView::Folders {
         sort: SortOrder::none,
         input,
     }
     .sort(
         cmd.sort
-            .unwrap_or(cfg.global.panes.dirs.default_sort.unwrap_or_default()),
+            .unwrap_or(cfg.global.views.dirs.default_sort.unwrap_or_default()),
     )?;
 
     let mm_cfg = resolve_mm_cfg(&cli, &cfg);
-    start(pane, cfg, mm_cfg, pool, cli).await
+    start(view, cfg, mm_cfg, pool, cli).await
 }
 
 async fn handle_default(
@@ -495,7 +495,7 @@ async fn handle_default(
 
     let pool = Pool::new_from_cfg(&cfg).await?;
 
-    let pane = if cmd.cd {
+    let view = if cmd.cd {
         if !cmd.fd.is_empty() && !cmd.paths.is_empty() {
             wbog!(
                 "fd_args are not supported with --cd: to avoid confusion, specify all paths after --."
@@ -505,7 +505,7 @@ async fn handle_default(
         cfg.global.interface.alt_accept = true;
         cfg.history.show_missing = false;
 
-        let nav_pane = cmd.paths.last().is_some_and(|s| {
+        let nav_view = cmd.paths.last().is_some_and(|s| {
             s.to_str().is_some_and(|s| {
                 s.strip_prefix('.')
                     .is_some_and(|s| s == MAIN_SEPARATOR_STR || s == "/")
@@ -538,8 +538,8 @@ async fn handle_default(
                         return Err(CliError::MatchError(matchmaker::MatchError::NoMatch));
                     } else {
                         ibog!("Started `fs :dir` due to `refind = Search`");
-                        let sort = cmd.sort.unwrap_or(if nav_pane {
-                            cfg.global.panes.nav.default_sort.unwrap_or_default()
+                        let sort = cmd.sort.unwrap_or(if nav_view {
+                            cfg.global.views.nav.default_sort.unwrap_or_default()
                         } else {
                             Default::default()
                         });
@@ -569,15 +569,15 @@ async fn handle_default(
 
             // the z shell function passes through here when the last provided argument
             // is `.`, `..` or `./`: the first two are fd patterns rooted at the cwd,
-            // while `./` (nav_pane) browses it
+            // while `./` (nav_view) browses it
             AbsPath::new_unchecked(__cwd())
         };
 
-        if nav_pane {
+        if nav_view {
             let vis = cmd
                 .vis
                 .into_resolved(
-                    cfg.global.panes.nav.default_visibility,
+                    cfg.global.views.nav.default_visibility,
                     cfg.smart_visibility.git_repo != When::Never,
                 )
                 .enable_hidden_if_empty_otherwise(
@@ -585,17 +585,17 @@ async fn handle_default(
                     cmd.vis.hidden().is_none() && cfg.smart_visibility.empty_folders,
                 );
 
-            FsPane::new_nav(
+            FsView::new_nav(
                 cwd,
                 vis,
                 cmd.sort
-                    .unwrap_or(cfg.global.panes.nav.default_sort.unwrap_or_default()),
+                    .unwrap_or(cfg.global.views.nav.default_sort.unwrap_or_default()),
             )
         } else
         // interactively search the best match
         {
             let vis = resolve_fd_visibility(cmd.vis, &cmd, &cfg);
-            FsPane::new_fd_full(cwd, vis, cmd.sort, types, cmd.paths, cmd.fd, cmd.transform)
+            FsView::new_fd_full(cwd, vis, cmd.sort, types, cmd.paths, cmd.fd, cmd.transform)
         }
     } else if
     // any fd arg is specified
@@ -614,7 +614,7 @@ async fn handle_default(
             }
             AbsPath::new_unchecked(__cwd())
         } else {
-            AbsPath::new_unchecked(if cfg.global.panes.find.reduce_paths {
+            AbsPath::new_unchecked(if cfg.global.views.find.reduce_paths {
                 paths_base(&cmd.paths[0..cmd.paths.len() - 1])
             } else {
                 let ret = cmd.paths[0].abs(current_dir().__ebog());
@@ -647,14 +647,14 @@ async fn handle_default(
         };
 
         let vis = resolve_fd_visibility(cmd.vis, &cmd, &cfg);
-        FsPane::new_fd_full(cwd, vis, cmd.sort, types, cmd.paths, cmd.fd, cmd.transform)
+        FsView::new_fd_full(cwd, vis, cmd.sort, types, cmd.paths, cmd.fd, cmd.transform)
     } else {
         let DefaultCommand { sort, .. } = cmd;
         let cwd = __cwd();
         let vis = cmd
             .vis
             .into_resolved(
-                cfg.global.panes.nav.default_visibility,
+                cfg.global.views.nav.default_visibility,
                 cfg.smart_visibility.git_repo != When::Never,
             )
             .enable_hidden_if_empty_otherwise(
@@ -667,21 +667,21 @@ async fn handle_default(
                 cwd,
                 vis,
                 sort.unwrap_or_default(),
-                &cfg.global.panes.nav.ignore_patterns,
+                &cfg.global.views.nav.ignore_patterns,
                 &cli.output,
             );
             return Ok(());
         };
 
-        FsPane::new_nav(
+        FsView::new_nav(
             AbsPath::new_unchecked(cwd),
             vis,
-            sort.unwrap_or(cfg.global.panes.nav.default_sort.unwrap_or_default()),
+            sort.unwrap_or(cfg.global.views.nav.default_sort.unwrap_or_default()),
         )
     };
 
     let mm_cfg = resolve_mm_cfg(&cli, &cfg);
-    start(pane, cfg, mm_cfg, pool, cli).await
+    start(view, cfg, mm_cfg, pool, cli).await
 }
 
 async fn handle_custom(
@@ -711,7 +711,7 @@ async fn handle_custom(
     let cwd = AbsPath::new_unchecked(__cwd());
 
     let keep_store = !cmd.no_store;
-    let pane = FsPane::new_custom(
+    let view = FsView::new_custom(
         cwd,
         vis,
         cmd_,
@@ -723,7 +723,7 @@ async fn handle_custom(
     );
 
     let mm_cfg = resolve_mm_cfg(&cli, &cfg);
-    start(pane, cfg, mm_cfg, pool, cli).await
+    start(view, cfg, mm_cfg, pool, cli).await
 }
 
 async fn handle_tools(
@@ -1150,7 +1150,7 @@ pub fn resolve_fd_visibility(
     cfg: &Config,
 ) -> Visibility {
     let mut vis = cmd_vis.into_resolved(
-        cfg.global.panes.find.default_visibility,
+        cfg.global.views.find.default_visibility,
         cfg.smart_visibility.git_repo != When::Never,
     );
 

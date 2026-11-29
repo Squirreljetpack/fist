@@ -132,7 +132,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-shift-up" = "PreviewScroll(1)"
 "ctrl-shift-down" = "PreviewScroll(-1)"
 
-### Panes
+### Views
 
 "ctrl-f" = "Find"
 "ctrl-r" = "Search"

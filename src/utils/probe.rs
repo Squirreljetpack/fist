@@ -255,7 +255,7 @@ pub fn filter_entries_while(
     let mut remote_entries: Vec<(usize, Entry, PathBuf)> = Vec::new();
 
     // Pass 1: probe and push all local entries immediately so slow remote
-    // mounts never delay opening the pane.
+    // mounts never delay opening the view.
     for (rank, entry) in entries.into_iter().enumerate() {
         if is_cancelled() {
             return kept;

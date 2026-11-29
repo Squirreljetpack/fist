@@ -17,7 +17,7 @@ use crate::{
     config::GlobalConfig,
     db::{DbTable, Pool},
     errors::DbError,
-    run::{FsAction, item::EntryKind, pane::FsPane},
+    run::{FsAction, item::EntryKind, view::FsView},
     watcher::{WatcherMessage, WatcherSender},
 };
 use fist_types::filters::SortOrder;
@@ -45,7 +45,7 @@ pub fn init(
     render_tx: RenderSender<FsAction>,
     watcher_tx: WatcherSender,
     db_pool: Pool,
-    pane: FsPane,
+    view: FsView,
     bind_tx: BindSender<FsAction>,
 ) {
     #[cfg(test)]
@@ -55,7 +55,7 @@ pub fn init(
         }
     }
 
-    let sort = pane.sort_order();
+    let sort = view.sort_order();
     debug!("Initial sort: {sort}");
 
     let _ = crate::run::queue::pump::PUMP_CONFIG.set(crate::run::queue::pump::PumpConfig {
@@ -66,7 +66,7 @@ pub fn init(
     let _ = RENDER_TX.set(render_tx);
     let _ = WATCHER_TX.set(watcher_tx);
     let _ = BIND_TX.with(|tx| tx.set(bind_tx));
-    STACK::init(pane);
+    STACK::init(view);
 }
 
 /// This lifetime should be 'thread, but there is no such lifetime. Do not pass off thread!
@@ -130,11 +130,11 @@ pub fn db() -> &'static Pool {
     DB.get().expect("GLOBAL::init not called")
 }
 
-/// Table rows for a db-backed pane, handed to `on_entry` along with their
+/// Table rows for a db-backed view, handed to `on_entry` along with their
 /// SQL rank (`0..`) and probed [`EntryKind`] as the existence filter runs.
 /// Local entries stream first while non-local mounts probe asynchronously.
 /// The SQLite connection is released before any filesystem probe runs, and the
-/// scan stops as soon as the pane's injector is closed or `on_entry` says so.
+/// scan stops as soon as the view's injector is closed or `on_entry` says so.
 /// Returns the number of rows `on_entry` accepted.
 pub async fn stream_db_entries(
     table: DbTable,

@@ -23,7 +23,7 @@ use fist_types::{
 
 /// PartialEq is defined by discriminant
 #[derive(Debug)]
-pub enum FsPane {
+pub enum FsView {
     Custom {
         cwd: AbsPath,
         stored: Option<AppendOnly<PathItem>>,
@@ -82,7 +82,7 @@ pub enum FsPane {
     Apps {
         sort: SortOrder,
         /// Files collected for the app view ("open with" targets) — opened
-        /// with the program accepted in this pane.
+        /// with the program accepted in this view.
         pending: Vec<AbsPath>,
     },
     /// Listing of a named stash from the `stashes` db table.
@@ -108,7 +108,7 @@ pub enum FsPane {
     },
 }
 
-impl FsPane {
+impl FsView {
     /// Converts cwd to normalized absolute and stores it
     /// Executes cmd, otherwise populates from stdin
     pub fn new_custom(
@@ -135,7 +135,7 @@ impl FsPane {
         }
     }
 
-    /// App pane preloaded with the files to open once a program is picked.
+    /// App view preloaded with the files to open once a program is picked.
     pub fn new_apps(pending: Vec<AbsPath>) -> Self {
         Self::Apps {
             sort: SortOrder::none,
@@ -143,8 +143,8 @@ impl FsPane {
         }
     }
 
-    /// Stash panes start on the default sort (insertion order by add time);
-    /// sorting is applied nucleo-side like Nav/fd panes.
+    /// Stash views start on the default sort (insertion order by add time);
+    /// sorting is applied nucleo-side like Nav/fd views.
     pub fn new_stash(stash_name: String) -> Self {
         Self::Stash {
             stash_name,
@@ -175,7 +175,7 @@ impl FsPane {
         }
     }
 
-    /// Create a fd pane in the current directory
+    /// Create a fd view in the current directory
     pub fn new_fd(
         cwd: AbsPath,
         sort: SortOrder,
@@ -257,7 +257,7 @@ impl FsPane {
         }
     }
 
-    /// History panes start on the default sort (frecency); the CLI `fs
+    /// History views start on the default sort (frecency); the CLI `fs
     /// files/folders` paths apply an explicit sort via [`Self::sort`].
     pub fn new_history(folders: bool) -> Self {
         if folders {
@@ -273,7 +273,7 @@ impl FsPane {
         }
     }
 
-    /// The mount registry pane: registry order (newest first), no sort.
+    /// The mount registry view: registry order (newest first), no sort.
     pub fn new_mounts() -> Self {
         Self::Mounts {
             sort: SortOrder::none,
@@ -283,33 +283,33 @@ impl FsPane {
 }
 
 // ------ Utilities
-impl FsPane {
+impl FsView {
     #[inline]
     pub fn sort_order(&self) -> SortOrder {
         match self {
-            FsPane::Custom { sort, .. }
-            | FsPane::Find { sort, .. }
-            | FsPane::Search { sort, .. }
-            | FsPane::Files { sort, .. }
-            | FsPane::Folders { sort, .. }
-            | FsPane::Apps { sort, .. }
-            | FsPane::Stash { sort, .. }
-            | FsPane::Mounts { sort, .. }
-            | FsPane::Nav { sort, .. } => *sort,
+            FsView::Custom { sort, .. }
+            | FsView::Find { sort, .. }
+            | FsView::Search { sort, .. }
+            | FsView::Files { sort, .. }
+            | FsView::Folders { sort, .. }
+            | FsView::Apps { sort, .. }
+            | FsView::Stash { sort, .. }
+            | FsView::Mounts { sort, .. }
+            | FsView::Nav { sort, .. } => *sort,
         }
     }
 
-    /// Sets the initial sort order for a new pane.
+    /// Sets the initial sort order for a new view.
     ///
-    /// - Coming from or entering Apps/History, or when the previous pane was on
-    ///   default sort (`HideMetadata.is_some()`): applies the pane's configured
+    /// - Coming from or entering Apps/History, or when the previous view was on
+    ///   default sort (`HideMetadata.is_some()`): applies the view's configured
     ///   default sort, setting `HideMetadata`.
-    /// - When the previous pane had actively engaged/unhidden sort (`HideMetadata.is_none()`):
-    ///   inherits the current sort order (if supported by this pane), keeping `HideMetadata` unhidden.
+    /// - When the previous view had actively engaged/unhidden sort (`HideMetadata.is_none()`):
+    ///   inherits the current sort order (if supported by this view), keeping `HideMetadata` unhidden.
     pub fn set_initial_sort(mut self) -> Self {
-        let from_app_or_history = STACK::with_current(FsPane::is_app_or_history);
+        let from_app_or_history = STACK::with_current(FsView::is_app_or_history);
 
-        let default_sort = GLOBAL::cfg().panes.default_sort(&self).unwrap_or_default();
+        let default_sort = GLOBAL::cfg().views.default_sort(&self).unwrap_or_default();
 
         let new_sort =
             if from_app_or_history || self.is_app_or_history() || STORE::contains::<HideMetadata>()
@@ -330,40 +330,40 @@ impl FsPane {
         self
     }
 
-    /// Whether this pane draws from the app/history databases.
+    /// Whether this view draws from the app/history databases.
     fn is_app_or_history(&self) -> bool {
         matches!(
             self,
-            FsPane::Apps { .. } | FsPane::Files { .. } | FsPane::Folders { .. }
+            FsView::Apps { .. } | FsView::Files { .. } | FsView::Folders { .. }
         )
     }
 
     #[inline]
     pub fn sort_mut(&mut self) -> &mut SortOrder {
         match self {
-            FsPane::Custom { sort, .. }
-            | FsPane::Find { sort, .. }
-            | FsPane::Search { sort, .. }
-            | FsPane::Files { sort, .. }
-            | FsPane::Folders { sort, .. }
-            | FsPane::Apps { sort, .. }
-            | FsPane::Stash { sort, .. }
-            | FsPane::Mounts { sort, .. }
-            | FsPane::Nav { sort, .. } => sort,
+            FsView::Custom { sort, .. }
+            | FsView::Find { sort, .. }
+            | FsView::Search { sort, .. }
+            | FsView::Files { sort, .. }
+            | FsView::Folders { sort, .. }
+            | FsView::Apps { sort, .. }
+            | FsView::Stash { sort, .. }
+            | FsView::Mounts { sort, .. }
+            | FsView::Nav { sort, .. } => sort,
         }
     }
 
     /// Validate and apply a CLI-specified sort. Errors when the order is not
-    /// one of this pane type's supported orders (see [`Self::sort_options`]).
+    /// one of this view type's supported orders (see [`Self::sort_options`]).
     pub fn sort(
         mut self,
         order: SortOrder,
     ) -> Result<Self, StringError> {
         if !self.sort_options().contains(&order) {
             return Err(format!(
-                "Invalid sort order '{}' for the {} pane",
+                "Invalid sort order '{}' for the {} view",
                 order,
-                self.pane_name()
+                self.view_name()
             )
             .into());
         }
@@ -374,63 +374,63 @@ impl FsPane {
     /// Mode tag used by mode-tagged binds (`nav^^...`).
     pub fn mode(&self) -> &'static str {
         match self {
-            FsPane::Custom { .. } => "custom",
-            FsPane::Find { .. } => "find",
-            FsPane::Search { .. } => "search",
-            FsPane::Files { .. } => "files",
-            FsPane::Folders { .. } => "dirs",
-            FsPane::Apps { .. } => "app",
-            FsPane::Stash { .. } => "stash",
-            FsPane::Mounts { .. } => "mount",
-            FsPane::Nav { .. } => "nav",
+            FsView::Custom { .. } => "custom",
+            FsView::Find { .. } => "find",
+            FsView::Search { .. } => "search",
+            FsView::Files { .. } => "files",
+            FsView::Folders { .. } => "dirs",
+            FsView::Apps { .. } => "app",
+            FsView::Stash { .. } => "stash",
+            FsView::Mounts { .. } => "mount",
+            FsView::Nav { .. } => "nav",
         }
     }
 
-    /// Static pane name used in CLI error messages.
-    fn pane_name(&self) -> &'static str {
+    /// Static view name used in CLI error messages.
+    fn view_name(&self) -> &'static str {
         match self {
-            FsPane::Custom { .. } => "custom",
-            FsPane::Find { .. } => "fd",
-            FsPane::Search { .. } => "rg",
-            FsPane::Files { .. } => "files",
-            FsPane::Folders { .. } => "folders",
-            FsPane::Apps { .. } => "apps",
-            FsPane::Stash { .. } => "stash",
-            FsPane::Mounts { .. } => "mounts",
-            FsPane::Nav { .. } => "nav",
+            FsView::Custom { .. } => "custom",
+            FsView::Find { .. } => "fd",
+            FsView::Search { .. } => "rg",
+            FsView::Files { .. } => "files",
+            FsView::Folders { .. } => "folders",
+            FsView::Apps { .. } => "apps",
+            FsView::Stash { .. } => "stash",
+            FsView::Mounts { .. } => "mounts",
+            FsView::Nav { .. } => "nav",
         }
     }
 
-    /// The directory this pane lists, when it lists one.
+    /// The directory this view lists, when it lists one.
     #[inline]
     pub fn cwd(&self) -> Option<&Path> {
         match self {
-            FsPane::Nav { cwd, .. }
-            | FsPane::Custom { cwd, .. }
-            | FsPane::Find { cwd, .. }
-            | FsPane::Search { cwd, .. } => Some(cwd.as_ref()),
+            FsView::Nav { cwd, .. }
+            | FsView::Custom { cwd, .. }
+            | FsView::Find { cwd, .. }
+            | FsView::Search { cwd, .. } => Some(cwd.as_ref()),
 
-            FsPane::Files { .. }
-            | FsPane::Folders { .. }
-            | FsPane::Apps { .. }
-            | FsPane::Stash { .. }
-            | FsPane::Mounts { .. } => None,
+            FsView::Files { .. }
+            | FsView::Folders { .. }
+            | FsView::Apps { .. }
+            | FsView::Stash { .. }
+            | FsView::Mounts { .. } => None,
         }
     }
 
     #[inline]
     pub fn vis(&self) -> Option<Visibility> {
         match self {
-            FsPane::Custom { vis, .. }
-            | FsPane::Find { vis, .. }
-            | FsPane::Search { vis, .. }
-            | FsPane::Nav { vis, .. } => Some(*vis),
+            FsView::Custom { vis, .. }
+            | FsView::Find { vis, .. }
+            | FsView::Search { vis, .. }
+            | FsView::Nav { vis, .. } => Some(*vis),
 
-            FsPane::Files { .. }
-            | FsPane::Folders { .. }
-            | FsPane::Apps { .. }
-            | FsPane::Stash { .. }
-            | FsPane::Mounts { .. } => None,
+            FsView::Files { .. }
+            | FsView::Folders { .. }
+            | FsView::Apps { .. }
+            | FsView::Stash { .. }
+            | FsView::Mounts { .. } => None,
         }
     }
 
@@ -438,10 +438,10 @@ impl FsPane {
     pub fn supports_vis(&self) -> bool {
         matches!(
             self,
-            FsPane::Nav { .. }
-                | FsPane::Custom { .. }
-                | FsPane::Find { .. }
-                | FsPane::Search { .. }
+            FsView::Nav { .. }
+                | FsView::Custom { .. }
+                | FsView::Find { .. }
+                | FsView::Search { .. }
         )
     }
 
@@ -450,20 +450,20 @@ impl FsPane {
         !self.sort_options().is_empty()
     }
 
-    /// The sort orders this pane type can engage — the single source of
+    /// The sort orders this view type can engage — the single source of
     /// truth for the overlay list, the `n/m/a/s` keys, CLI/config validation,
     /// and [`Self::supports_sort`].
     ///
-    /// - Search panes delegate to rg's own flags (`--sort`/`--sortr`), which
+    /// - Search views delegate to rg's own flags (`--sort`/`--sortr`), which
     ///   have no size sort.
-    /// - db panes order via SQL; `size` means entry count, `none` frecency,
+    /// - db views order via SQL; `size` means entry count, `none` frecency,
     ///   and mtime has no SQL arm (see [`SortOrder::label`]).
     pub fn sort_options(&self) -> &'static [SortOrder] {
         match self {
-            FsPane::Search { .. } => Self::search_sort_options(),
-            FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. } => &[
+            FsView::Search { .. } => Self::search_sort_options(),
+            FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. } => &[
                 SortOrder::name,
-                // SQL-sorted db panes: `size` means entry count, `none`
+                // SQL-sorted db views: `size` means entry count, `none`
                 // frecency, and `mtime` most recently inserted (reverse
                 // rowid, see crud.rs)
                 SortOrder::mtime,
@@ -472,12 +472,12 @@ impl FsPane {
                 SortOrder::none,
             ],
             // Mounts keeps registry order: no sort options.
-            FsPane::Mounts { .. } => &[],
+            FsView::Mounts { .. } => &[],
             // Stash is nucleo-sorted like Nav/fd
-            FsPane::Stash { .. }
-            | FsPane::Nav { .. }
-            | FsPane::Find { .. }
-            | FsPane::Custom { .. } => &[
+            FsView::Stash { .. }
+            | FsView::Nav { .. }
+            | FsView::Find { .. }
+            | FsView::Custom { .. } => &[
                 SortOrder::name,
                 SortOrder::mtime,
                 SortOrder::atime,
@@ -487,18 +487,18 @@ impl FsPane {
         }
     }
 
-    /// Whether this pane orders via SQL (files/folders/apps), which labels
+    /// Whether this view orders via SQL (files/folders/apps), which labels
     /// `size` as `count` and `none` as `frecency` (see [`SortOrder::label`]).
     #[inline]
     pub fn uses_sql_sort(&self) -> bool {
         matches!(
             self,
-            FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Apps { .. }
+            FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
         )
     }
 
     /// Resolve a user-facing sort label — the options overlay's display name
-    /// — to one of this pane's supported orders.
+    /// — to one of this view's supported orders.
     pub fn sort_for_label(
         &self,
         label: &str,
@@ -510,7 +510,7 @@ impl FsPane {
             .find(|order| order.label(db).eq_ignore_ascii_case(label))
     }
 
-    /// Sort options of [`FsPane::Search`] — usable without a pane instance
+    /// Sort options of [`FsView::Search`] — usable without a view instance
     /// (CLI/config validation chokepoint).
     pub fn search_sort_options() -> &'static [SortOrder] {
         &[
@@ -521,33 +521,33 @@ impl FsPane {
         ]
     }
 
-    /// Whether changing this pane's sort requires repopulating it.
+    /// Whether changing this view's sort requires repopulating it.
     #[inline]
     pub fn is_externally_sorted(&self) -> bool {
         matches!(
             self,
-            FsPane::Files { .. }
-                | FsPane::Folders { .. }
-                | FsPane::Apps { .. }
-                | FsPane::Search { .. }
+            FsView::Files { .. }
+                | FsView::Folders { .. }
+                | FsView::Apps { .. }
+                | FsView::Search { .. }
         )
     }
 
     /// Whether populate has finished injecting items — used by the selection
-    /// refill to wait out async populates. db panes populate in one batch and
+    /// refill to wait out async populates. db views populate in one batch and
     /// don't track completion.
     #[inline]
     pub fn is_complete(&self) -> bool {
         match self {
-            FsPane::Custom { complete, .. }
-            | FsPane::Find { complete, .. }
-            | FsPane::Search { complete, .. }
-            | FsPane::Nav { complete, .. } => complete.load(std::sync::atomic::Ordering::Acquire),
-            FsPane::Files { .. }
-            | FsPane::Folders { .. }
-            | FsPane::Apps { .. }
-            | FsPane::Stash { .. }
-            | FsPane::Mounts { .. } => true,
+            FsView::Custom { complete, .. }
+            | FsView::Find { complete, .. }
+            | FsView::Search { complete, .. }
+            | FsView::Nav { complete, .. } => complete.load(std::sync::atomic::Ordering::Acquire),
+            FsView::Files { .. }
+            | FsView::Folders { .. }
+            | FsView::Apps { .. }
+            | FsView::Stash { .. }
+            | FsView::Mounts { .. } => true,
         }
     }
 
@@ -555,11 +555,11 @@ impl FsPane {
     pub fn stability_threshold(&self) -> u32 {
         // 0 -> always sort
         match self {
-            FsPane::Files { .. }
-            | FsPane::Folders { .. }
-            | FsPane::Apps { .. }
-            | FsPane::Mounts { .. } => 5,
-            FsPane::Search {
+            FsView::Files { .. }
+            | FsView::Folders { .. }
+            | FsView::Apps { .. }
+            | FsView::Mounts { .. } => 5,
+            FsView::Search {
                 filtering, sort, ..
             } => {
                 if *filtering {
@@ -572,8 +572,8 @@ impl FsPane {
                     u32::MAX
                 }
             }
-            FsPane::Custom { .. } => GLOBAL::cfg().interface.stability_threshold, // maybe
-            FsPane::Nav { sort, .. } | FsPane::Find { sort, .. } | FsPane::Stash { sort, .. } => {
+            FsView::Custom { .. } => GLOBAL::cfg().interface.stability_threshold, // maybe
+            FsView::Nav { sort, .. } | FsView::Find { sort, .. } | FsView::Stash { sort, .. } => {
                 if matches!(sort, SortOrder::none) {
                     0
                 } else {
@@ -583,13 +583,13 @@ impl FsPane {
         }
     }
 
-    /// Whether the pane sits on its configured default-sort override, with a
+    /// Whether the view sits on its configured default-sort override, with a
     /// `none` default never counting. This is the state that hides the metadata
     /// column ([`HideMetadata`]) until the first explicit re-sort.
     #[inline]
     pub fn on_default_sort(&self) -> bool {
         GLOBAL::cfg()
-            .panes
+            .views
             .default_sort(self)
             .is_some_and(|d| d != SortOrder::none && self.sort_order() == d)
     }
@@ -600,18 +600,18 @@ impl FsPane {
         // todo: lowpri: allow customizing?
     }
 
-    /// initialize input on new pane, see [`crate::run::reload::fs_post_reload_new`]
+    /// initialize input on new view, see [`crate::run::reload::fs_post_reload_new`]
     pub fn get_input(&self) -> String {
         match self {
-            FsPane::Custom { input, .. }
-            | FsPane::Find { input, .. }
-            | FsPane::Nav { input, .. }
-            | FsPane::Files { input, .. }
-            | FsPane::Folders { input, .. }
-            | FsPane::Stash { input, .. }
-            | FsPane::Mounts { input, .. } => input.0.clone(),
+            FsView::Custom { input, .. }
+            | FsView::Find { input, .. }
+            | FsView::Nav { input, .. }
+            | FsView::Files { input, .. }
+            | FsView::Folders { input, .. }
+            | FsView::Stash { input, .. }
+            | FsView::Mounts { input, .. } => input.0.clone(),
 
-            FsPane::Search {
+            FsView::Search {
                 input,
                 patterns,
                 filtering,
@@ -621,7 +621,7 @@ impl FsPane {
                     input.0.clone()
                 } else {
                     let mut s = join_with_single_quotes(patterns);
-                    if GLOBAL::cfg().panes.search.preserve_whitespace
+                    if GLOBAL::cfg().views.search.preserve_whitespace
                         || STORE::take::<InitialPreserveWhitespaceInSearch>().is_some()
                     {
                         if !s.starts_with('\'') && !s.chars().any(|c| c.is_whitespace()) {
@@ -637,23 +637,23 @@ impl FsPane {
 
     pub fn vis_mut(&mut self) -> Option<&mut Visibility> {
         match self {
-            FsPane::Custom { vis, .. }
-            | FsPane::Find { vis, .. }
-            | FsPane::Search { vis, .. }
-            | FsPane::Nav { vis, .. } => Some(vis),
+            FsView::Custom { vis, .. }
+            | FsView::Find { vis, .. }
+            | FsView::Search { vis, .. }
+            | FsView::Nav { vis, .. } => Some(vis),
 
-            FsPane::Files { .. }
-            | FsPane::Folders { .. }
-            | FsPane::Apps { .. }
-            | FsPane::Stash { .. }
-            | FsPane::Mounts { .. } => None,
+            FsView::Files { .. }
+            | FsView::Folders { .. }
+            | FsView::Apps { .. }
+            | FsView::Stash { .. }
+            | FsView::Mounts { .. } => None,
         }
     }
 }
 
 // --------------------BOILERPLATE-------------------------------
 
-impl PartialEq for FsPane {
+impl PartialEq for FsView {
     fn eq(
         &self,
         other: &Self,
@@ -661,4 +661,4 @@ impl PartialEq for FsPane {
         std::mem::discriminant(self) == std::mem::discriminant(other)
     }
 }
-impl Eq for FsPane {}
+impl Eq for FsView {}

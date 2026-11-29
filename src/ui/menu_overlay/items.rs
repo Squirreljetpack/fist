@@ -245,7 +245,7 @@ impl MenuItem {
             }
             MenuItem::Mounts => {
                 // queued so it is handled after the menu has closed; the
-                // mounts pane itself disables on its own action
+                // mounts view itself disables on its own action
                 GLOBAL::send_action(FsAction::ShowMounts);
                 MenuOutcome::Close
             }

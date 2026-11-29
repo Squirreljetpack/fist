@@ -27,7 +27,7 @@ use ratatui::style::{Color, Style};
 use crate::{
     aliases::MMState,
     run::{
-        FsAction, FsPane,
+        FsAction, FsView,
         register::ExecutionMode,
         state::{GLOBAL, STACK, STORE},
     },
@@ -156,7 +156,7 @@ pub(super) fn register_help_handler(
                     Style::default().fg(Color::DarkGray),
                 ))
             };
-            let out = if STACK::with_current(|p| matches!(p, FsPane::Mounts { .. })) {
+            let out = if STACK::with_current(|p| matches!(p, FsView::Mounts { .. })) {
                 let doc = mounts_extra_help(&loaded_binds, width);
                 let mut text = Text::from(
                     doc.lines()
@@ -170,8 +170,8 @@ pub(super) fn register_help_handler(
                 text
             } else {
                 let mut text = resolved;
-                // Pane-specific guidance follows the binds, separated by a rule.
-                if let Some(extra) = pane_extra_help(&loaded_binds) {
+                // View-specific guidance follows the binds, separated by a rule.
+                if let Some(extra) = view_extra_help(&loaded_binds) {
                     text.lines.push(rule());
                     text.lines.push(Line::from(""));
                     text.lines
@@ -252,13 +252,13 @@ fn append_menu_action_help(
     doc
 }
 
-/// Extra guidance for panes whose behavior is not obvious from the binds
+/// Extra guidance for views whose behavior is not obvious from the binds
 /// alone. The text follows the bind list, separated by a rule.
-fn pane_extra_help(binds: &ResolvedBindMap<FsAction>) -> Option<String> {
-    STACK::with_current(|pane| match pane {
-        FsPane::Nav { .. } => Some(nav_extra_help(binds)),
-        FsPane::Search { .. } => Some(search_extra_help(binds)),
-        FsPane::Apps { .. } => Some(apps_extra_help(binds)),
+fn view_extra_help(binds: &ResolvedBindMap<FsAction>) -> Option<String> {
+    STACK::with_current(|view| match view {
+        FsView::Nav { .. } => Some(nav_extra_help(binds)),
+        FsView::Search { .. } => Some(search_extra_help(binds)),
+        FsView::Apps { .. } => Some(apps_extra_help(binds)),
         _ => None,
     })
 }
@@ -280,7 +280,7 @@ fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
     let forward = keys_or_unbound(Action::ForwardChar, binds);
 
     let mut out = String::from(
-        "The basic pane in f:st, listing the contents of a directory. Type \
+        "The basic view in f:st, listing the contents of a directory. Type \
          to filter the list; Enter accepts the highlighted item.",
     );
 
@@ -331,7 +331,7 @@ fn apps_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
 
     format!(
         "Lists the apps on your system according to frecency. {accept} runs the \
-         highlighted one on the items the pane was opened with; {print} runs it \
+         highlighted one on the items the view was opened with; {print} runs it \
          without exiting."
     )
 }

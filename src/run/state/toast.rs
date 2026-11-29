@@ -8,7 +8,7 @@
 //! ### Persistence:
 //! Discriminant `0` (including `matchmaker`'s own `Scoped(0)` entries) is
 //! transient; [`ToastFlags`] bits control clears and scope:
-//! - [`TOAST::clear`] runs on pane switches and drops transient toasts,
+//! - [`TOAST::clear`] runs on view switches and drops transient toasts,
 //!   keeping [`ToastFlags::SUSTAINED`] and [`ToastFlags::PERSIST`].
 //! - [`TOAST::clear_sustained`] runs on cursor movement and drops both
 //!   transient and [`ToastFlags::SUSTAINED`] toasts, keeping [`ToastFlags::PERSIST`].
@@ -42,7 +42,7 @@ bitflags! {
     /// Flags stored in [`ToastEntry::discriminant`] controlling clear behavior and scope.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct ToastFlags: u8 {
-        /// Survives pane switches ([`TOAST::clear`]), dropped by cursor
+        /// Survives view switches ([`TOAST::clear`]), dropped by cursor
         /// movement ([`TOAST::clear_sustained`]). Carried by finished file
         /// operations (`"Copied"`, `"Move"`, `"New"`).
         const SUSTAINED = 1 << 0;
@@ -295,7 +295,7 @@ impl ToastFlags {
 pub struct TOAST {}
 
 impl TOAST {
-    /// Scoped handle for finished file-operation results that survive pane switches.
+    /// Scoped handle for finished file-operation results that survive view switches.
     pub const SUSTAINED: ToastFlags = ToastFlags::SUSTAINED;
     /// Scoped handle for in-flight operation progress that survives all clears.
     pub const PERSIST: ToastFlags = ToastFlags::PERSIST;
@@ -303,7 +303,7 @@ impl TOAST {
     /// `replace`/`remove`/`pop` calls.
     pub const LUA: ToastFlags = ToastFlags::LUA;
 
-    /// Pane switch: drop transient toasts, keep [`ToastFlags::SUSTAINED`] and
+    /// View switch: drop transient toasts, keep [`ToastFlags::SUSTAINED`] and
     /// [`ToastFlags::PERSIST`].
     pub fn clear() {
         if toast::retain(keep_for_clear) {
@@ -515,7 +515,7 @@ mod tests {
         let persist = entry(ToastFlags::PERSIST);
         let lua = entry(ToastFlags::LUA);
 
-        // Pane switches drop transient and Lua toasts, keeping results and progress.
+        // View switches drop transient and Lua toasts, keeping results and progress.
         assert!(!keep_for_clear(&transient));
         assert!(!keep_for_clear(&lua));
         assert!(keep_for_clear(&sustained));

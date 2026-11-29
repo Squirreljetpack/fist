@@ -1,5 +1,5 @@
 //! The mount registry: every mount row known to this process, the reads the
-//! panes and the mount strategies make of it, and the identity-based
+//! views and the mount strategies make of it, and the identity-based
 //! replacement that keeps a retried mount on its own row.
 
 use std::{
@@ -12,7 +12,7 @@ use super::{
     sys,
 };
 
-/// Every known mount row, oldest first. The pane reads it, mount completions
+/// Every known mount row, oldest first. The view reads it, mount completions
 /// write it, and nothing prunes it.
 pub(super) static REGISTRY: Mutex<Vec<MountRow>> = Mutex::new(Vec::new());
 
@@ -95,7 +95,7 @@ impl MountRegistry {
             .collect()
     }
 
-    /// Whether any row is registered, dead rows included: the mounts pane
+    /// Whether any row is registered, dead rows included: the mounts view
     /// stays reachable for retry and cleanup while session history exists.
     pub fn is_empty() -> bool {
         lock(&REGISTRY).is_empty()

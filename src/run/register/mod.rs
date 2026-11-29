@@ -30,9 +30,9 @@ use crate::{
     run::{
         FsMatchmaker,
         item::PathItem,
-        pane::FsPane,
         reload::fs_reload,
         state::{ConfirmStderr, MenuCommandPaths, STACK, STORE, TASKS},
+        view::FsView,
     },
     utils::{
         command::{forward_stderr, tokio_from_script},
@@ -59,7 +59,7 @@ impl FsMatchmaker {
         self.register_interrupt_handler(Interrupt::Reload, move |state| {
             if state.payload().is_empty() {
                 // The builtin `Reload` action (mm's `Reload`, e.g. alt-r):
-                // re-read the current pane's source in place. Save the cursor
+                // re-read the current view's source in place. Save the cursor
                 // first, like the watcher's reload (`SaveInput` + `Reload`).
                 let (content, index) = (
                     state.picker_ui.query.input(),
@@ -71,7 +71,7 @@ impl FsMatchmaker {
             }
 
             let template = state.payload();
-            // User reload event: create a custom pane
+            // User reload event: create a custom view
             if state.current_raw().is_some() {
                 let script = format_state(template, state);
                 log::debug!("Reloading: {script}");
@@ -80,7 +80,7 @@ impl FsMatchmaker {
                     OsString::from(shell),
                     vec![OsString::from(arg), script.into()],
                 );
-                let pane = FsPane::new_custom(
+                let view = FsView::new_custom(
                     STACK::_cwd(),
                     STACK::visibility(),
                     Some(command),
@@ -91,11 +91,11 @@ impl FsMatchmaker {
                     None,
                 );
 
-                if STACK::with_current(|p| *p != pane) {
-                    STACK::push(pane);
+                if STACK::with_current(|p| *p != view) {
+                    STACK::push(view);
                     fs_reload(state, true, false)
                 } else {
-                    STACK::with_current_mut(|p| *p = pane);
+                    STACK::with_current_mut(|p| *p = view);
                     fs_reload(state, false, false)
                 }
             }

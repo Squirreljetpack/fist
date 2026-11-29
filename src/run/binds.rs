@@ -39,7 +39,7 @@ pub fn default_binds() -> BindMap<FsAction> {
 
 /// Keep only the low-risk bindings used by `--simple-ui`: navigation,
 /// selection, accept/quit, preview control, query editing, help, and JumpOrAccept.
-/// File operations and pane switching are dropped.
+/// File operations and view switching are dropped.
 pub fn retain_simple_ui(binds: &mut BindMap<FsAction>) {
     for actions in binds.values_mut() {
         for a in &mut actions.0 {
@@ -54,10 +54,10 @@ pub fn retain_simple_ui(binds: &mut BindMap<FsAction>) {
     binds.filter_action(is_simple_ui_action);
 }
 
-/// Bindmap filter applied while the app pane is active: drops filesystem
+/// Bindmap filter applied while the app view is active: drops filesystem
 /// creations, renames, transfers, and mount-only actions, and remaps nav/delete
 /// actions to query-editing actions unless `allow_nav` is enabled.
-pub fn app_pane_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
+pub fn app_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
     std::sync::Arc::new(move |a: &Action<FsAction>| {
         if !allow_nav {
             match a {
@@ -160,7 +160,7 @@ fn config_as_code() -> BindMap<FsAction> {
         key!(alt-shift-a) => Action::Pos(0),
         key!(alt-shift-e) => Action::Pos(-1),
 
-        // Panes
+        // Views
         // ----------------------------------
         key!(shift-right) => FsAction::Advance,
         key!(shift-left) => FsAction::Parent,

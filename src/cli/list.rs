@@ -56,7 +56,7 @@ fn print_sorted(
     }
 }
 
-/// Nav pane listing (`fs --list` with no fd args): `list_dir` + sort + print.
+/// Nav view listing (`fs --list` with no fd args): `list_dir` + sort + print.
 pub fn nav_list(
     cwd: &std::path::Path,
     vis: Visibility,
@@ -81,7 +81,7 @@ pub fn fd_list(
 ) -> Result<(), CliError> {
     let (prog, args) = (
         "fd",
-        build_fd_args(vis, types, paths, fd_args, &cfg.global.panes.find.fd),
+        build_fd_args(vis, types, paths, fd_args, &cfg.global.views.find.fd),
     );
 
     let (_child, stdout) = match Command::new(prog).args(args).spawn_piped()._ebog() {
@@ -140,7 +140,7 @@ pub fn rg_list(
             patterns,
             paths,
             rg,
-            &cfg.global.panes.search.rg,
+            &cfg.global.views.search.rg,
         ),
     );
 

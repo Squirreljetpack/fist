@@ -70,7 +70,7 @@ impl Pool {
     }
     /// Spawn a background task that moves the paths `old` and everything under
     /// it onto `new` in the tables that store filesystem paths: the dirs,
-    /// files and apps history, plus the stash pane rows when `stashes` is set.
+    /// files and apps history, plus the stash view rows when `stashes` is set.
     pub fn rename_path(
         &'static self,
         old: AbsPath,
@@ -201,7 +201,7 @@ impl Connection {
         .expect("blocking entry filter failed"))
     }
 
-    /// Candidate rows for [`Self::get_entries`] and db-backed pane streaming,
+    /// Candidate rows for [`Self::get_entries`] and db-backed view streaming,
     /// pruned down for unordered listing before any existence filtering happens.
     pub async fn entries_to_filter(
         &mut self,
@@ -276,7 +276,7 @@ impl Connection {
 }
 
 // ----------------------------------------------------------------
-// stashes table — backing store of the [`crate::run::FsPane::Stash`] pane
+// stashes table — backing store of the [`crate::run::FsView::Stash`] view
 // ----------------------------------------------------------------
 
 impl Connection {
@@ -296,7 +296,7 @@ impl Connection {
     }
 
     /// All entries of the named stash, ordered by add time (the injection
-    /// order); the pane applies its sort nucleo-side.
+    /// order); the view applies its sort nucleo-side.
     pub async fn get_stash_entries(
         &mut self,
         name: &str,
@@ -310,7 +310,7 @@ impl Connection {
     }
 
     /// Remove the entries of the named stash whose path is contained in
-    /// `paths` — used by Trash/Delete inside the stash pane, which remove
+    /// `paths` — used by Trash/Delete inside the stash view, which remove
     /// from the stash instead of deleting the actual path.
     pub async fn remove_stash_entries(
         &mut self,
@@ -355,7 +355,7 @@ impl Connection {
         Ok(row.is_some())
     }
 
-    /// Set the tail (alias analogue of the apps pane) of the entries of the
+    /// Set the tail (alias analogue of the apps view) of the entries of the
     /// named stash whose path matches.
     pub async fn set_stash_tail(
         &mut self,

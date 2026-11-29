@@ -138,7 +138,7 @@ pub fn display_types_overview(custom_categories: &Categories) {
         "        raster = [\"image/png\", \"image/jpeg\"]\n",
         "\n",
         "    Custom categories work wherever built-in ones do: `-t raster` filters\n",
-        "    the find pane by expanding each mime to the extensions known for it,\n",
+        "    the find view by expanding each mime to the extensions known for it,\n",
         "\n",
         "    Currently configured:\n",
     ));

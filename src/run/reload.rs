@@ -7,7 +7,7 @@ use crate::{
     abspath::AbsPath,
     aliases::MMState,
     run::{
-        FsPane, query_prompt, selection,
+        FsView, query_prompt, selection,
         state::{
             GLOBAL, InPrompt, LockPromptSetting, STACK, STORE, SmartGitVisibility, sort,
             ui::global_ui,
@@ -15,7 +15,7 @@ use crate::{
     },
 };
 
-pub fn enter_dir_pane(
+pub fn enter_dir_view(
     state: &mut MMState<'_>,
     path: AbsPath,
 ) {
@@ -26,20 +26,20 @@ pub fn enter_dir_pane(
     db().bump_path(true, path.clone());
 
     // apply specific settings
-    // cancel the query when leaving a pane that wants it — the input was
+    // cancel the query when leaving a view that wants it — the input was
     // saved above, so Undo/Back restores it for the dir we're leaving
-    if STACK::with_current(FsPane::should_cancel_input_entering_dir) {
+    if STACK::with_current(FsView::should_cancel_input_entering_dir) {
         state.picker_ui.query.clear();
     }
 
     // always clear selections
     state.picker_ui.clear_selections();
 
-    // start pane
+    // start view
     let old = STACK::nav_cwd();
     let is_new = old.is_none();
-    // enter_dir_pane is the only fs_reload caller that sets dir_changed = true.
-    // is_new && dir_changed is a reserved combination for history pane
+    // enter_dir_view is the only fs_reload caller that sets dir_changed = true.
+    // is_new && dir_changed is a reserved combination for history view
     let dir_changed = if is_new {
         false
     } else {
@@ -54,7 +54,7 @@ pub fn enter_dir_pane(
         vis.dirs = false;
     }
     let smart_git_repo = STORE::contains::<SmartGitVisibility>();
-    if smart_git_repo && GLOBAL::cfg().panes.nav.default_visibility.is_none() {
+    if smart_git_repo && GLOBAL::cfg().views.nav.default_visibility.is_none() {
         match (
             in_git_repo(old.map(|x| x.inner())),
             in_git_repo(Some(path.inner())),
@@ -73,8 +73,8 @@ pub fn enter_dir_pane(
         }
     }
 
-    let pane = FsPane::new_nav(path, vis, Default::default()).set_initial_sort();
-    STACK::push(pane);
+    let view = FsView::new_nav(path, vis, Default::default()).set_initial_sort();
+    STACK::push(view);
     fs_reload(state, is_new, dir_changed);
 }
 
@@ -82,18 +82,18 @@ pub fn fs_reload(
     state: &mut MMState<'_>,
     is_new: bool,
     // whether the reload re-reads a different directory than
-    // the pane currently shows. is_new || dir_changed gates the selection refill and dir-size clear.
-    // is_new && dir_changed (Undo/Redo, unmounting into a surviving pane):
+    // the view currently shows. is_new || dir_changed gates the selection refill and dir-size clear.
+    // is_new && dir_changed (Undo/Redo, unmounting into a surviving view):
     // don't apply default visibility/sort.
     // dir_changed matters for enter_dir, undo/redo, and unmount.
     dir_changed: bool,
 ) {
     // apply vis/sort changes
     if is_new && !dir_changed {
-        STACK::with_current_mut(|pane| {
+        STACK::with_current_mut(|view| {
             let c = GLOBAL::cfg();
-            if let Some(pv) = c.panes.default_visibility(pane)
-                && let Some(v) = pane.vis_mut()
+            if let Some(pv) = c.views.default_visibility(view)
+                && let Some(v) = view.vis_mut()
             {
                 v.apply(pv);
             }
@@ -121,7 +121,7 @@ pub fn fs_reload(
         state.picker_ui.clear_selections();
     }
 
-    sort::set_sort_from_pane(state, false);
+    sort::set_sort_from_view(state, false);
     if sort::get_sort().order == SortOrder::size && (is_new || dir_changed) {
         let preserve = GLOBAL::cfg().interface.preserve_size_cache
             && STACK::cwd()
@@ -141,8 +141,8 @@ pub fn fs_reload(
     // if new, update UI from state: the creator needs ensure the state is correct on creation.
     // (post_reload_new will match UI to state).
     STACK::with_current_mut(|p| match p {
-        // (always) inform search pane from query
-        FsPane::Search {
+        // (always) inform search view from query
+        FsView::Search {
             filtering,
             patterns,
             input,
@@ -186,47 +186,47 @@ pub fn fs_reload(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum ActivePaneFilter {
+enum ActiveViewFilter {
     None,
     Mounts,
     Apps,
 }
 
-/// Replace the matchmaker mode stack with the current pane's mode, keeping
-/// the `prompt` tag while the query bar is active, and sync the per-pane
-/// action filter when entering or leaving filtered panes. Called from
+/// Replace the matchmaker mode stack with the current view's mode, keeping
+/// the `prompt` tag while the query bar is active, and sync the per-view
+/// action filter when entering or leaving filtered views. Called from
 /// [`fs_reload`] and the prompt transitions; startup calls it once for the
-/// initial pane.
+/// initial view.
 pub fn sync_mode() {
     thread_local! {
-        static LAST_FILTER: std::cell::Cell<ActivePaneFilter> =
-            const { std::cell::Cell::new(ActivePaneFilter::None) };
+        static LAST_FILTER: std::cell::Cell<ActiveViewFilter> =
+            const { std::cell::Cell::new(ActiveViewFilter::None) };
     }
 
-    let (mode, next_filter) = STACK::with_current(|pane| {
+    let (mode, next_filter) = STACK::with_current(|view| {
         let mode = if STORE::contains::<InPrompt>() {
-            format!("{},prompt", pane.mode())
+            format!("{},prompt", view.mode())
         } else {
-            pane.mode().to_string()
+            view.mode().to_string()
         };
-        let next_filter = match pane {
-            FsPane::Mounts { .. } => ActivePaneFilter::Mounts,
-            FsPane::Apps { .. } => ActivePaneFilter::Apps,
-            _ => ActivePaneFilter::None,
+        let next_filter = match view {
+            FsView::Mounts { .. } => ActiveViewFilter::Mounts,
+            FsView::Apps { .. } => ActiveViewFilter::Apps,
+            _ => ActiveViewFilter::None,
         };
         (mode, next_filter)
     });
-    // the pane stack is thread-local: publish mounts-pane visibility so the
+    // the view stack is thread-local: publish mounts-view visibility so the
     // discovery task wakes on entry and parks on exit
-    crate::mount::discovery::set_pane_active(next_filter == ActivePaneFilter::Mounts);
+    crate::mount::discovery::set_view_active(next_filter == ActiveViewFilter::Mounts);
     if LAST_FILTER.with(|cell| cell.replace(next_filter)) != next_filter {
         let filter = match next_filter {
-            ActivePaneFilter::None => None,
-            ActivePaneFilter::Mounts => Some(std::sync::Arc::new(
-                crate::run::mounts::mounts_pane_action_filter,
+            ActiveViewFilter::None => None,
+            ActiveViewFilter::Mounts => Some(std::sync::Arc::new(
+                crate::run::mounts::mounts_view_action_filter,
             )
                 as matchmaker::message::ActionFilter<crate::run::FsAction>),
-            ActivePaneFilter::Apps => Some(crate::run::binds::app_pane_action_filter(
+            ActiveViewFilter::Apps => Some(crate::run::binds::app_view_action_filter(
                 GLOBAL::cfg().interface.allow_nav_in_app,
             )),
         };
@@ -235,21 +235,21 @@ pub fn sync_mode() {
     GLOBAL::send_bind(BindDirective::SetMode(mode));
 }
 
-/// Call iff the pane type changes.
+/// Call iff the view type changes.
 ///
-/// 1. Set pane specific config overrides:
-/// - Read the current pane's lock_prompt and default prompt values to appropriately invoke [`lock_prompt`].
+/// 1. Set view specific config overrides:
+/// - Read the current view's lock_prompt and default prompt values to appropriately invoke [`lock_prompt`].
 /// 2. Reset transient state settings without any configuration knob
-/// 3. Set input from pane, clear selections
+/// 3. Set input from view, clear selections
 pub fn fs_post_reload_new(state: &mut MMState<'_>) {
-    // apply pane-specific config overrides
-    STACK::with_current(|pane| {
+    // apply view-specific config overrides
+    STACK::with_current(|view| {
         let c = GLOBAL::cfg();
         if let Some(p) = state.preview_ui {
-            p.set_layout(c.panes.preview_layout_index(pane));
+            p.set_layout(c.views.preview_layout_index(view));
         };
 
-        if let Some(condition) = c.panes.show_preview(pane) {
+        if let Some(condition) = c.views.show_preview(view) {
             let area = state.ui_size();
             if let Some(p) = state.preview_ui.as_mut() {
                 p.config.show = condition;
@@ -257,7 +257,7 @@ pub fn fs_post_reload_new(state: &mut MMState<'_>) {
             }
         }
 
-        let enter = c.panes.locks_prompt(pane);
+        let enter = c.views.locks_prompt(view);
         STORE::set(LockPromptSetting(enter));
         // this hides the preview if needed
         match enter {
@@ -279,7 +279,7 @@ pub fn fs_post_reload_new(state: &mut MMState<'_>) {
     }
     state.picker_ui.results.config.right_align_last = true;
 
-    // Set input from pane, clear selections
+    // Set input from view, clear selections
     // ----
     // input is nonempty only when called in [`FsAction::Undo`] and [`FsAction::Forward`].
 
@@ -288,17 +288,17 @@ pub fn fs_post_reload_new(state: &mut MMState<'_>) {
     state
         .picker_ui
         .query
-        .set(STACK::with_current(FsPane::get_input), u16::MAX);
+        .set(STACK::with_current(FsView::get_input), u16::MAX);
     state.picker_ui.clear_selections();
 
     fs_post_reload(state);
 }
 
 pub fn fs_post_reload(state: &mut MMState<'_>) {
-    STACK::with_current(|pane| {
-        match pane {
+    STACK::with_current(|view| {
+        match view {
             // we set styles in reload, not on push, because of undo/redo
-            FsPane::Search {
+            FsView::Search {
                 filtering,
                 patterns,
                 input,
@@ -315,7 +315,7 @@ pub fn fs_post_reload(state: &mut MMState<'_>) {
                 r.config.right_align_last = false;
 
                 if !*one_line {
-                    // todo: where to add a place to configure this? pane/ui/other?
+                    // todo: where to add a place to configure this? view/ui/other?
                     r.config.separator = mm.horizontal_separator;
                     r.config.stacked_columns = true;
                 } else {
@@ -327,9 +327,9 @@ pub fn fs_post_reload(state: &mut MMState<'_>) {
                 let status = {
                     let c = GLOBAL::cfg();
                     let base = if f {
-                        &c.panes.search.fs_status_template
+                        &c.views.search.fs_status_template
                     } else {
-                        &c.panes.search.rg_status_template
+                        &c.views.search.rg_status_template
                     };
                     let mut t = StatusUI::parse_template_to_status_line(base);
                     let replacement = if f { &patterns.join(" / ") } else { &input.0 };
@@ -344,8 +344,8 @@ pub fn fs_post_reload(state: &mut MMState<'_>) {
                 state.picker_ui.filtering = f;
             }
             _ => {
-                // match pane {
-                //     FsPane::Apps { .. } => {
+                // match view {
+                //     FsView::Apps { .. } => {
                 //     }
                 //     _ => {}
                 // }
@@ -353,7 +353,7 @@ pub fn fs_post_reload(state: &mut MMState<'_>) {
                 // restore non-rg settings
                 {
                     let r = &mut state.picker_ui.results;
-                    r.config.right_align_last = !matches!(pane, FsPane::Mounts { .. });
+                    r.config.right_align_last = !matches!(view, FsView::Mounts { .. });
                     r.config.separator = Default::default();
                     r.config.stacked_columns = false;
 
@@ -363,6 +363,6 @@ pub fn fs_post_reload(state: &mut MMState<'_>) {
                 state.picker_ui.filtering = true;
             }
         }
-        _trace!(pane);
+        _trace!(view);
     });
 }

@@ -1,5 +1,5 @@
-//! The mounts pane: entering, reloading and unmounting through it, and the
-//! mounts the main pane drives when a file is advanced into.
+//! The mounts view: entering, reloading and unmounting through it, and the
+//! mounts the main view drives when a file is advanced into.
 
 use std::path::PathBuf;
 
@@ -18,11 +18,11 @@ use crate::{
     run::{
         action::FsAction,
         item::short_display,
-        pane::FsPane,
         populate::reset_mounts_empty_toast,
         register::ExecutionMode,
-        reload::{enter_dir_pane, fs_reload},
+        reload::{enter_dir_view, fs_reload},
         state::{GLOBAL, STACK, STORE, TASKS, TOAST, ToastStyle},
+        view::FsView,
     },
     ui::confirm_overlay::ConfirmPrompt,
     unzip,
@@ -103,18 +103,18 @@ fn retry_mount_row(
     }
 }
 
-/// Whether the mounts pane is current.
-pub(crate) fn in_mounts_pane() -> bool {
-    STACK::with_current(|p| matches!(p, FsPane::Mounts { .. }))
+/// Whether the mounts view is current.
+pub(crate) fn in_mounts_view() -> bool {
+    STACK::with_current(|p| matches!(p, FsView::Mounts { .. }))
 }
 
-/// The actions the mounts pane opts in to. Anything else is dropped there:
+/// The actions the mounts view opts in to. Anything else is dropped there:
 /// file mutations have no meaning on a mount row, and their handlers would
 /// act on the row's destination directory (or on an empty path) instead.
-pub(crate) fn is_mounts_pane_action(fa: &FsAction) -> bool {
+pub(crate) fn is_mounts_view_action(fa: &FsAction) -> bool {
     matches!(
         fa,
-        // the pane's own operations
+        // the view's own operations
         FsAction::Confirm
             | FsAction::Advance
             | FsAction::Parent
@@ -128,7 +128,7 @@ pub(crate) fn is_mounts_pane_action(fa: &FsAction) -> bool {
             | FsAction::CopyPath
             | FsAction::LockPrompt(_)
             | FsAction::JumpOrAccept(_)
-        // safe pane and UI switches
+        // safe view and UI switches
             | FsAction::Undo
             | FsAction::Redo
             | FsAction::ShowQueue
@@ -139,15 +139,15 @@ pub(crate) fn is_mounts_pane_action(fa: &FsAction) -> bool {
     )
 }
 
-/// Bindmap whitelist applied while the mounts pane is active: delegates custom
-/// actions to [`is_mounts_pane_action`] and drops shell/command execution
-/// builtins (while keeping empty `Reload`/`Print` which the pane handles).
-pub(crate) fn mounts_pane_action_filter(
+/// Bindmap whitelist applied while the mounts view is active: delegates custom
+/// actions to [`is_mounts_view_action`] and drops shell/command execution
+/// builtins (while keeping empty `Reload`/`Print` which the view handles).
+pub(crate) fn mounts_view_action_filter(
     a: &matchmaker::action::Action<FsAction>
 ) -> Option<Actions<FsAction>> {
     use matchmaker::action::Action;
     let keep = match a {
-        Action::Custom(fa) => is_mounts_pane_action(fa),
+        Action::Custom(fa) => is_mounts_view_action(fa),
         Action::Execute(_)
         | Action::ExecuteAsync(_)
         | Action::ExecuteThen(_)
@@ -161,13 +161,13 @@ pub(crate) fn mounts_pane_action_filter(
     if keep { None } else { Some(acs![]) }
 }
 
-/// The accept behavior of the mounts pane, when it is current: `None` accepts a
+/// The accept behavior of the mounts view, when it is current: `None` accepts a
 /// settled row through the normal path, which leaves `fs` for its destination.
 /// A row whose mount is not up is retried in place, and a row with nothing to
 /// open is a no-op. Emitted actions are not re-aliased, so the row's state is
 /// resolved here rather than through a second `Accept`.
 pub(crate) fn mounts_accept(state: &MMState<'_>) -> Option<Actions<FsAction>> {
-    if !in_mounts_pane() {
+    if !in_mounts_view() {
         return None;
     }
     match state.current_raw().and_then(|item| item.mount_state()) {
@@ -183,10 +183,10 @@ pub(crate) fn mounts_accept(state: &MMState<'_>) -> Option<Actions<FsAction>> {
     }
 }
 
-/// Reload the mounts pane without moving the cursor: the ~2s discovery refresh
+/// Reload the mounts view without moving the cursor: the ~2s discovery refresh
 /// must not move the cursor under the user, so the index is restored once the
 /// listing has landed.
-pub(crate) fn reload_mounts_pane(state: &mut MMState<'_>) {
+pub(crate) fn reload_mounts_view(state: &mut MMState<'_>) {
     let idx = (!state.picker_ui.results.cursor_disabled()).then(|| state.picker_ui.results.index());
     fs_reload(state, false, false);
     if let Some(idx) = idx {
@@ -194,10 +194,10 @@ pub(crate) fn reload_mounts_pane(state: &mut MMState<'_>) {
     }
 }
 
-/// Toggle the mounts pane: entering it from elsewhere saves the input;
+/// Toggle the mounts view: entering it from elsewhere saves the input;
 /// pressing it again leaves.
-pub(crate) fn toggle_mounts_pane(state: &mut MMState<'_>) {
-    if in_mounts_pane() {
+pub(crate) fn toggle_mounts_view(state: &mut MMState<'_>) {
+    if in_mounts_view() {
         if STACK::stack_prev() {
             fs_reload(state, true, true);
         }
@@ -206,20 +206,20 @@ pub(crate) fn toggle_mounts_pane(state: &mut MMState<'_>) {
         STACK::save_input(content, index);
         reset_mounts_empty_toast();
         mount::discovery::reset_visit_scanned();
-        STACK::set_or_push(FsPane::new_mounts());
+        STACK::set_or_push(FsView::new_mounts());
         fs_reload(state, true, false);
     }
 }
 
-/// Leave the mounts pane to the previous stack entry (`Parent`).
-pub(crate) fn pop_mounts_pane(state: &mut MMState<'_>) {
+/// Leave the mounts view to the previous stack entry (`Parent`).
+pub(crate) fn pop_mounts_view(state: &mut MMState<'_>) {
     if STACK::stack_prev() {
         fs_reload(state, true, true);
     }
 }
 
-/// Retry the highlighted row's mount: the pane's discovery refresh shows the
-/// outcome, and the pane is never left.
+/// Retry the highlighted row's mount: the view's discovery refresh shows the
+/// outcome, and the view is never left.
 pub(crate) fn remount_selected(state: &mut MMState<'_>) {
     let Some(row) = state
         .current_raw()
@@ -239,7 +239,7 @@ pub(crate) fn remount_selected(state: &mut MMState<'_>) {
 }
 
 /// `Advance` on a mounts row: enter a settled destination, retry a mount that
-/// is not up, and stay in the pane otherwise.
+/// is not up, and stay in the view otherwise.
 pub(crate) fn advance_mount_row(
     state: &mut MMState<'_>,
     id: u64,
@@ -250,7 +250,7 @@ pub(crate) fn advance_mount_row(
     match row.state() {
         mount::MountState::Mounted => {
             if let Some(dest) = row.dest {
-                enter_dir_pane(state, AbsPath::new_unchecked(dest));
+                enter_dir_view(state, AbsPath::new_unchecked(dest));
             }
         }
         mount::MountState::Failed => {
@@ -260,7 +260,7 @@ pub(crate) fn advance_mount_row(
                 && let Some(dest) = row.dest.clone()
                 && dest.is_dir()
             {
-                enter_dir_pane(state, AbsPath::new_unchecked(dest));
+                enter_dir_view(state, AbsPath::new_unchecked(dest));
                 TOAST::push(
                     ToastStyle::Warning,
                     "Entering",
@@ -278,7 +278,7 @@ pub(crate) fn advance_mount_row(
 
 /// Mount `path` through `strategy`, entering the destination it yields. A
 /// strategy that is prepared in the background or produced several
-/// destinations reports that itself, and the pane shows the outcome.
+/// destinations reports that itself, and the view shows the outcome.
 fn mount_and_enter(
     state: &mut MMState<'_>,
     strategy: mount::MountStrategy,
@@ -286,7 +286,7 @@ fn mount_and_enter(
 ) {
     match strategy.mount(path) {
         Ok(Some(dest)) => {
-            enter_dir_pane(state, dest.clone());
+            enter_dir_view(state, dest.clone());
             // a preview extraction fills in entry by entry: keep the watcher
             // on it through the event storm
             if strategy == mount::MountStrategy::Extract {
@@ -304,7 +304,7 @@ fn mount_and_enter(
     }
 }
 
-/// `Advance` on a file in the main panes: enter what it already mounted, watch
+/// `Advance` on a file in the main views: enter what it already mounted, watch
 /// what is being extracted, retry what failed, and otherwise mount it through
 /// the strategy detected for it. Returns `false` when the file has no mount
 /// handling, leaving the caller to its edit fallback.
@@ -316,7 +316,7 @@ pub(crate) fn advance_file_mount(
     let rows = mount::MountRegistry::rows_for(path.as_path());
 
     // a settled destination is entered: the single one directly, a
-    // multi-volume image through the pane that lists them
+    // multi-volume image through the view that lists them
     let mounted: Vec<PathBuf> = rows
         .iter()
         .filter(|(_, state)| *state == mount::MountState::Mounted)
@@ -325,7 +325,7 @@ pub(crate) fn advance_file_mount(
     if !mounted.is_empty() {
         record_source();
         match mounted.as_slice() {
-            [dest] => enter_dir_pane(state, AbsPath::new_unchecked(dest.clone())),
+            [dest] => enter_dir_view(state, AbsPath::new_unchecked(dest.clone())),
             _ => GLOBAL::send_action(FsAction::ShowMounts),
         }
         return true;
@@ -342,7 +342,7 @@ pub(crate) fn advance_file_mount(
             && dest.is_dir()
         {
             record_source();
-            enter_dir_pane(state, AbsPath::new_unchecked(dest.clone()));
+            enter_dir_view(state, AbsPath::new_unchecked(dest.clone()));
             unzip::must_watch(dest.as_path());
         } else {
             TOAST::notice(
@@ -361,8 +361,8 @@ pub(crate) fn advance_file_mount(
     }) {
         if let Some(dest) = row.dest.clone() {
             record_source();
-            enter_dir_pane(state, AbsPath::new_unchecked(dest));
-            // after the switch: entering a pane clears the toasts of the one
+            enter_dir_view(state, AbsPath::new_unchecked(dest));
+            // after the switch: entering a view clears the toasts of the one
             // left
             TOAST::push(
                 ToastStyle::Warning,
@@ -443,8 +443,8 @@ fn unmount_rows_with_feedback(rows: impl IntoIterator<Item = (u64, bool)>) {
 
 /// Unmount (or remove if dead) the selected/highlighted mount rows: `Trash`
 /// unmounts gracefully, `Delete` forces. Follows the same `no_confirm` pattern
-/// as file `Trash`/`Delete`. Panes inside a destination are dropped first, so
-/// no pane keeps watching a volume that is leaving.
+/// as file `Trash`/`Delete`. Views inside a destination are dropped first, so
+/// no view keeps watching a volume that is leaving.
 pub(crate) fn handle_mounts_unmount(
     state: &mut MMState<'_>,
     force: bool,
@@ -570,13 +570,13 @@ pub(crate) fn handle_mounts_unmount(
     }
 }
 
-/// Unmount the volume `mount_point` is on, leaving it first: panes inside the
-/// volume would outlive it, and the watcher follows the pane.
+/// Unmount the volume `mount_point` is on, leaving it first: views inside the
+/// volume would outlive it, and the watcher follows the view.
 pub(crate) fn handle_unmount_path(
     state: &mut MMState<'_>,
     mount_point: PathBuf,
 ) {
-    // a surviving pane is now current, or every pane was inside and the
+    // a surviving view is now current, or every view was inside and the
     // placeholder was moved out of the volume
     if STACK::remove_within(&mount_point) {
         fs_reload(state, true, true);

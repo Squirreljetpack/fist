@@ -10,7 +10,7 @@ use super::xdg_icon;
 /// Path of the icon to preview for `path`: the first resolvable candidate the
 /// image preview pipeline can decode. Formats it cannot read (xpm, icns) are
 /// skipped in favour of lower-priority candidates, so `None` means the
-/// caller should fall back to a text preview instead of an empty pane.
+/// caller should fall back to a text preview instead of an empty view.
 pub fn application_icon_path(path: &Path) -> Option<PathBuf> {
     application_icon_candidates(path)
         .into_iter()

@@ -1,4 +1,4 @@
-//! In-memory backing store of transient stash panes.
+//! In-memory backing store of transient stash views.
 
 use std::sync::Mutex;
 
@@ -78,7 +78,7 @@ pub fn mem_remove(
     before - entries.len()
 }
 
-/// Set the tail (alias analogue of the apps pane) of the named transient
+/// Set the tail (alias analogue of the apps view) of the named transient
 /// stash entry whose path matches. Returns whether an entry was updated.
 pub fn mem_set_tail(
     name: &str,

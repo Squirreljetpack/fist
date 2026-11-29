@@ -70,12 +70,12 @@ impl FlightKey {
     }
 }
 
-/// Whether a completion should open the mounts pane.
+/// Whether a completion should open the mounts view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompleteNotify {
-    /// Refresh an open mounts pane; never open one.
+    /// Refresh an open mounts view; never open one.
     ReloadOnly,
-    /// Open the mounts pane unless it is already current: an image's volumes
+    /// Open the mounts view unless it is already current: an image's volumes
     /// are the only way to choose among them.
     AutoOpen,
 }
@@ -83,7 +83,7 @@ pub enum CompleteNotify {
 impl CompleteNotify {
     fn send(self) {
         match self {
-            Self::AutoOpen if !discovery::is_pane_active() => {
+            Self::AutoOpen if !discovery::is_view_active() => {
                 GLOBAL::send_action(FsAction::ShowMounts);
             }
             _ => GLOBAL::send_action(FsAction::ReloadMounts),
@@ -92,7 +92,7 @@ impl CompleteNotify {
 }
 
 /// Start the flight for `row`: register it as Pending and wake an open mounts
-/// pane. `None` when the same mount is already in flight, in which case the
+/// view. `None` when the same mount is already in flight, in which case the
 /// caller must not start a second one.
 pub fn begin(mut row: MountRow) -> Option<u64> {
     row.status = MountStatus::Pending;
@@ -216,7 +216,7 @@ pub fn begin_extract(
 }
 
 /// Complete an archive extraction (`Success`, or `Failed` with its partial
-/// tree and diagnostic). Never opens the mounts pane: a preview extraction
+/// tree and diagnostic). Never opens the mounts view: a preview extraction
 /// fills in place.
 pub fn complete_extract(
     source: &Path,

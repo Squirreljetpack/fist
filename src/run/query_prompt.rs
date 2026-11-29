@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// Rebuild the query and status configs from the fixed base and the locked
-/// overrides. The app pane's nested `prompt_locked` layers over the global one.
+/// overrides. The app view's nested `prompt_locked` layers over the global one.
 fn apply_config(state: &mut MMState<'_>) {
     let base = STORE::get::<RenderConfig>().expect("base render config must be stored");
     let mut query = base.query.clone();
@@ -28,7 +28,7 @@ fn apply_config(state: &mut MMState<'_>) {
         let mut overrides =
             STORE::get::<PromptLockedConfig>().expect("locked render overrides must be stored");
         if STACK::in_app() {
-            let app = &GLOBAL::cfg().panes.app.prompt_locked;
+            let app = &GLOBAL::cfg().views.app.prompt_locked;
             if let Some(q) = &app.query {
                 overrides.query = Some(q.clone());
             }
@@ -53,7 +53,7 @@ fn apply_config(state: &mut MMState<'_>) {
 /// - cursor disabled (prompt mode): the directory prompt (falls back to the
 ///   configured default prompt when there is no cwd);
 /// - otherwise: "d: " / "f: " when visibility is dirs-only / files-only,
-///   else the pane's configured prompt.
+///   else the view's configured prompt.
 pub fn refresh_prompt(state: &mut MMState<'_>) {
     if state.picker_ui.results.cursor_disabled() {
         if let Some(cwd) = STACK::cwd() {
@@ -84,14 +84,14 @@ pub fn refresh_prompt(state: &mut MMState<'_>) {
                 .query
                 .set_prompt_line(Line::styled("f: ", prompt_main_style()));
         } else {
-            // the pane's configured prompt applied via temporary setters;
-            // panes without a configured prompt restore the config default
-            let (custom_prompt, custom_style) = STACK::with_current(|pane| {
+            // the view's configured prompt applied via temporary setters;
+            // views without a configured prompt restore the config default
+            let (custom_prompt, custom_style) = STACK::with_current(|view| {
                 (
-                    cfg().panes.prompt(pane),
+                    cfg().views.prompt(view),
                     cfg()
-                        .panes
-                        .prompt_style(pane)
+                        .views
+                        .prompt_style(view)
                         .map(ratatui::style::Style::from),
                 )
             });
@@ -154,7 +154,7 @@ pub fn in_prompt() -> bool {
 /// Prompt entry for a "cursor-disabling pathway" (Up/Down past the ends,
 /// first Accept, JumpOrAccept(0)): enters the prompt and locks the active item
 /// onto the cwd — actions then apply to the cwd. Returns `false` (and does
-/// nothing) when there is no cwd to point at — Apps panes — in which case
+/// nothing) when there is no cwd to point at — Apps views — in which case
 /// the caller passes the triggering key through. Unlike [`lock_prompt`]
 /// this entry also disables the results cursor: the prompt shows the cwd,
 /// the selection is the locked item.

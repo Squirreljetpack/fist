@@ -222,7 +222,7 @@ pub fn probe_target(
         Some(mount) if health::is_blocked(mount) => MountStatus::Success,
         // a dead non-local mount does not fail a `stat`, it blocks in the
         // kernel: bound the check and quarantine the mount on timeout, so the
-        // discovery pass and the pane's heartbeat keep running
+        // discovery pass and the view's heartbeat keep running
         Some(mount) => match exists_on_non_local(&path, mount) {
             Some(true) => MountStatus::Success,
             Some(false) => MountStatus::Failed,

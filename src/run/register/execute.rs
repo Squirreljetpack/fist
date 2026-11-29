@@ -373,7 +373,7 @@ pub fn resolve_target(
 }
 
 /// Collect the filesystem environment for execution commands: the formatted
-/// preview command plus rg highlight/scroll positions when in an rg pane.
+/// preview command plus rg highlight/scroll positions when in an rg view.
 /// Capture before spawning any task.
 pub(super) fn collect_exec_env(
     state: &MMState<'_>,

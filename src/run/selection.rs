@@ -1,6 +1,6 @@
 //! Selection-aware reload (TODO.md): selections are saved as hashed absolute
 //! paths before a worker restart invalidates their nucleo indices, then
-//! rehydrated against the fresh item store once the pane finishes
+//! rehydrated against the fresh item store once the view finishes
 //! populating. The hashes survive the wipe period between the two.
 use std::{
     collections::HashMap,

@@ -43,10 +43,10 @@ use crate::{
     utils::probe::{MountTable, ProbeOutcome, probe_path_guarded},
 };
 use crate::{
-    config::{GlobalConfig, StashPaneKind},
+    config::{GlobalConfig, StashViewKind},
     find::rg::{build_rg_args, is_inverted},
     run::{
-        FsPane,
+        FsView,
         populate_rg::{BufItem, MultilineRgParser, flush_rg_buffer, process_rg_line},
         state::{RanRecache, STORE, ShouldNotAbortOnEmpty, TOAST, ToastStyle},
     },
@@ -54,11 +54,11 @@ use crate::{
 use fist_types::filters::SortOrder;
 use matchmaker::nucleo::{Color, Line, Span, Style};
 
-/// Process-wide guard for the empty-registry toast during a mounts-pane visit.
+/// Process-wide guard for the empty-registry toast during a mounts-view visit.
 static MOUNTS_EMPTY_TOASTED: AtomicBool = AtomicBool::new(false);
 
 /// Clear the empty-registry toast guard, so the next populate reports an empty
-/// mounts pane again (called when the pane is entered).
+/// mounts view again (called when the view is entered).
 pub fn reset_mounts_empty_toast() {
     MOUNTS_EMPTY_TOASTED.store(false, Ordering::Relaxed);
 }
@@ -66,7 +66,7 @@ pub fn reset_mounts_empty_toast() {
 // todo: when do we need be able to restart after STOP
 // todo: lowpri: this is like 1.2 slower than pure fd? Accept input is a bit sluggish? Cache to reduce disk reads?
 // Doesn't block, uses tokio::spawn
-impl FsPane {
+impl FsView {
     pub fn populate(
         &self,
         injector: FsInjector,
@@ -195,12 +195,12 @@ impl FsPane {
             } => {
                 let vis = *vis;
                 let cwd = cwd.clone();
-                let threshold = cfg.panes.find.max_refresh_items_threshold;
-                let time_threshold = cfg.panes.find.max_refresh_execution_time_threshold;
+                let threshold = cfg.views.find.max_refresh_items_threshold;
+                let time_threshold = cfg.views.find.max_refresh_execution_time_threshold;
                 let start_time = std::time::Instant::now();
                 let (prog, args) = (
                     "fd",
-                    build_fd_args(vis, types, paths, fd_args, &cfg.panes.find.fd),
+                    build_fd_args(vis, types, paths, fd_args, &cfg.views.find.fd),
                 );
 
                 log::info!("spawning: {}", display_sh_prog_and_args(prog, &args));
@@ -261,7 +261,7 @@ impl FsPane {
                             }
                         }
 
-                        // lowpri: theoretically this should be immune to triggering after pane changes
+                        // lowpri: theoretically this should be immune to triggering after view changes
                         // as push would Err but we should have a test
                         if let Some(c) = count
                             && ({ c == 0 || c < threshold } && {
@@ -315,7 +315,7 @@ impl FsPane {
                         patterns,
                         paths,
                         rg,
-                        &cfg.panes.search.rg,
+                        &cfg.views.search.rg,
                     ),
                 );
                 let toast_on_empty = toast_on_empty && is_initial.take();
@@ -455,7 +455,7 @@ impl FsPane {
             Self::Stash { stash_name, .. } => {
                 let stash_name = stash_name.clone();
                 let kind = cfg
-                    .panes
+                    .views
                     .stashes
                     .get(&stash_name)
                     .map(|s| s.kind)
@@ -463,7 +463,7 @@ impl FsPane {
                 tokio::spawn(async move {
                     // Transient stashes are in-memory; the other kinds are
                     // db-backed and prune/filter missing paths.
-                    let entries = if matches!(kind, StashPaneKind::Transient) {
+                    let entries = if matches!(kind, StashViewKind::Transient) {
                         crate::run::stash::mem_get(&stash_name)
                     } else {
                         let mut conn = db().get_conn(DbTable::stashes).await.elog()?;
@@ -484,7 +484,7 @@ impl FsPane {
                             if inj.is_closed() {
                                 return anyhow::Ok(Vec::new());
                             }
-                            let entry_kind = if matches!(kind, StashPaneKind::Transient) {
+                            let entry_kind = if matches!(kind, StashViewKind::Transient) {
                                 match probe_path_guarded(
                                     &mounts,
                                     e.stash.as_path(),
@@ -508,7 +508,7 @@ impl FsPane {
                                 ) {
                                     ProbeOutcome::Found(k) => k,
                                     ProbeOutcome::Missing => {
-                                        if matches!(kind, StashPaneKind::Prune) {
+                                        if matches!(kind, StashViewKind::Prune) {
                                             to_prune.push(e.stash.clone());
                                         }
                                         continue;
@@ -530,7 +530,7 @@ impl FsPane {
                     if injector.is_closed() {
                         return Ok(());
                     }
-                    if !to_prune.is_empty() && !matches!(kind, StashPaneKind::Transient) {
+                    if !to_prune.is_empty() && !matches!(kind, StashViewKind::Transient) {
                         let mut conn = db().get_conn(DbTable::stashes).await.elog()?;
                         conn.remove_stash_entries(&stash_name, &to_prune)
                             .await
@@ -547,7 +547,7 @@ impl FsPane {
             }
             Self::Apps { sort, .. } => {
                 let sort = *sort;
-                let require_icon = cfg.panes.app.require_icon;
+                let require_icon = cfg.views.app.require_icon;
                 let is_recaching = !STORE::contains::<RanRecache>();
                 let ret = tokio::spawn(async move {
                     let count = Self::push_db_entries(DbTable::apps, sort, &injector, |e, kind| {
@@ -671,7 +671,7 @@ impl FsPane {
                 let sort = *sort;
                 let depth = *depth;
                 let complete = complete.clone();
-                let ignore_patterns = cfg.panes.nav.ignore_patterns.clone();
+                let ignore_patterns = cfg.views.nav.ignore_patterns.clone();
 
                 spawn_blocking(move || {
                     let mut empty = toast_on_empty;
@@ -700,7 +700,7 @@ impl FsPane {
         Some(ret)
     }
 
-    /// Streams a db-backed pane's rows into its injector as the existence
+    /// Streams a db-backed view's rows into its injector as the existence
     /// filter runs. `make_item` maps each kept row and its probed [`EntryKind`];
     /// `None` drops the row without stopping the scan. Returns the number of
     /// rows accepted.
@@ -859,7 +859,7 @@ mod tests {
 
     #[tokio::test]
     #[allow(clippy::await_holding_lock)]
-    async fn test_custom_pane_command_caching() {
+    async fn test_custom_view_command_caching() {
         let _guard = TEST_POPULATE_LOCK.lock().unwrap();
         init_test_env();
         let worker = test_worker();
@@ -881,7 +881,7 @@ mod tests {
             ],
         ));
 
-        let pane = FsPane::new_custom(
+        let view = FsView::new_custom(
             cwd,
             Default::default(),
             cmd,
@@ -893,13 +893,13 @@ mod tests {
         );
 
         // First run: should spawn and populate
-        let handle = pane.populate(injector.clone(), &cfg, || {});
+        let handle = view.populate(injector.clone(), &cfg, || {});
         assert!(handle.is_some());
         let _ = handle.unwrap().await;
 
-        if let FsPane::Custom {
+        if let FsView::Custom {
             stored, complete, ..
-        } = &pane
+        } = &view
         {
             assert!(complete.load(Ordering::SeqCst));
             assert!(stored.is_some());
@@ -909,17 +909,17 @@ mod tests {
                 .map_to_vec(|item| item.path.clone());
             assert_eq!(items.len(), 3);
         } else {
-            panic!("Expected Custom pane");
+            panic!("Expected Custom view");
         }
 
         // Second run: since complete is true and stored is present, should return None (use cache)
-        let handle2 = pane.populate(injector.clone(), &cfg, || {});
+        let handle2 = view.populate(injector.clone(), &cfg, || {});
         assert!(handle2.is_none());
 
         // Verify stored items remain intact
-        if let FsPane::Custom {
+        if let FsView::Custom {
             stored, complete, ..
-        } = &pane
+        } = &view
         {
             assert!(complete.load(Ordering::SeqCst));
             let items = stored
@@ -932,7 +932,7 @@ mod tests {
 
     #[tokio::test]
     #[allow(clippy::await_holding_lock)]
-    async fn test_custom_pane_command_regenerate_when_incomplete() {
+    async fn test_custom_view_command_regenerate_when_incomplete() {
         let _guard = TEST_POPULATE_LOCK.lock().unwrap();
         init_test_env();
         let worker = test_worker();
@@ -955,7 +955,7 @@ mod tests {
             ],
         ));
 
-        let pane = FsPane::new_custom(
+        let view = FsView::new_custom(
             cwd,
             Default::default(),
             cmd,
@@ -967,9 +967,9 @@ mod tests {
         );
 
         // Manually simulate an incomplete state with partial stored items
-        if let FsPane::Custom {
+        if let FsView::Custom {
             stored, complete, ..
-        } = &pane
+        } = &view
         {
             complete.store(false, Ordering::SeqCst);
             if let Some(stored) = stored {
@@ -978,13 +978,13 @@ mod tests {
         }
 
         // Populate: should regenerate (clear stored and spawn command)
-        let handle = pane.populate(injector.clone(), &cfg, || {});
+        let handle = view.populate(injector.clone(), &cfg, || {});
         assert!(handle.is_some());
         let _ = handle.unwrap().await;
 
-        if let FsPane::Custom {
+        if let FsView::Custom {
             stored, complete, ..
-        } = &pane
+        } = &view
         {
             assert!(complete.load(Ordering::SeqCst));
             let items = stored
@@ -996,9 +996,9 @@ mod tests {
     }
 
     #[test]
-    fn test_custom_pane_store_disabled() {
+    fn test_custom_view_store_disabled() {
         let cwd = AbsPath::new_unchecked(std::env::current_dir().unwrap());
-        let pane = FsPane::new_custom(
+        let view = FsView::new_custom(
             cwd,
             Default::default(),
             None,
@@ -1009,10 +1009,10 @@ mod tests {
             None,
         );
 
-        if let FsPane::Custom { stored, .. } = &pane {
+        if let FsView::Custom { stored, .. } = &view {
             assert!(stored.is_none());
         } else {
-            panic!("Expected Custom pane");
+            panic!("Expected Custom view");
         }
     }
 }

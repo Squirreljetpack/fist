@@ -18,7 +18,7 @@ use crate::{
     aliases::RenderCtx,
     cli::paths::__home,
     run::{
-        FsInjector, FsPane,
+        FsInjector, FsView,
         state::{GLOBAL, InitialNoRelative, STORE, TOAST},
     },
     watcher::{WatchOptions, WatcherMessage},
@@ -29,7 +29,7 @@ thread_local! {
 }
 
 pub struct STACK {
-    stack: Vec<FsPane>, // invariants: nonempty
+    stack: Vec<FsView>, // invariants: nonempty
     index: usize,
 }
 impl STACK {
@@ -40,10 +40,10 @@ impl STACK {
         }
     }
 
-    pub fn init(pane: FsPane) {
+    pub fn init(view: FsView) {
         STACK.with(|s| {
             *s.borrow_mut() = Self {
-                stack: vec![pane],
+                stack: vec![view],
                 index: 0,
             }
         });
@@ -53,17 +53,17 @@ impl STACK {
         STACK.with(|s| s.borrow().stack.len())
     }
 
-    pub fn push(pane: FsPane) -> bool {
+    pub fn push(view: FsView) -> bool {
         let same = STACK.with(|cell| {
             let Self { stack, index } = &mut *cell.borrow_mut();
             stack.truncate(*index + 1);
 
-            let same = discriminant(&stack[*index]) == discriminant(&pane);
+            let same = discriminant(&stack[*index]) == discriminant(&view);
 
             *index += 1;
 
-            log::debug!("Pushed: {pane:?}");
-            stack.push(pane);
+            log::debug!("Pushed: {view:?}");
+            stack.push(view);
 
             same
         });
@@ -103,7 +103,7 @@ impl STACK {
         moved
     }
 
-    /// returns true if newly entering history pane
+    /// returns true if newly entering history view
     pub fn swap_history() -> bool {
         let Some((ret, folders)) = STACK.with(|cell| {
             let Self { stack, index, .. } = &mut *cell.borrow_mut();
@@ -112,67 +112,67 @@ impl STACK {
             if *index > 0
                 && matches!(
                     stack[*index - 1],
-                    FsPane::Files { .. } | FsPane::Folders { .. }
+                    FsView::Files { .. } | FsView::Folders { .. }
                 )
-                && matches!(c, FsPane::Files { .. } | FsPane::Folders { .. })
+                && matches!(c, FsView::Files { .. } | FsView::Folders { .. })
                 && &stack[*index - 1] != c
             {
                 *index -= 1;
                 return None;
             }
 
-            // otherwise, create a new pane: folders unless we are already in it.
+            // otherwise, create a new view: folders unless we are already in it.
             Some((
-                !matches!(stack[*index], FsPane::Folders { .. } | FsPane::Files { .. }),
-                !matches!(stack[*index], FsPane::Folders { .. }),
+                !matches!(stack[*index], FsView::Folders { .. } | FsView::Files { .. }),
+                !matches!(stack[*index], FsView::Folders { .. }),
             ))
         }) else {
-            // toggled between the two history panes in place
+            // toggled between the two history views in place
             TOAST::clear();
             return false;
         };
 
-        // sort before pushing so `set_initial_sort` sees the pane we are leaving
-        // as the previous pane
-        let pane = FsPane::new_history(folders).set_initial_sort();
+        // sort before pushing so `set_initial_sort` sees the view we are leaving
+        // as the previous view
+        let view = FsView::new_history(folders).set_initial_sort();
 
         STACK.with(|cell| {
             let Self { stack, index, .. } = &mut *cell.borrow_mut();
             stack.truncate(*index + 1);
             *index += 1;
 
-            log::debug!("Pushed: {pane:?}");
-            stack.push(pane);
+            log::debug!("Pushed: {view:?}");
+            stack.push(view);
         });
 
         TOAST::clear();
         ret
     }
 
-    pub fn with_current_mut<R, F: FnOnce(&mut FsPane) -> R>(f: F) -> R {
+    pub fn with_current_mut<R, F: FnOnce(&mut FsView) -> R>(f: F) -> R {
         STACK.with(|cell| {
             let Self { stack, index, .. } = &mut *cell.borrow_mut();
             f(&mut stack[*index])
         })
     }
 
-    pub fn with_current<R, F: FnOnce(&FsPane) -> R>(f: F) -> R {
+    pub fn with_current<R, F: FnOnce(&FsView) -> R>(f: F) -> R {
         STACK.with(|cell| {
             let Self { stack, index, .. } = &*cell.borrow();
             f(&stack[*index])
         })
     }
 
-    /// Returns whether it pushed (pane type is different)
-    pub fn set_or_push(pane: FsPane) -> bool {
-        let different_type = Self::with_current(|current| current != &pane);
+    /// Returns whether it pushed (view type is different)
+    pub fn set_or_push(view: FsView) -> bool {
+        let different_type = Self::with_current(|current| current != &view);
 
         if !different_type {
             // update current in place
-            Self::with_current_mut(|p| *p = pane);
+            Self::with_current_mut(|p| *p = view);
             TOAST::clear();
         } else {
-            STACK::push(pane);
+            STACK::push(view);
         }
 
         different_type
@@ -180,7 +180,7 @@ impl STACK {
 
     // pub fn with_previous<R, F>(f: F) -> Option<R>
     // where
-    // F: FnOnce(&FsPane, bool) -> R,
+    // F: FnOnce(&FsView, bool) -> R,
     // {
     //     STACK.with(|cell| {
     //         let borrowed = cell.borrow();
@@ -203,9 +203,9 @@ impl STACK {
         callback: impl FnOnce() + SSS,
     ) {
         let cfg = GLOBAL::cfg().clone();
-        Self::with_current(|pane| {
-            let msg = match pane {
-                FsPane::Nav { cwd, vis, .. } | FsPane::Custom { cwd, vis, .. } => {
+        Self::with_current(|view| {
+            let msg = match view {
+                FsView::Nav { cwd, vis, .. } | FsView::Custom { cwd, vis, .. } => {
                     WatcherMessage::Switch(
                         cwd.inner(),
                         WatchOptions {
@@ -215,23 +215,23 @@ impl STACK {
                         },
                     )
                 }
-                FsPane::Find { .. } | FsPane::Search { .. } => {
+                FsView::Find { .. } | FsView::Search { .. } => {
                     // Callback reloads on small sizes
                     WatcherMessage::Pause
                 }
                 _ => WatcherMessage::Pause,
             };
             GLOBAL::send_watcher(msg);
-            pane.populate(injector, &cfg, callback);
+            view.populate(injector, &cfg, callback);
         });
     }
 }
 
 // ---------------- utilities
 impl STACK {
-    /// The column context for the next populate: the initial cd-mode pane has
+    /// The column context for the next populate: the initial cd-mode view has
     /// no parent to be relative to, so it renders absolute paths; every other
-    /// pane renders relative to its cwd.
+    /// view renders relative to its cwd.
     pub fn render_ctx() -> RenderCtx {
         let no_relative = STACK.with(|cell| {
             let Self { index, .. } = &*cell.borrow();
@@ -254,21 +254,21 @@ impl STACK {
             let mut seen = false;
             for s in stack[0..=*index].iter().rev() {
                 match s {
-                    FsPane::Files { .. } | FsPane::Folders { .. } | FsPane::Stash { .. } => {
+                    FsView::Files { .. } | FsView::Folders { .. } | FsView::Stash { .. } => {
                         seen = true
                     }
-                    FsPane::Nav { cwd, .. }
-                    | FsPane::Custom { cwd, .. }
-                    | FsPane::Find { cwd, .. }
-                    | FsPane::Search { cwd, .. } => {
+                    FsView::Nav { cwd, .. }
+                    | FsView::Custom { cwd, .. }
+                    | FsView::Find { cwd, .. }
+                    | FsView::Search { cwd, .. } => {
                         return Some(cwd.clone());
                     }
-                    FsPane::Apps { .. } => return None,
-                    FsPane::Mounts { .. } => return None,
+                    FsView::Apps { .. } => return None,
+                    FsView::Mounts { .. } => return None,
                 }
             }
 
-            // FsPane::Files looks for the last directory, or else the original
+            // FsView::Files looks for the last directory, or else the original
             seen.then_some(AbsPath::initial())
         })
     }
@@ -280,7 +280,7 @@ impl STACK {
     pub fn nav_cwd() -> Option<AbsPath> {
         STACK.with(|cell| {
             let Self { stack, index, .. } = &*cell.borrow();
-            if let FsPane::Nav { cwd, .. } = &stack[*index] {
+            if let FsView::Nav { cwd, .. } = &stack[*index] {
                 Some(cwd.clone())
             } else {
                 None
@@ -288,8 +288,8 @@ impl STACK {
         })
     }
 
-    /// Returns the visibility of the current pane, or the most recent
-    /// ancestor pane that stores visibility. Defaults to [`Visibility::DEFAULT`].
+    /// Returns the visibility of the current view, or the most recent
+    /// ancestor view that stores visibility. Defaults to [`Visibility::DEFAULT`].
     pub fn visibility() -> Visibility {
         STACK.with(|cell| {
             let Self { stack, index, .. } = &*cell.borrow();
@@ -312,12 +312,12 @@ impl STACK {
         })
     }
 
-    /// Drop every pane listing a directory inside `prefix`, so panes do not
-    /// outlive a volume that is about to be unmounted. The pane the user is on
-    /// is kept while it survives; when every pane is inside `prefix` the
-    /// current pane is replaced by one for the home directory (or the root,
+    /// Drop every view listing a directory inside `prefix`, so views do not
+    /// outlive a volume that is about to be unmounted. The view the user is on
+    /// is kept while it survives; when every view is inside `prefix` the
+    /// current view is replaced by one for the home directory (or the root,
     /// when home is on the volume too), so the stack never ends up empty.
-    /// Returns whether the current pane changed and must be reloaded
+    /// Returns whether the current view changed and must be reloaded
     /// (`fs_reload(state, true, true)`).
     pub fn remove_within(prefix: &Path) -> bool {
         let (all_inside, current_removed) = STACK.with(|cell| {
@@ -325,13 +325,13 @@ impl STACK {
             let current = *index;
 
             let mut drop = Vec::new();
-            for (i, pane) in stack.iter().enumerate() {
-                if pane.cwd().is_some_and(|cwd| cwd.starts_with(prefix)) {
+            for (i, view) in stack.iter().enumerate() {
+                if view.cwd().is_some_and(|cwd| cwd.starts_with(prefix)) {
                     drop.push(i);
                 }
             }
             let all_inside = drop.len() == stack.len();
-            // the stack is never empty: the current pane stays as the
+            // the stack is never empty: the current view stays as the
             // placeholder replaced below
             if all_inside {
                 drop.retain(|&i| i != current);
@@ -339,15 +339,15 @@ impl STACK {
 
             let mut kept = Vec::with_capacity(stack.len() - drop.len());
             let mut new_index = 0;
-            for (i, pane) in stack.drain(..).enumerate() {
+            for (i, view) in stack.drain(..).enumerate() {
                 if drop.contains(&i) {
-                    log::debug!("Dropped pane at {i} (inside {})", prefix.display());
+                    log::debug!("Dropped view at {i} (inside {})", prefix.display());
                     continue;
                 }
                 if i <= current {
                     new_index = kept.len();
                 }
-                kept.push(pane);
+                kept.push(view);
             }
 
             let current_removed = drop.contains(&current);
@@ -367,7 +367,7 @@ impl STACK {
                 home.to_path_buf()
             };
 
-            let pane = FsPane::new_nav(
+            let view = FsView::new_nav(
                 AbsPath::new_unchecked(fallback),
                 Self::visibility(),
                 Default::default(),
@@ -380,7 +380,7 @@ impl STACK {
                     "Replaced placeholder at {index} (inside {})",
                     prefix.display()
                 );
-                stack[*index] = pane;
+                stack[*index] = view;
             });
         }
 
@@ -388,7 +388,7 @@ impl STACK {
     }
 
     // don't save index for rg and find because order is not guaranteed
-    /// Save input and cursor for `pane`; search panes are handled by
+    /// Save input and cursor for `view`; search views are handled by
     /// [`crate::run::reload::fs_reload`].
     // todo: lowpri: configurable save
     pub fn save_input(
@@ -401,16 +401,16 @@ impl STACK {
         STACK.with(|cell| {
             let Self { stack, index, .. } = &mut *cell.borrow_mut();
             match &mut stack[*index] {
-                FsPane::Custom { input, .. }
-                | FsPane::Nav { input, .. }
-                | FsPane::Files { input, .. }
-                | FsPane::Folders { input, .. }
-                | FsPane::Stash { input, .. }
-                | FsPane::Mounts { input, .. } => {
+                FsView::Custom { input, .. }
+                | FsView::Nav { input, .. }
+                | FsView::Files { input, .. }
+                | FsView::Folders { input, .. }
+                | FsView::Stash { input, .. }
+                | FsView::Mounts { input, .. } => {
                     log::debug!("saving: {content} {cursor}");
                     *input = (content, cursor)
                 }
-                FsPane::Find { input, .. } => {
+                FsView::Find { input, .. } => {
                     // input.0 = content,
                     *input = (content, cursor)
                 }
@@ -419,20 +419,20 @@ impl STACK {
         });
     }
 
-    // only restore index of nav and custom panes (is this what we want?)
-    // see also [FsPane::get_input]
+    // only restore index of nav and custom views (is this what we want?)
+    // see also [FsView::get_input]
     pub fn take_maybe_index() -> Option<u32> {
         let i = STACK.with(|cell| {
             let Self { stack, index, .. } = &mut *cell.borrow_mut();
             match &mut stack[*index] {
-                FsPane::Custom { input, .. }
-                | FsPane::Find { input, .. }
-                | FsPane::Search { input, .. }
-                | FsPane::Nav { input, .. }
-                | FsPane::Files { input, .. }
-                | FsPane::Folders { input, .. }
-                | FsPane::Stash { input, .. }
-                | FsPane::Mounts { input, .. } => {
+                FsView::Custom { input, .. }
+                | FsView::Find { input, .. }
+                | FsView::Search { input, .. }
+                | FsView::Nav { input, .. }
+                | FsView::Files { input, .. }
+                | FsView::Folders { input, .. }
+                | FsView::Stash { input, .. }
+                | FsView::Mounts { input, .. } => {
                     let ret = std::mem::take(&mut input.1);
                     // 0 -> None because we only store index
                     (ret != 0).then_some(ret)
@@ -447,10 +447,10 @@ impl STACK {
     }
 
     pub fn in_app() -> bool {
-        STACK::with_current(|x| matches!(x, FsPane::Apps { .. }))
+        STACK::with_current(|x| matches!(x, FsView::Apps { .. }))
     }
     pub fn in_rg() -> bool {
-        STACK::with_current(|x| matches!(x, FsPane::Search { .. }))
+        STACK::with_current(|x| matches!(x, FsView::Search { .. }))
     }
 }
 
@@ -465,7 +465,7 @@ mod tests {
         let p1 = AbsPath::new_unchecked(Path::new("/tmp/test_dir1"));
         let p2 = AbsPath::new_unchecked(Path::new("/tmp/test_dir2"));
 
-        STACK::init(FsPane::Nav {
+        STACK::init(FsView::Nav {
             cwd: p1.clone(),
             sort: Default::default(),
             vis: Default::default(),
@@ -476,8 +476,8 @@ mod tests {
 
         assert_eq!(STACK::cwd(), Some(p1.clone()));
 
-        // Push new pane
-        STACK::push(FsPane::Nav {
+        // Push new view
+        STACK::push(FsView::Nav {
             cwd: p2.clone(),
             sort: Default::default(),
             vis: Default::default(),
@@ -502,7 +502,7 @@ mod tests {
         let mut vis1 = Visibility::DEFAULT;
         vis1.hidden = true;
 
-        STACK::init(FsPane::Nav {
+        STACK::init(FsView::Nav {
             cwd: p1.clone(),
             sort: Default::default(),
             vis: vis1,
@@ -513,8 +513,8 @@ mod tests {
 
         assert_eq!(STACK::visibility(), vis1);
 
-        // Push a non-vis pane (Apps)
-        STACK::push(FsPane::Apps {
+        // Push a non-vis view (Apps)
+        STACK::push(FsView::Apps {
             sort: Default::default(),
             pending: Vec::new(),
         });
@@ -522,12 +522,12 @@ mod tests {
         // Should look backward and find vis1
         assert_eq!(STACK::visibility(), vis1);
 
-        // Push a new Nav pane with different vis
+        // Push a new Nav view with different vis
         let p2 = AbsPath::new_unchecked(Path::new("/tmp/test_dir2"));
         let mut vis2 = Visibility::DEFAULT;
         vis2.files = true;
 
-        STACK::push(FsPane::Nav {
+        STACK::push(FsView::Nav {
             cwd: p2.clone(),
             sort: Default::default(),
             vis: vis2,
@@ -538,14 +538,14 @@ mod tests {
 
         assert_eq!(STACK::visibility(), vis2);
 
-        // Back to Apps pane
+        // Back to Apps view
         assert!(STACK::stack_prev());
-        // Apps pane should look back and see vis1
+        // Apps view should look back and see vis1
         assert_eq!(STACK::visibility(), vis1);
     }
 
-    fn nav(dir: &str) -> FsPane {
-        FsPane::new_nav(
+    fn nav(dir: &str) -> FsView {
+        FsView::new_nav(
             AbsPath::new_unchecked(Path::new(dir)),
             Visibility::DEFAULT,
             Default::default(),
@@ -553,7 +553,7 @@ mod tests {
     }
 
     #[test]
-    fn remove_within_drops_panes_inside_a_volume() {
+    fn remove_within_drops_views_inside_a_volume() {
         GLOBAL::init_test_senders();
         let volume = Path::new("/volumes/foo");
         let outside = AbsPath::new_unchecked(Path::new("/tmp"));
@@ -563,13 +563,13 @@ mod tests {
         STACK::push(nav("/volumes/foo/sub"));
         STACK::push(nav("/tmp"));
 
-        // panes inside are dropped, the current pane and its position stay
+        // views inside are dropped, the current view and its position stay
         assert!(!STACK::remove_within(volume));
         assert_eq!(STACK::len(), 2);
         assert_eq!(STACK::nav_cwd(), Some(outside.clone()));
         assert!(STACK::is_last());
 
-        // a current pane inside is dropped too: the nearest pane below it takes over
+        // a current view inside is dropped too: the nearest view below it takes over
         STACK::push(nav("/volumes/foo/other"));
         assert!(STACK::remove_within(volume));
         assert_eq!(STACK::len(), 2);

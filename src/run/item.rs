@@ -326,7 +326,7 @@ impl Clone for ItemMeta {
 
 /// The basic item underyling a line in the matchmaker
 ///
-/// Only created in [`crate::run::FsPane::populate`].
+/// Only created in [`crate::run::FsView::populate`].
 #[derive(Debug)]
 pub struct PathItem {
     pub path: AbsPath,
@@ -605,7 +605,7 @@ fn display_path<'a>(
 
 /// Pure rendering logic, given the display config.
 ///
-/// `cwd: None` (the initial pane) disables relative display: `path.relative`
+/// `cwd: None` (the initial view) disables relative display: `path.relative`
 /// never triggers and paths render absolute.
 #[cfg(test)]
 fn render_with(
@@ -1050,7 +1050,7 @@ mod tests {
         assert!(meta.loc().is_some());
         assert_eq!(meta.kind(), EntryKind::BrokenSymlink);
 
-        // The mounts pane's state shares bits 4..7 with DirState; once set,
+        // The mounts view's state shares bits 4..7 with DirState; once set,
         // it neither clobbers nor is clobbered by kind, payload, or DirState writes.
         meta.set_mount_state(MountState::Unresponsive);
         assert_eq!(meta.mount_state(), Some(MountState::Unresponsive));

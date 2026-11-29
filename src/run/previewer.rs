@@ -1,7 +1,7 @@
 use crate::{
     aliases::{MMState, RenderCtx},
     mount::{MountRegistry, MountRow, MountState, MountStrategy, custom, health, sys},
-    run::{FsMatchmaker, FsPane, item::PathItem, state::STACK},
+    run::{FsMatchmaker, FsView, item::PathItem, state::STACK},
 };
 use cba::env_vars;
 use log::warn;
@@ -17,10 +17,10 @@ use ratatui::style::Modifier;
 
 const LABEL_WIDTH: usize = 12;
 
-/// Build a structured info preview for the highlighted mounts-pane row when
+/// Build a structured info preview for the highlighted mounts-view row when
 /// preview templating fails (no live destination on disk).
 fn mount_info_preview(state: &MMState<'_>) -> Option<Text<'static>> {
-    if !STACK::with_current(|p| matches!(p, FsPane::Mounts { .. })) {
+    if !STACK::with_current(|p| matches!(p, FsView::Mounts { .. })) {
         return None;
     }
     let item = state.current_raw()?;
@@ -231,7 +231,7 @@ pub fn make_previewer(
                     let m = state.preview_payload().clone();
                     let cmd = use_formatter(&formatter, state, &m, None);
                     if !cmd.is_empty() {
-                        // rg panes: jump the preview to the match line
+                        // rg views: jump the preview to the match line
                         let target = STACK::in_rg()
                             .then(|| {
                                 state

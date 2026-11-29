@@ -19,8 +19,8 @@ mod populate_rg;
 pub mod selection;
 
 // globals
-mod pane;
-pub use pane::*;
+mod view;
+pub use view::*;
 pub mod queue;
 pub mod stash;
 pub mod state;

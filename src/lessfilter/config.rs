@@ -30,7 +30,7 @@ use fist_types::{FileCategory, When};
 #[strum(serialize_all = "lowercase")]
 pub enum Preset {
     #[clap(alias = "p")]
-    /// For the f:st preview pane.
+    /// For the f:st preview view.
     ///
     /// see [`matchmaker::preview`]
     Preview,

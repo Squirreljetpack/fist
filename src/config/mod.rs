@@ -19,10 +19,10 @@ fn cache_dir() -> PathBuf {
 }
 
 mod mounts;
-mod panes;
 mod styles;
+mod views;
 pub use mounts::*;
-pub use panes::*;
+pub use views::*;
 pub mod ui;
 use ui::StyleConfig;
 
@@ -33,14 +33,14 @@ pub struct SmartVisibilityConfig {
     pub dot_query_show_hidden: bool,
     /// When a find pattern starts with '.', automatically show ignored files.
     pub dot_query_show_ignored: bool,
-    /// Automatically enable `-h` (show hidden) in Nav panes if the directory contains only hidden entries, preventing the folder from appearing empty.
+    /// Automatically enable `-h` (show hidden) in Nav views if the directory contains only hidden entries, preventing the folder from appearing empty.
     pub empty_folders: bool,
     /// Automatically set hidden=true, ignore=true when inside a git repository.
     /// When::Auto (default) only applies smart git at init; When::Always also adapts visibility across git boundaries at runtime; When::Never disables it.
     pub git_repo: When,
     /// Disable -I (unhide ignored) if any explicitly provided path/target is ignored by git.
     pub ignored_targets: bool,
-    /// Retain file/folder visibility filters (only files / only dirs) when changing to a nav pane.
+    /// Retain file/folder visibility filters (only files / only dirs) when changing to a nav view.
     pub retain_filetype_filters: bool,
 }
 
@@ -126,8 +126,8 @@ impl std::ops::DerefMut for Config {
 pub struct GlobalConfig {
     pub interface: InterfaceConfig,
 
-    /// Configure various pane related settings.
-    pub panes: PanesConfig,
+    /// Configure various view related settings.
+    pub views: ViewsConfig,
 
     /// Configure background copy/move queue behavior.
     pub queue: QueueConfig,
@@ -179,7 +179,7 @@ pub struct InterfaceConfig {
     /// The command template to execute when [FsAction::Advance](`crate::run::FsAction::Advance`) is invoked on a file.
     pub advance_command: String,
     /// When false, `Trash`, `Delete`, `Parent`, and `Advance` are remapped in
-    /// the app pane to `DeleteWord`, `BackwardChar`, and `ForwardChar`, as they
+    /// the app view to `DeleteWord`, `BackwardChar`, and `ForwardChar`, as they
     /// are under `--simple-ui`. When true, they run their actions there.
     pub allow_nav_in_app: bool,
     /// If true, the functions of the Accept and Print actions will be swapped.
@@ -189,7 +189,7 @@ pub struct InterfaceConfig {
     pub no_multi_print: bool,
     /// When outside the prompt, whether to register paste as characters or an action.
     pub always_paste: bool,
-    /// Lock the prompt onto the pane's cwd when the query bar is clicked:
+    /// Lock the prompt onto the view's cwd when the query bar is clicked:
     /// the results cursor is disabled and actions apply to the cwd.
     pub lock_prompt_on_click: bool,
     /// Milliseconds within which a second click on the same results row advances
@@ -201,7 +201,7 @@ pub struct InterfaceConfig {
     /// clicked row's selection, and a double right click also opens its action
     /// menu.
     pub process_right_clicks: bool,
-    /// Which action deletes records in database-backed panes (stashes and the files/folders/apps history).
+    /// Which action deletes records in database-backed views (stashes and the files/folders/apps history).
     /// When `Trash`, Trash removes the database record while Delete operates on the real path.
     /// When `Delete`, Delete removes the database record while Trash operates on the real path.
     /// When `None` (default), neither removes database records: both operate on the real paths.
@@ -212,7 +212,7 @@ pub struct InterfaceConfig {
     /// (going to the directory that contains it) instead of exposing the
     /// per-process extraction root.
     pub allow_enter_unzip_directory: bool,
-    /// Sorting stability for the match list of sorted panes: how tolerant
+    /// Sorting stability for the match list of sorted views: how tolerant
     /// the order is to score changes between reloads. Higher keeps the
     /// current order longer; 0 always re-sorts.
     pub stability_threshold: u32,
@@ -246,7 +246,7 @@ pub struct InterfaceConfig {
     pub bump_menu_action_paths: bool,
     /// Bump the destinations of successful Copy, Move, and Symlink runs.
     pub bump_transfer_destinations: bool,
-    /// Rewrite the paths stored in the stash pane when Rename moves a stashed
+    /// Rewrite the paths stored in the stash view when Rename moves a stashed
     /// path or a directory containing one.
     pub rename_stash_paths: bool,
 }
@@ -380,35 +380,35 @@ mod tests {
 
     #[test]
     fn test_flatten_deny_unknown_fields() {
-        use crate::config::panes::{FindPaneSettings, SearchPaneSettings};
+        use crate::config::views::{FindViewSettings, SearchViewSettings};
 
-        // Known find pane fields + flattened fd fields deserialize correctly
-        let find_ok: FindPaneSettings = toml::from_str(
+        // Known find view fields + flattened fd fields deserialize correctly
+        let find_ok: FindViewSettings = toml::from_str(
             "show_preview = 60\nexclusions = [\"node_modules\"]\nbase_args = [\"-H\"]",
         )
         .unwrap();
         assert_eq!(find_ok.fd.exclusions, vec!["node_modules"]);
         assert_eq!(find_ok.fd.base_args, vec!["-H"]);
 
-        // Unknown field on FindPaneSettings must be rejected
-        let find_err = toml::from_str::<FindPaneSettings>("show_preview = 60\nunknown_field = 123");
+        // Unknown field on FindViewSettings must be rejected
+        let find_err = toml::from_str::<FindViewSettings>("show_preview = 60\nunknown_field = 123");
         assert!(
             find_err.is_err(),
-            "Expected error on unknown field in FindPaneSettings"
+            "Expected error on unknown field in FindViewSettings"
         );
 
-        // Known search pane fields + flattened rg fields deserialize correctly
-        let search_ok: SearchPaneSettings =
+        // Known search view fields + flattened rg fields deserialize correctly
+        let search_ok: SearchViewSettings =
             toml::from_str("one_line = true\nempty_pattern = \"-v ^ *$\"").unwrap();
         assert!(search_ok.one_line);
         assert_eq!(search_ok.rg.empty_pattern.as_deref(), Some("-v ^ *$"));
 
-        // Unknown field on SearchPaneSettings must be rejected
+        // Unknown field on SearchViewSettings must be rejected
         let search_err =
-            toml::from_str::<SearchPaneSettings>("one_line = true\nunknown_field = 123");
+            toml::from_str::<SearchViewSettings>("one_line = true\nunknown_field = 123");
         assert!(
             search_err.is_err(),
-            "Expected error on unknown field in SearchPaneSettings"
+            "Expected error on unknown field in SearchViewSettings"
         );
     }
 

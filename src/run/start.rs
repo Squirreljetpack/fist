@@ -28,7 +28,6 @@ use crate::{
         click,
         item::PathItem,
         mm_config::{MATCHER_CONFIG, MMConfig},
-        pane::FsPane,
         previewer::make_previewer,
         query_prompt,
         register::{MMExt, emit_print, paste_handler, query_handler, sync_handler},
@@ -37,6 +36,7 @@ use crate::{
             AcceptAsPrint, DB_FILTER, GLOBAL, HideMetadata, LockPromptSetting, STACK, STORE,
             SmartGitVisibility, TASKS, TOAST, context::ActionContext, sort, ui::global_ui_init,
         },
+        view::FsView,
     },
     spawn::{Program, open_wrapped},
     ui::{
@@ -81,7 +81,7 @@ fn make_mm(
                 None => format_tail(item),
             })
             .with_raw(|item: &PathItem, _d: &RenderCtx| {
-                // the status glyph is not the row's text: mounts panes fuzzy
+                // the status glyph is not the row's text: mounts views fuzzy
                 // over column 0 (target or custom name) alone
                 if item.mount_state().is_some() {
                     Cow::Borrowed("")
@@ -93,7 +93,7 @@ fn make_mm(
                 item.mount_state().is_none() && !tail_shows_metadata(item)
             }),
             Column::new("3", |item: &PathItem, _d: &RenderCtx| {
-                // rg panes only: there the sort is none and metadata holds the packed loc
+                // rg views only: there the sort is none and metadata holds the packed loc
                 if sort::order_is_none()
                     && let Some((line, _)) = item.loc()
                 {
@@ -107,7 +107,7 @@ fn make_mm(
         0,
         RenderCtx::default(),
     );
-    // the engaged sort is applied by sort::set_sort_from_pane
+    // the engaged sort is applied by sort::set_sort_from_view
     // (start initializer + fs_reload), not here at worker construction
 
     // One closure owns the entire accept decision (matchmaker-cli mm.output
@@ -171,7 +171,7 @@ fn make_mm(
     mm
 }
 
-/// The mounts pane's status cell: a filled dot for live/lost mounts, hollow
+/// The mounts view's status cell: a filled dot for live/lost mounts, hollow
 /// for one whose destination is gone.
 fn format_mount_state(state: MountState) -> Text<'static> {
     let (glyph, color) = match state {
@@ -222,7 +222,7 @@ fn format_tail(item: &PathItem) -> Text<'static> {
 
 // entrypoint
 pub async fn start(
-    pane: FsPane,
+    view: FsView,
     cfg: Config,
     mm_cfg: MMConfig,
     db_pool: Pool,
@@ -317,10 +317,10 @@ pub async fn start(
         .ext_handler(move |x, y| fsaction_handler(x, y, &mut context))
         .ext_aliaser(fsaction_aliaser)
         .initializer(move |state| {
-            sort::set_sort_from_pane(state, false);
+            sort::set_sort_from_view(state, false);
             // the sort fn only governs the next match pass, and populate's
             // first pass already ran before this initializer: re-sort the
-            // matches so a pane created with an explicit sort starts sorted
+            // matches so a view created with an explicit sort starts sorted
             state.worker_resort();
             fs_post_reload_new(state);
             if let Some(enter) = lock_prompt {
@@ -355,18 +355,18 @@ pub async fn start(
     DB_FILTER
         .set(cfg.history.clone())
         .expect("DB_FILTER initialized more than once");
-    GLOBAL::init(cfg.global, render_tx, watcher_tx, db_pool, pane, bind_tx);
+    GLOBAL::init(cfg.global, render_tx, watcher_tx, db_pool, view, bind_tx);
     let custom_mounts = crate::config::load_mounts_config(crate::cli::paths::mounts_path());
     mount::custom::init(&custom_mounts);
-    mount::discovery::set_poll_interval(GLOBAL::cfg().panes.mounts.poll_ms);
+    mount::discovery::set_poll_interval(GLOBAL::cfg().views.mounts.poll_ms);
     sync_mode();
     if GLOBAL::cfg().smart_visibility.git_repo == When::Always {
         STORE::set(SmartGitVisibility);
     }
-    if STACK::with_current(FsPane::on_default_sort) {
+    if STACK::with_current(FsView::on_default_sort) {
         STORE::set(HideMetadata);
     }
-    sort::set_global_sort_from_pane(false);
+    sort::set_global_sort_from_view(false);
     clipboard::init(osc52, copy_trailing_newline);
     crate::spawn::init_spawn_with(cfg.misc.spawn_with);
     global_ui_init(cfg.styles);
@@ -401,7 +401,7 @@ pub async fn start(
         },
     );
     TASKS::shutdown(400, 10, 3000).await;
-    // In the app pane, the picked program opens the pane's pending files
+    // In the app view, the picked program opens the view's pending files
     // (fs :open, the OpenWith menu action); elsewhere the picked lines are
     // paths to open.
     if let Some(files) = app_pending_files() {
@@ -444,10 +444,10 @@ pub async fn start(
     }
 }
 
-/// The active app pane's pending files as `OsString` arguments, or `None` outside an app pane.
+/// The active app view's pending files as `OsString` arguments, or `None` outside an app view.
 pub(crate) fn app_pending_files() -> Option<Vec<OsString>> {
     STACK::with_current(|p| match p {
-        FsPane::Apps { pending, .. } => Some(
+        FsView::Apps { pending, .. } => Some(
             pending
                 .iter()
                 .map(|p| p.inner().as_os_str().to_os_string())
@@ -470,7 +470,7 @@ pub(crate) async fn launch_app(
 
 fn set_envs(lines: &[PathItem]) {
     let envs = STACK::with_current(|x| match x {
-        FsPane::Search { .. } => {
+        FsView::Search { .. } => {
             if lines.len() > 1 {
                 return None;
             }
