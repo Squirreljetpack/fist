@@ -23,7 +23,7 @@ In one word, they should be *tactile*[^tactile].
 
 [^typo]: optionally typo-resistant or regex-driven
 
-[^addendum]: Compare this to having to use standard file managers or cli tools, where you need to learn filter grammars or organizational schemes. Here, the process is always the same: choose the list type, (optionally, choose a sort or filter), and type in a fragment of the file's path. Then, to return, `ctrl-z` takes you back in the pane stack.
+[^addendum]: Compare this to having to use standard file managers or cli tools, where you need to learn filter grammars or organizational schemes. Here, the process is always the same: choose the list type, (optionally, choose a sort or filter), and type in a fragment of the file's path. Then, to return, `ctrl-z` takes you back in the view stack.
 
 [^tactile]: If f:st does not live up to that standard in any way, [let me know](https://github.com/Squirreljetpack/fist/issues)!
 
@@ -31,12 +31,12 @@ In one word, they should be *tactile*[^tactile].
 
 # Installation
 
-Install the required dependencies:
+Install the required dependencies (descriptions [here](#dependencies)):
 
 ```shell
 cargo install fd-find ripgrep
 # (optional)
-cargo install bat eza kreuzberg mediainfo
+cargo install matchmaker-cli bat eza kreuzberg mediainfo
 
 # If you don't have cargo, all of these are available on almost any package manager of your choice
 ```
@@ -142,19 +142,19 @@ Pressing `alt-h` or `F1` within the app displays your available binds as part of
 
 Documentation for configuration can be found in [config.md](https://github.com/Squirreljetpack/fist/blob/main/user_docs/config.md), [mm.md](https://github.com/Squirreljetpack/fist/blob/main/user_docs/mm.md).
 
-You can also get it straight from the source: [Main Config](./src/config/mod.rs), [Panes](./src/config/panes.rs), [Styling](./src/config/styles.rs), [Miscellaneous UI](./src/config/ui.rs), [Lessfilter](./src/lessfilter/config.rs), [Lessfilter](./src/lessfilter/config.rs), [Matchmaker Config](./src/run/mm_config.rs).
+You can also get it straight from the source: [Main Config](./src/config/mod.rs), [Views](./src/config/views.rs), [Styling](./src/config/styles.rs), [Miscellaneous UI](./src/config/ui.rs), [Lessfilter](./src/lessfilter/config.rs), [Lessfilter](./src/lessfilter/config.rs), [Matchmaker Config](./src/run/mm_config.rs).
 
 [`fs :tool check`](#others) checks your configuration files and installed menu actions for errors.
 
-# Panes
+# Views
 
 ### Nav
 
 To begin, call `fs` without any positional arguments.
 
-<img src=".README.assets/nav-pane.png" alt="Navigation pane with a fuzzy query and a directory-tree preview" width="666" />
+<img src=".README.assets/nav-view.png" alt="Navigation view with a fuzzy query and a directory-tree preview" width="666" />
 
-Once inside, you can navigate and re-enter from other panes by pressing the `left`/`right` arrow keys (corresponding to the `Parent`/ `Advance` actions). Press `alt-h` to show a full list of available actions.
+Once inside, you can navigate and re-enter from other views by pressing the `left`/`right` arrow keys (corresponding to the `Parent`/ `Advance` actions). Press `alt-h` to show a full list of available actions.
 
 ##### Prompt locking
 
@@ -162,7 +162,7 @@ Once inside, you can navigate and re-enter from other panes by pressing the `lef
 >
 > The following describes what is probably the least straightforward feature of F:st. Hopefully, it will make more sense when you start to use it. If not, the behavior comes from a block of bind definitions in [`mm.toml`](https://github.com/Squirreljetpack/fist/blob/main/assets/config/mm.toml)[^customization-philosophy] that you can delete to disable.
 
-F:st binds `left`/`right` to actions to emulate a traditional file manager experience and to keep all the (most useful) navigation keys together. Unfortunately, because the prompt is also available for typing, the `ForwardChar`/`BackwardChar` actions end up bound to `shift-left`/`right`, and this can be a bit unexpected at first. To prevent accidents in query-reliant panes like [`Find`](#find) or [`Search`](#search), the query bar locks when entering these panes: indicated by a red underline. When the prompt is locked, the `left`/`right` and `shift-left`/`right` keys switch roles, so that `left`/`right` reverts to only moving the caret in your query. `ctrl+backspace` also returns to `DeleteWord` instead of `Trash`.
+F:st binds `left`/`right` to actions to emulate a traditional file manager experience and to keep all the (most useful) navigation keys together. Unfortunately, because the prompt is also available for typing, the `ForwardChar`/`BackwardChar` actions end up bound to `shift-left`/`right`, and this can be a bit unexpected at first. To prevent accidents in query-reliant views like [`Find`](#find) or [`Search`](#search), the query bar locks when entering these views: indicated by a red underline. When the prompt is locked, the `left`/`right` and `shift-left`/`right` keys switch roles, so that `left`/`right` reverts to only moving the caret in your query. `ctrl+backspace` also returns to `DeleteWord` instead of `Trash`.
 
 The locked state can also be entered by *entering the prompt* -- pressing up at the first result, (or down at the last with `results.cycle`). Note that `in_prompt` ⇒ `locked_prompt`: in this state, the prompt displays your current directory, and all actions apply to that instead. To exit the prompt, just press up or down again. To toggle *the locked state*, press `ctrl-space` or `alt-hyphen`[^prompt-lock] -- but this is not often necessary. `alt-space` jumps to the locked cwd and then accepts it.
 
@@ -178,7 +178,7 @@ You can search through all files recursively by
 - by calling `fs` directly with the same arguments
 - or by triggering the `Find` action (`ctrl-f`) in-app.
 
-<img src=".README.assets/find-pane.png" alt="Find pane with a fuzzy query and a markdown preview" width="666" />
+<img src=".README.assets/find-view.png" alt="Find view with a fuzzy query and a markdown preview" width="666" />
 
 This is the same as the **Nav** view before, only a different list.
 
@@ -200,9 +200,9 @@ You can perform a full text search
 
 In f:st, each result displays two columns: the filepath, and a context column[^columns].
 
-In this pane, the context column contains the query matches and surrounding context.
+In this view, the context column contains the query matches and surrounding context.
 
-This pane operates in a query and a filter mode, which can be switched between with `ctrl-r`:
+This view operates in a query and a filter mode, which can be switched between with `ctrl-r`:
 
 - In *query mode*, the results are populated with all text matches of a your main query.
 - In *filter mode*, the results are filtered to only lines matching your filter query.
@@ -214,7 +214,7 @@ This pane operates in a query and a filter mode, which can be switched between w
 >
 > When the active item is `advance`/`executed` on, the matched line and column are saved in the environment variables `HIGHLIGHT_LINE` and `HIGHLIGHT_COLUMN`. If your `$EDITOR` is supported, the `Lessfilter::Edit` action (which `advance` dispatches to) automatically opens the file to the corresponding position (you can also configure this manually).
 
-<img src=".README.assets/search-pane.png" alt="Search pane with query results and a context column" width="666" />
+<img src=".README.assets/search-view.png" alt="Search view with query results and a context column" width="666" />
 
 [^mode-switch]: To switch to filtering the second column, type `%` (i.e. `path_filter % context_filter`).
 
@@ -231,29 +231,29 @@ f:st can also accept **arbitrary lists of files from a command** or **input stre
 - filtering and sorting
 - and so on.
 
-A complete example of a notes manager this can be used for can be found [here](https://squirreljetpack.github.io/fist-docs/custom-pane#example-a-markdown-notes-manager).
+A complete example of a notes manager this can be used for can be found [here](https://squirreljetpack.github.io/fist-docs/custom-view#a-markdown-notes-manager).
 
-<img src=".README.assets/custom-stream.png" alt="Custom stream pane listing markdown notes with a filtered preview" width="666" />
+<img src=".README.assets/custom-stream.png" alt="Custom stream view listing markdown notes with a filtered preview" width="666" />
 
 ### History
 
-f:st records the **files, directories and applications** that you've visited in a local database, where they are displayed in the `Files`/`Folders` (`ctrl-g`) and `Apps` panes, sorted by relevance[^relevance].
+f:st records the **files, directories and applications** that you've visited in a local database, where they are displayed in the `Files`/`Folders` (`ctrl-g`) and `Apps` views, sorted by relevance[^relevance].
 
-<img src=".README.assets/history-pane.png" alt="History pane listing recently visited files with a markdown preview" width="666" />
+<img src=".README.assets/history-view.png" alt="History view listing recently visited files with a markdown preview" width="666" />
 
-The *Files* and *Folders* panes are most useful when integrated into the ambient context where you usually access files. For example, the [shell](#shell-integration), or a [command launcher](#dependencies).
+The *Files* and *Folders* views are most useful when integrated into the ambient context where you usually access files. For example, the [shell](#shell-integration), or a [command launcher](#dependencies).
 
 ### Stashes
 
-`PushStash(name)` adds the selection (or the current directory while the cursor is disabled) to a named stash, and `OpenStash(name)` switches to its pane. Stash panes are transient or database-backed collections of paths, useful for scratch space or bookmarking.
+`PushStash(name)` adds the selection (or the current directory while the cursor is disabled) to a named stash, and `OpenStash(name)` switches to its view. Stash views are transient or database-backed collections of paths, useful for scratch space or bookmarking.
 
-<img src=".README.assets/stash-pane.png" alt="Stash pane holding three pushed entries, with a directory-tree preview" width="666" />
+<img src=".README.assets/stash-view.png" alt="Stash view holding three pushed entries, with a directory-tree preview" width="666" />
 
 By default, `alt-s` and `alt-b` are bound to "smart" `Stash(name)` actions for the *default* (transient) and *bookmark* (persistent) stashes:
 
 - if items are selected, they are pushed
 - if you are already in the stash, it backs you out
-- otherwise, it enters the stash pane
+- otherwise, it enters the stash view
 
 > [!NOTE]
 >
@@ -261,33 +261,33 @@ By default, `alt-s` and `alt-b` are bound to "smart" `Stash(name)` actions for t
 
 ### App
 
-The apps pane comes prepopulated from the existing applications on your system, and can be accessed either through
+The apps view comes prepopulated from the existing applications on your system, and can be accessed either through
 
 - `fs :o` on the command-line
 - the `open with` [menu action](#menu)
 - a custom binding for the `App` action.
 
-<img src=".README.assets/app-pane.png" alt="Apps pane with a pending file and an application icon preview" width="666" />
+<img src=".README.assets/app-view.png" alt="Apps view with a pending file and an application icon preview" width="666" />
 
 It can be used to select a launch method for a given set of files (provided through the command line, or collected in the app view's pending files).
 
 ### Options
 
-Every pane has a **Options overlay** (`alt-p`), with settings for [filtering](https://squirreljetpack.github.io/fist-docs/visibility), [sorting](https://squirreljetpack.github.io/fist-docs/sorting), and other pane-specific controls for the displayed results.
+Every view has a **Options overlay** (`alt-p`), with settings for [filtering](https://squirreljetpack.github.io/fist-docs/visibility), [sorting](https://squirreljetpack.github.io/fist-docs/sorting), and other view-specific controls for the displayed results.
 
 <img src=".README.assets/options-overlay.png" alt="Options overlay with filter and sort controls" width="666" />
 
 Selecting a sort does not interrupt the current results; items are resorted on the fly. The active sort key is displayed on the right.
 
-Panes can also configure a default sort. This applies a soft sort to the results: the ordering reflects a combination of query relevance and the sort order. The sort key is not displayed when soft sorting is active. In the `Files/Folders/Apps/Search` panes, sorting is always soft: the initial ordering is still faithful to the sort key.
+Views can also configure a default sort. This applies a soft sort to the results: the ordering reflects a combination of query relevance and the sort order. The sort key is not displayed when soft sorting is active. In the `Files/Folders/Apps/Search` views, sorting is always soft: the initial ordering is still faithful to the sort key.
 
 ### Additional notes
 
-Panes can be navigated between using the `Undo/Redo` actions.
+Views can be navigated between using the `Undo/Redo` actions.
 
-For more information on any of the panes, run `fs [pane] --help` with the appropriate subcommand (i.e. `:rg`), trigger the in-app help menu, or consult the [docs](https://squirreljetpack.github.io/fist-docs).
+For more information on any of the views, run `fs [view] --help` with the appropriate subcommand (i.e. `:rg`), trigger the in-app help menu, or consult the [docs](https://squirreljetpack.github.io/fist-docs).
 
-[^columns]: In the previous panes, the secondary column was simply empty and therefore not displayed.
+[^columns]: In the previous views, the secondary column was simply empty and therefore not displayed.
 
 [^relevance]: frequency, recency, and similarity to query.
 
@@ -328,7 +328,7 @@ where a key is bound to a sequence of actions[^doc-actions]. The full list of ac
 
 For example, the default `mm.toml` binds `Ctrl-Esc` to `Execute($SHELL)`: the inner string is executed in your shell environment, allowing you to drop into a shell from your current directory in f:st.
 
-Moreover, f:st uses the same system for bindings as [matchmaker](https://squirreljetpack.github.io/matchmaker-docs/11-binds-and-actions), with only the app-specific actions differing. This entails some niche but maybe cool features, such as that not only keys, but events can be bound to, and also that bindings can also be mode-specific, such as being present only on certain pane types, or when the prompt is locked.
+Moreover, f:st uses the same system for bindings as [matchmaker](https://squirreljetpack.github.io/matchmaker-docs/11-binds-and-actions), with only the app-specific actions differing. This entails some niche but maybe cool features, such as that not only keys, but events can be bound to, and also that bindings can also be mode-specific, such as being present only on certain view types, or when the prompt is locked.
 
 [^mm_toml]: `fs --dump-config` to initialize it
 
@@ -346,7 +346,7 @@ Menu actions with the `Queue`/`Enqueue`/`QueueBatch` strategies enqueue their ta
 
 [^selectors]: `selector` is similar to `kind`, but with the addition of the reserved strings `all` (default), `first`, `last`, and `builtins` (i.e. Paste is just `ExecuteQueue(builtins)`). Enqueue(kind) enqueues the current selection under the referenced kind (for custom actions, the conditions must be satisfied).
 
-[^navcwd]: Supplied when executed from a nav pane.
+[^navcwd]: Supplied when executed from a nav view.
 
 [^copy-file]: This action also copies the file to your system clipboard.
 
@@ -391,7 +391,7 @@ The jump function (`z`) is a replacement for `cd`, except that incomplete querie
 > - the only argument is a valid path: `cd`.
 > - no arguments: interactively select from history.
 > - last argument is `.` : interactively search subdirectories of the best match.
-> - a valid path directly before a trailing `.`/`./` is that pane's target rather than a query.
+> - a valid path directly before a trailing `.`/`./` is that view's target rather than a query.
 > - otherwise: cd into the best match for the search term (if one exists)[^jump-nav].
 >
 > One final change from zoxide is the introduction of the `history.refind` [setting](#configuration).
@@ -423,7 +423,7 @@ The previewer is controlled by the lessfilter tool.
 
 The lessfilter tool dispatches to 9 presets:
 
-- `preview`: the preview pane
+- `preview`: the preview view
 - `display`: terminal display
 - `extended`: terminal interaction or verbose display
 - `info`: metadata and raw information
@@ -531,6 +531,22 @@ fs exposes several of the more generally useful functionalities it uses internal
 
 fist integrates into [CommandSpace](https://github.com/Squirreljetpack/command-space), which you may also enjoy checking out.
 
+### Dependencies
+
+**Required:**
+
+- [`fd`](https://github.com/sharkdp/fd) (`fd-find`): Recursive file search ([Find](#find) view).
+- [`ripgrep`](https://github.com/BurntSushi/ripgrep) (`rg`): Full-text search ([Search](#search) view).
+
+**Optional:**
+
+- [`matchmaker-cli`](https://github.com/Squirreljetpack/matchmaker) (`mm`): Pager for viewing previews and command output.
+- [`bat`](https://github.com/sharkdp/bat): Syntax-highlighted text previews and display.
+- [`eza`](https://github.com/eza-community/eza): Enriched directory listings in previews and `liza`.
+- [`kreuzberg`](https://github.com/kreuzberg-dev/kreuzberg): Text extraction for documents, spreadsheets, emails, and academic files.
+- [`mediainfo`](https://mediaarea.net/en/MediaInfo): Media metadata in the `info` [lessfilter](#lessfilter) preset (images, audio, video, etc.).
+- `sqlite3`: Table and row previews for SQLite databases in the default [lessfilter](#lessfilter) config.
+
 ### Full uninstallation
 
 1. **Remove binary**:
@@ -556,6 +572,14 @@ fist integrates into [CommandSpace](https://github.com/Squirreljetpack/command-s
 ### Docs
 
 Help is plentiful and always readily accessible: in the [user documentation](https://squirreljetpack.github.io/fist-docs/), from the command line via `--help`, or in-app via `alt-h`.
+
+### See also
+
+- [junegunn/fzf](https://github.com/junegunn/fzf)
+- [fd](https://github.com/sharkdp/fd)
+- [rg](https://github.com/burntsushi/rg)
+
+[MORE COMING]
 
 ### License
 
