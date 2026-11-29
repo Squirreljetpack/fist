@@ -98,7 +98,7 @@ mod tests {
         let settings = LessfilterSettings::default();
         let categories = Categories::default();
 
-        let mut cache = cba::vecmap::VecMap::new();
+        let cache = std::collections::HashMap::new();
 
         // Selected [Cargo.toml, src] (file, dir)
         let selected = vec![manifest.clone(), src_dir.clone()];
@@ -109,7 +109,7 @@ mod tests {
             false,
             Some(&AbsPath::new(root.to_path_buf())),
             None,
-            &mut cache,
+            &cache,
             &settings,
             &categories,
         );
@@ -216,7 +216,7 @@ mod tests {
                 false,
                 None,
                 None,
-                &mut cba::vecmap::VecMap::new(),
+                &std::collections::HashMap::new(),
                 &settings,
                 &categories,
             )
@@ -396,7 +396,7 @@ mod tests {
                 cursor_disabled,
                 cwd,
                 nav_cwd,
-                &mut cba::vecmap::VecMap::new(),
+                &std::collections::HashMap::new(),
                 &settings,
                 &categories,
             )

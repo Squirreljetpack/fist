@@ -236,7 +236,7 @@ impl MenuOverlay {
             return OverlayEffect::None;
         };
         let lcfg = lessfilter_cfg();
-        let mut ctx = MenuEvaluationContext::from_snapshot(snapshot, lcfg);
+        let ctx = MenuEvaluationContext::from_snapshot(snapshot, lcfg);
         if !ctx.is_applicable(action) {
             TOAST::notice(
                 ToastStyle::Error,

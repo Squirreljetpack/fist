@@ -1,3 +1,8 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+
 use matchmaker::nucleo::{ColumnIndexable, Injector, WorkerInjector};
 use ratatui::prelude::*;
 
@@ -17,6 +22,9 @@ use super::execute::{extract_prompt_for, rename_prompt_for};
 
 /// Width reserved for a menu item label when sizing the menu to its content.
 const MAX_ITEM_WIDTH: u16 = 10;
+
+/// Maximum concurrent blocking workers evaluating custom menu action conditions.
+const MENU_EVAL_WORKERS: usize = 8;
 
 /// A menu item shown in the menu overlay.
 #[derive(Clone, PartialEq, Eq)]
@@ -259,6 +267,7 @@ impl MenuItem {
 pub struct MenuEntry {
     pub item: MenuItem,
     pub alias: Option<String>,
+    pub rank: usize,
 }
 
 impl MenuEntry {
@@ -363,13 +372,14 @@ fn builtin_items(compact: bool) -> impl Iterator<Item = MenuItem> {
 fn resolve_entry(
     item: MenuItem,
     no_default_aliases: bool,
+    rank: usize,
 ) -> MenuEntry {
     let alias = if no_default_aliases && !matches!(item, MenuItem::Custom { .. }) {
         None
     } else {
         item.alias().map(str::to_string)
     };
-    MenuEntry { item, alias }
+    MenuEntry { item, alias, rank }
 }
 
 /// Compute the inner content width needed to display all configured menu items
@@ -380,7 +390,7 @@ pub(super) fn compute_max_width(
     no_default_aliases: bool,
     column_spacing: u16,
 ) -> u16 {
-    let builtins = builtin_items(compact).map(|item| resolve_entry(item, no_default_aliases));
+    let builtins = builtin_items(compact).map(|item| resolve_entry(item, no_default_aliases, 0));
     let custom = actions.iter().map(|(key, action)| {
         resolve_entry(
             MenuItem::Custom {
@@ -389,6 +399,7 @@ pub(super) fn compute_max_width(
                 alias: action.alias.clone(),
             },
             no_default_aliases,
+            0,
         )
     });
     let max_item_width = builtins
@@ -400,40 +411,22 @@ pub(super) fn compute_max_width(
     max_item_width + column_spacing
 }
 
-/// Evaluate builtin and custom menu items against `snapshot` off the render
-/// thread, streaming passing entries directly into `injector`. Exits early
-/// once the owning worker is restarted or dropped.
-pub(super) fn stream_menu_items(
-    snapshot: MenuSnapshot,
-    actions: &MenuActions,
-    compact: bool,
+fn eval_custom_worker(
+    actions: Arc<MenuActions>,
+    ctx: Arc<MenuEvaluationContext<'static>>,
+    cursor: Arc<AtomicUsize>,
+    rank_offset: usize,
     no_default_aliases: bool,
     injector: WorkerInjector<MenuEntry, ()>,
 ) {
-    if injector.is_closed() {
-        return;
-    }
-
-    let lcfg = lessfilter_cfg();
-    let mut ctx = MenuEvaluationContext::from_snapshot(snapshot, lcfg);
-
-    for item in builtin_items(compact) {
+    loop {
         if injector.is_closed() {
             return;
         }
-        if item.check(&ctx.snapshot).is_ok()
-            && injector
-                .push(resolve_entry(item, no_default_aliases))
-                .is_err()
-        {
+        let idx = cursor.fetch_add(1, Ordering::Relaxed);
+        let Some((key, action)) = actions.get_index(idx) else {
             return;
-        }
-    }
-
-    for (key, action) in actions.iter() {
-        if injector.is_closed() {
-            return;
-        }
+        };
         if !ctx.is_applicable(action) {
             continue;
         }
@@ -443,12 +436,80 @@ pub(super) fn stream_menu_items(
             alias: action.alias.clone(),
         };
         if injector
-            .push(resolve_entry(item, no_default_aliases))
+            .push(resolve_entry(item, no_default_aliases, rank_offset + idx))
             .is_err()
         {
             return;
         }
     }
+}
+
+/// Evaluate builtin and custom menu items against `snapshot` off the render
+/// thread, streaming passing entries directly into `injector`. Exits early
+/// once the owning worker is restarted or dropped.
+pub(super) fn stream_menu_items(
+    snapshot: MenuSnapshot,
+    actions: Arc<MenuActions>,
+    compact: bool,
+    no_default_aliases: bool,
+    injector: WorkerInjector<MenuEntry, ()>,
+) {
+    if injector.is_closed() {
+        return;
+    }
+
+    let lcfg = lessfilter_cfg();
+    let ctx = Arc::new(MenuEvaluationContext::from_snapshot(snapshot, lcfg));
+
+    let mut next_rank = 0usize;
+    for item in builtin_items(compact) {
+        let rank = next_rank;
+        next_rank += 1;
+        if injector.is_closed() {
+            return;
+        }
+        if item.check(&ctx.snapshot).is_ok()
+            && injector
+                .push(resolve_entry(item, no_default_aliases, rank))
+                .is_err()
+        {
+            return;
+        }
+    }
+
+    if actions.is_empty() || injector.is_closed() {
+        return;
+    }
+
+    let cursor = Arc::new(AtomicUsize::new(0));
+    let worker_count = actions.len().min(MENU_EVAL_WORKERS);
+
+    // Clone every sibling injector before running on this thread so nucleo's
+    // active_injectors count cannot hit zero while helpers are still live.
+    for _ in 1..worker_count {
+        let actions = Arc::clone(&actions);
+        let ctx = Arc::clone(&ctx);
+        let cursor = Arc::clone(&cursor);
+        let injector = injector.clone();
+        tokio::task::spawn_blocking(move || {
+            eval_custom_worker(
+                actions,
+                ctx,
+                cursor,
+                next_rank,
+                no_default_aliases,
+                injector,
+            );
+        });
+    }
+    eval_custom_worker(
+        actions,
+        ctx,
+        cursor,
+        next_rank,
+        no_default_aliases,
+        injector,
+    );
 }
 
 #[cfg(test)]

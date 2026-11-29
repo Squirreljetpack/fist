@@ -2,9 +2,9 @@
 
 pub mod plugins;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use cba::{define_collection_wrapper, vecmap::VecMap};
+use cba::define_collection_wrapper;
 use indexmap::IndexMap;
 use matchmaker::render::MMState;
 use serde::{Deserialize, Deserializer, Serialize as _, Serializer, ser::SerializeSeq};
@@ -622,7 +622,7 @@ pub fn condition_passes<'a>(
     cursor_disabled: bool,
     cwd: Option<&AbsPath>,
     nav_cwd: Option<&AbsPath>,
-    cache: &mut VecMap<AbsPath, FileData<'a>>,
+    cache: &HashMap<AbsPath, FileData<'a>>,
     settings: &LessfilterSettings,
     categories: &'a Categories,
 ) -> bool {
@@ -641,19 +641,16 @@ pub fn condition_passes<'a>(
         })
 }
 
-fn data_for<'c, 'a>(
-    cache: &'c mut VecMap<AbsPath, FileData<'a>>,
+fn with_data<'a>(
+    cache: &HashMap<AbsPath, FileData<'a>>,
     settings: &LessfilterSettings,
     categories: &'a Categories,
     path: &AbsPath,
-) -> Option<&'c FileData<'a>> {
-    if cache.contains_key(path) {
-        cache.get(path)
-    } else {
-        Some(cache.get_or_insert(
-            path.clone(),
-            FileData::new(path.clone(), settings, categories),
-        ))
+    f: impl FnOnce(&FileData<'a>) -> bool,
+) -> bool {
+    match cache.get(path) {
+        Some(data) => f(data),
+        None => f(&FileData::new(path.clone(), settings, categories)),
     }
 }
 
@@ -665,13 +662,13 @@ impl MenuCondition {
         cursor_disabled: bool,
         cwd: Option<&AbsPath>,
         nav_cwd: Option<&AbsPath>,
-        cache: &mut VecMap<AbsPath, FileData<'a>>,
+        cache: &HashMap<AbsPath, FileData<'a>>,
         settings: &LessfilterSettings,
         categories: &'a Categories,
     ) -> bool {
-        let mut passes_rules = |path: &AbsPath, rules: &RuleSet| {
+        let passes_rules = |path: &AbsPath, rules: &RuleSet| {
             rules.passes(|rule| {
-                data_for(cache, settings, categories, path).is_some_and(|d| rule.passes(path, d))
+                with_data(cache, settings, categories, path, |d| rule.passes(path, d))
             })
         };
         match self {
@@ -777,7 +774,7 @@ impl MenuSnapshot {
 
 pub struct MenuEvaluationContext<'a> {
     pub snapshot: MenuSnapshot,
-    pub cache: VecMap<AbsPath, FileData<'a>>,
+    pub cache: HashMap<AbsPath, FileData<'a>>,
     pub settings: &'a LessfilterSettings,
     pub categories: &'a Categories,
 }
@@ -794,16 +791,28 @@ impl<'a> MenuEvaluationContext<'a> {
         snapshot: MenuSnapshot,
         lcfg: &'a LessfilterConfig,
     ) -> Self {
+        let mut cache = HashMap::new();
+        for path in snapshot
+            .selected
+            .iter()
+            .chain(snapshot.cursor.iter())
+            .chain(snapshot.cwd.iter())
+            .chain(snapshot.nav_cwd.iter())
+        {
+            cache
+                .entry(path.clone())
+                .or_insert_with(|| FileData::new(path.clone(), &lcfg.settings, &lcfg.categories));
+        }
         Self {
             snapshot,
-            cache: VecMap::new(),
+            cache,
             settings: &lcfg.settings,
             categories: &lcfg.categories,
         }
     }
 
     pub fn is_applicable(
-        &mut self,
+        &self,
         action: &MenuAction,
     ) -> bool {
         condition_passes(
@@ -813,7 +822,7 @@ impl<'a> MenuEvaluationContext<'a> {
             self.snapshot.cursor_disabled,
             self.snapshot.cwd.as_ref(),
             self.snapshot.nav_cwd.as_ref(),
-            &mut self.cache,
+            &self.cache,
             self.settings,
             self.categories,
         )

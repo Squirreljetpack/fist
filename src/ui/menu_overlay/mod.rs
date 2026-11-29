@@ -166,6 +166,12 @@ impl MenuOverlay {
 
     fn make_worker() -> Worker<MenuEntry, ()> {
         let mut worker = Worker::new_indexable(MENU_COLUMNS, None);
+        worker.nucleo.sort_with(Some(Arc::new(
+            |(i, a): (u32, &MenuEntry), (j, b): (u32, &MenuEntry)| match a.rank.cmp(&b.rank) {
+                std::cmp::Ordering::Equal => i < j,
+                other => other.is_lt(),
+            },
+        )));
         // coarse stability buckets (like the db panes): equal scores keep the
         // item order, so the menu order survives an empty query
         worker.set_stability(5);
@@ -196,7 +202,7 @@ impl MenuOverlay {
         let no_default_aliases = self.config.no_default_aliases;
 
         tokio::task::spawn_blocking(move || {
-            stream_menu_items(snapshot, &actions, compact, no_default_aliases, injector);
+            stream_menu_items(snapshot, actions, compact, no_default_aliases, injector);
         });
     }
 
@@ -223,15 +229,20 @@ impl MenuOverlay {
             return Vec::new();
         };
         let snapshot = worker.nucleo.snapshot();
-        (0..snapshot.item_count())
+        let mut entries: Vec<(usize, String, String)> = (0..snapshot.item_count())
             .filter_map(|i| snapshot.get_item(i))
             .filter_map(|item| {
                 let MenuItem::Custom { name, action, .. } = &item.data.item else {
                     return None;
                 };
                 let help = self.actions.as_deref()?.get(action)?.help.clone();
-                (!help.trim().is_empty()).then_some((name.clone(), help))
+                (!help.trim().is_empty()).then_some((item.data.rank, name.clone(), help))
             })
+            .collect();
+        entries.sort_by_key(|(rank, _, _)| *rank);
+        entries
+            .into_iter()
+            .map(|(_, name, help)| (name, help))
             .collect()
     }
 }
@@ -323,7 +334,8 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
                 let snapshot = worker.nucleo.snapshot();
                 if let Some(item) = (0..snapshot.item_count())
                     .filter_map(|i| snapshot.get_item(i))
-                    .find(|it| it.data.alias.as_deref() == Some(input.as_str()))
+                    .filter(|it| it.data.alias.as_deref() == Some(input.as_str()))
+                    .min_by_key(|it| it.data.rank)
                     .map(|it| it.data.item.clone())
                 {
                     return self.execute(item, state, false);
@@ -1004,5 +1016,67 @@ mod tests {
         }
         assert!(overlay.area.width <= 12);
         assert!(overlay.area.height <= 8);
+    }
+
+    #[tokio::test]
+    async fn out_of_order_injection_preserves_menu_rank() {
+        let _bind_rx = init_globals();
+        let actions: crate::menu::MenuActions = toml::from_str(
+            r#"
+            [alpha]
+            command = "print('1')"
+            prefix = ""
+            help = "help 1"
+            [beta]
+            command = "print('2')"
+            prefix = ""
+            help = "help 2"
+            [gamma]
+            command = "print('3')"
+            prefix = ""
+            help = "help 3"
+            "#,
+        )
+        .unwrap();
+
+        let mut overlay = MenuOverlay::new(
+            full_config(),
+            crate::ui::prompt_overlay::PromptConfig::default(),
+            Some(actions),
+        );
+        let mut worker = MenuOverlay::make_worker();
+        overlay.results.init(&mut worker);
+
+        let inj = worker.injector();
+        for (rank, name) in [(20, "gamma"), (10, "alpha"), (15, "beta")] {
+            let _ = inj.push(MenuEntry {
+                item: MenuItem::Custom {
+                    name: name.to_string(),
+                    action: name.to_string(),
+                    alias: None,
+                },
+                alias: None,
+                rank,
+            });
+        }
+        drop(inj);
+
+        worker.find("");
+        overlay.worker = Some(worker);
+        wait_for_population(&mut overlay).await;
+
+        let snapshot = overlay.worker.as_ref().unwrap().nucleo.snapshot();
+        let matched: Vec<&str> = snapshot
+            .matched_items(..)
+            .map(|it| it.data.label())
+            .collect();
+        assert_eq!(matched, vec!["alpha", "beta", "gamma"]);
+
+        let guidance: Vec<String> = overlay
+            .action_guidance()
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        assert_eq!(guidance, vec!["alpha", "beta", "gamma"]);
     }
 }

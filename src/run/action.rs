@@ -1559,7 +1559,7 @@ pub fn fsaction_handler(
             }
 
             if let Some(action) = menu_actions().get(&kind) {
-                let mut ctx = MenuEvaluationContext::new(state, lessfilter_cfg());
+                let ctx = MenuEvaluationContext::new(state, lessfilter_cfg());
                 if !ctx.is_applicable(action) {
                     TOAST::notice(
                         ToastStyle::Error,
