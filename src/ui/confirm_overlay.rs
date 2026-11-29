@@ -136,10 +136,6 @@ impl ConfirmOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for ConfirmOverlay {
-    fn allow_mouse(&self) -> Option<bool> {
-        Some(true)
-    }
-
     fn on_enable(
         &mut self,
         _area: &Rect,

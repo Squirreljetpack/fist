@@ -662,10 +662,6 @@ impl QueueOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
-    fn allow_mouse(&self) -> Option<bool> {
-        Some(true)
-    }
-
     fn on_enable(
         &mut self,
         _area: &Rect,
@@ -947,10 +943,6 @@ fn app_pending() -> Vec<AbsPath> {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for AppOverlay {
-    fn allow_mouse(&self) -> Option<bool> {
-        Some(true)
-    }
-
     fn on_enable(
         &mut self,
         _area: &Rect,

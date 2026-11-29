@@ -189,6 +189,18 @@ pub struct InterfaceConfig {
     pub no_multi_print: bool,
     /// When outside the prompt, whether to register paste as characters or an action.
     pub always_paste: bool,
+    /// Lock the prompt onto the pane's cwd when the query bar is clicked:
+    /// the results cursor is disabled and actions apply to the cwd.
+    pub lock_prompt_on_click: bool,
+    /// Milliseconds within which a second click on the same results row advances
+    /// into it (enters a directory or runs `advance_command`), and within which
+    /// a second click on the query bar leaves the prompt. Set to 0 to disable
+    /// double clicks.
+    pub double_click_interval_ms: u64,
+    /// Whether right clicks act on the results: a right click toggles the
+    /// clicked row's selection, and a double right click also opens its action
+    /// menu.
+    pub process_right_clicks: bool,
     /// Which action deletes records in database-backed panes (stashes and the files/folders/apps history).
     /// When `Trash`, Trash removes the database record while Delete operates on the real path.
     /// When `Delete`, Delete removes the database record while Trash operates on the real path.
@@ -245,6 +257,9 @@ impl Default for InterfaceConfig {
             alt_accept: false,
             no_multi_print: false,
             always_paste: false,
+            lock_prompt_on_click: false,
+            double_click_interval_ms: 0,
+            process_right_clicks: false,
             advance_command: Preset::Edit.to_command_string(When::Auto, false),
             allow_nav_in_app: false,
             cwd_prompt: "{=} ".into(),

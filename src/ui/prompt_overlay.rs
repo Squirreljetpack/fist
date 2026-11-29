@@ -97,10 +97,6 @@ impl PromptOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for PromptOverlay {
-    fn allow_mouse(&self) -> Option<bool> {
-        Some(true)
-    }
-
     fn on_disable(&mut self) {
         self.input.inner.clear();
     }

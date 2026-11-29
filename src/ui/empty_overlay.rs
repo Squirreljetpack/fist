@@ -39,10 +39,6 @@ impl EmptyOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for EmptyOverlay {
-    fn allow_mouse(&self) -> Option<bool> {
-        Some(true)
-    }
-
     fn handle_input(
         &mut self,
         _c: char,

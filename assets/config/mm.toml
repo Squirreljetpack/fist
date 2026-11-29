@@ -188,6 +188,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 "alt-i" = "LFPreview(Info)"
 "alt-shift-i" = "LFPreview(Display)"
 # "alt-h" = "Help"
+"f1" = "Help"
 # "alt-shift-/" = "LFPreview(Display)"
 
 # This one acts on the parent directory if a file is selected.

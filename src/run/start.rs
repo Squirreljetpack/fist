@@ -25,6 +25,7 @@ use crate::{
     mount::{self, MountState},
     run::{
         action::{fsaction_aliaser, fsaction_handler},
+        click,
         item::PathItem,
         mm_config::{MATCHER_CONFIG, MMConfig},
         pane::FsPane,
@@ -162,9 +163,10 @@ fn make_mm(
             GLOBAL::send_action(crate::run::FsAction::ReloadMenu);
         }
     });
-    mm.register_event_handler(Event::ResultsScrolled | Event::ResultsClicked, |_, _| {
+    mm.register_event_handler(Event::ResultsScrolled, |_, _| {
         TOAST::clear_sustained();
     });
+    mm.register_event_handler(Event::Clicked, |state, _| click::click_handler(state));
 
     mm
 }

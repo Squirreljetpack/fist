@@ -1,4 +1,5 @@
 pub(crate) mod binds;
+pub(crate) mod click;
 mod previewer;
 pub mod query_prompt;
 pub(crate) mod register;

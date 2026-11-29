@@ -43,6 +43,19 @@ prompt = "⏏ > "
 # error = { fg = "Red" }
 ### SETTINGS ###
 #
+[interface]
+# Lock the prompt onto the pane's cwd when the query bar is clicked.
+lock_prompt_on_click = true
+
+# Milliseconds within which a second click on the same results row advances
+# into it (enters a directory or runs the advance command on a file), and
+# within which a second click on the query bar leaves the prompt.
+# Set to 0 to disable double clicks.
+double_click_interval_ms = 300
+
+# Toggle the clicked row's selection on a right click; also open its action menu on a double right click.
+process_right_clicks = true
+
 [notify]
 
 [misc]

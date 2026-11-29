@@ -136,7 +136,7 @@ cargo build --release
 - `alt-space`: JumpOrAccept(prompt)
 - `ctrl-space`, `alt-hyphen`: toggle prompt lock
 
-Pressing `alt-h` within the app displays your available binds as part of the help.
+Pressing `alt-h` or `F1` within the app displays your available binds as part of the help.
 
 ### Configuration
 

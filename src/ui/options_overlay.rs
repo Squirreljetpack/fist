@@ -572,10 +572,6 @@ impl OptionsOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
-    fn allow_mouse(&self) -> Option<bool> {
-        Some(true)
-    }
-
     fn handle_input(
         &mut self,
         c: char,
