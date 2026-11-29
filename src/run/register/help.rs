@@ -142,6 +142,8 @@ pub(super) fn register_help_handler(
         let Some(mode) = ExecutionMode::from_discriminant_for_help(payload) else {
             return;
         };
+        // the pager draws fullscreen, so tables may use the whole terminal
+        let width = state.ui.full_area().width;
         if mode == ExecutionMode::Help {
             state.discriminant_payload = None;
             state.clear_interrupt();
@@ -155,7 +157,7 @@ pub(super) fn register_help_handler(
                 ))
             };
             let out = if STACK::with_current(|p| matches!(p, FsPane::Mounts { .. })) {
-                let doc = mounts_extra_help(&loaded_binds);
+                let doc = mounts_extra_help(&loaded_binds, width);
                 let mut text = Text::from(
                     doc.lines()
                         .map(|line| Line::from(line.to_string()))
@@ -188,7 +190,7 @@ pub(super) fn register_help_handler(
         state.discriminant_payload = None;
         state.clear_interrupt();
 
-        let mut page = fill_bind_column(document.contents(), &binds.load());
+        let mut page = fill_bind_column(document.contents(), &binds.load(), width);
         if document == OverlayHelp::Menu {
             let actions = STORE::take::<MenuActionHelp>()
                 .map(|help| help.0)
@@ -261,8 +263,11 @@ fn pane_extra_help(binds: &ResolvedBindMap<FsAction>) -> Option<String> {
     })
 }
 
-fn mounts_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
-    let page = fill_bind_column(include_str!("../../../assets/help/mount.txt"), binds);
+fn mounts_extra_help(
+    binds: &ResolvedBindMap<FsAction>,
+    width: u16,
+) -> String {
+    let page = fill_bind_column(include_str!("../../../assets/help/mount.txt"), binds, width);
     color_mount_markers(&page)
 }
 
@@ -345,17 +350,18 @@ fn keys_or_unbound(
 }
 
 /// Fill markdown table bind cells in `doc` from resolved triggers for each
-/// action. Unbound actions keep an empty bind cell.
+/// action. Unbound actions keep an empty bind cell. Tables wrap to `width`.
 fn fill_bind_column(
     doc: &str,
     binds: &ResolvedBindMap<crate::run::FsAction>,
+    width: u16,
 ) -> String {
     let mut out = String::with_capacity(doc.len());
     let mut table: Option<Vec<Vec<String>>> = None;
 
     let flush = |table: &mut Option<Vec<Vec<String>>>, out: &mut String| {
         if let Some(rows) = table.take() {
-            out.push_str(&render_table(rows, binds));
+            out.push_str(&render_table(rows, binds, width));
             out.push('\n');
         }
     };
@@ -400,6 +406,7 @@ fn markdown_row(line: &str) -> Option<Vec<String>> {
 fn render_table(
     rows: Vec<Vec<String>>,
     binds: &ResolvedBindMap<crate::run::FsAction>,
+    width: u16,
 ) -> String {
     let mut rows = rows.into_iter();
     let Some(header) = rows.next() else {
@@ -409,6 +416,9 @@ fn render_table(
     let mut table = Table::new();
     table.load_style(UTF8_FULL);
     table.set_content_arrangement(ContentArrangement::Dynamic);
+    // `Dynamic` only wraps against a width, and it would otherwise read that
+    // from stdout, which is a pipe under the shell widgets (`$(fs ...)`).
+    table.set_width(width);
     table.set_header(Row::from(header));
 
     for mut cells in rows {
