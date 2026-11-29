@@ -1,4 +1,4 @@
-use cba::{_dbg, bo::load_type_or_default};
+use cba::bo::load_type_or_default;
 use matchmaker::{
     binds::{BindMap, BindMapExt, ResolvedBindMap},
     collections::HiddenColumns,
@@ -206,7 +206,6 @@ pub fn get_mm_cfg(
         mm_cfg.item_options.frame = Ok(full)
     }
 
-    _dbg!(&mm_cfg);
     log::debug!("Final: {mm_cfg:?}");
 
     mm_cfg

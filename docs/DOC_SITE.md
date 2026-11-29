@@ -4,7 +4,7 @@ Project guide for `fist-docs`: sidebar grouping, terminology, sources of truth, 
 
 Sidebar grouping:
 
-- Getting started: `index`, `getting-started`
+- Getting started: `index`, `getting-started`, `actions`
 - Panes: `panes`, `navigation-in-depth`, `find-pane`, `search-pane`,
   `history-database`, `stash-panes`, `custom-pane`, `app`, `visibility`,
   `sorting` (plus `mount-pane` once complete)
@@ -48,6 +48,7 @@ Naming rule: `f:st` in prose wherever it is a word; fall back to `fist` only whe
 | ------------------- | ------------------------------------------------------------------------------------------ |
 | `config.toml`       | `src/config/mod.rs`, `panes.rs`, `styles.rs`, `ui.rs`, `src/db/zoxide.rs`                  |
 | `mm.toml`           | `src/run/mm_config.rs`, `assets/config/mm.toml`                                            |
+| actions             | `src/run/action.rs`, `src/run/binds.rs`, `src/run/pane.rs`, `src/run/reload.rs`            |
 | lessfilter          | `src/lessfilter/config.rs`, `assets/config/lessfilter.toml`                                |
 | lua                 | `src/lua/`, `assets/plugins/*.md`                                                          |
 | menu actions        | `src/menu/`, `src/ui/menu_overlay/`, `assets/config/actions.toml`, `assets/actions/*.toml` |

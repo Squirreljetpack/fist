@@ -6,7 +6,7 @@ use std::{
 };
 
 use cba::{
-    _dbg, _ibog,
+    _ibog,
     bait::{OptionExt, ResultExt},
     bo::{load_type_or_default, write_str},
     bog::{self, BogOkExt},
@@ -110,7 +110,7 @@ async fn async_main() {
         command_log_path(&cli, &cfg).as_deref(),
     );
 
-    _dbg!(&cfg);
+    log::debug!("{cfg:?}");
     match handle_subcommand(cli, cfg).await {
         Ok(()) => (),
         Err(CliError::Handled) => exit(1),
