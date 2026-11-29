@@ -1,4 +1,4 @@
-//! The per-row item options sub-view.
+//! The per-row item options sub-overlay.
 //!
 //! Owned by [`QueueOverlay`](crate::ui::queue_overlay::QueueOverlay) and
 //! opened from a shared queue row (`ShowMenu`, ctrl-e), it edits that row's
@@ -14,7 +14,7 @@ use crate::{
     run::{
         action::FsAction,
         queue::{
-            QUEUE, QueueView,
+            QUEUE, QueueScope,
             options::{OptionSpec, specs_for},
         },
         state::TOAST,
@@ -107,7 +107,7 @@ pub struct ItemOptionsOverlay {
     offset: usize,
     /// Inline editor for the focused text option.
     editing: Option<InputWidget>,
-    target: Option<(QueueView, usize)>,
+    target: Option<(QueueScope, usize)>,
 }
 
 impl ItemOptionsOverlay {
@@ -127,22 +127,22 @@ impl ItemOptionsOverlay {
         self.target.is_some()
     }
 
-    /// Open the item options for `(view, row)`, resetting cursor and scroll.
-    /// Returns `false`, leaving the sub-view closed, when the row has no
+    /// Open the item options for `(scope, row)`, resetting cursor and scroll.
+    /// Returns `false`, leaving the sub-overlay closed, when the row has no
     /// options.
     pub fn open(
         &mut self,
-        view: QueueView,
+        scope: QueueScope,
         row: usize,
     ) -> bool {
-        self.target = Some((view, row));
+        self.target = Some((scope, row));
         self.cursor = 0;
         self.offset = 0;
         self.reload();
         self.is_active()
     }
 
-    /// Close the sub-view and discard any active inline edit.
+    /// Close the sub-overlay and discard any active inline edit.
     pub fn close(&mut self) {
         self.target = None;
         self.specs.clear();
@@ -160,14 +160,14 @@ impl ItemOptionsOverlay {
     pub fn reload(&mut self) {
         if self
             .target
-            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+            .is_some_and(|(scope, row)| !QUEUE::scope_row_editable(scope, row))
         {
             self.close();
             return;
         }
         let specs = self
             .target
-            .and_then(|(view, row)| QUEUE::view_kind(view, row))
+            .and_then(|(scope, row)| QUEUE::scope_kind(scope, row))
             .map(|kind| specs_for(&kind))
             .unwrap_or_default();
         if specs.is_empty() {
@@ -176,7 +176,7 @@ impl ItemOptionsOverlay {
         }
         let overrides = self
             .target
-            .and_then(|(view, row)| QUEUE::view_options(view, row))
+            .and_then(|(scope, row)| QUEUE::scope_options(scope, row))
             .unwrap_or_default();
         self.values = specs
             .iter()
@@ -217,9 +217,9 @@ impl ItemOptionsOverlay {
             None => choices.len() - 1,
         };
         let value = choices[next].clone();
-        if let Some((view, row)) = self.target
+        if let Some((scope, row)) = self.target
             && !QUEUE::set_option(
-                view,
+                scope,
                 row,
                 spec.key(),
                 (value != spec.default).then_some(value.clone()),
@@ -240,7 +240,7 @@ impl ItemOptionsOverlay {
     ) {
         if self
             .target
-            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+            .is_some_and(|(scope, row)| !QUEUE::scope_row_editable(scope, row))
         {
             self.close();
             TOAST::push_skipped();
@@ -262,9 +262,9 @@ impl ItemOptionsOverlay {
             return;
         };
         let value = input.value();
-        if let Some((view, row)) = self.target
+        if let Some((scope, row)) = self.target
             && !QUEUE::set_option(
-                view,
+                scope,
                 row,
                 spec.key(),
                 (!value.is_empty()).then_some(value.clone()),
@@ -287,7 +287,7 @@ impl ItemOptionsOverlay {
         }
         if self
             .target
-            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+            .is_some_and(|(scope, row)| !QUEUE::scope_row_editable(scope, row))
         {
             self.close();
             TOAST::push_skipped();
@@ -325,7 +325,7 @@ impl ItemOptionsOverlay {
         }
         if self
             .target
-            .is_some_and(|(view, row)| !QUEUE::view_row_editable(view, row))
+            .is_some_and(|(scope, row)| !QUEUE::scope_row_editable(scope, row))
         {
             self.close();
             TOAST::push_skipped();
@@ -567,14 +567,14 @@ mod tests {
         };
 
         let mut overlay = ItemOptionsOverlay::new(test_config());
-        overlay.open(QueueView::Shared, row);
+        overlay.open(QueueScope::Shared, row);
         assert!(overlay.is_active());
         assert_eq!(overlay.values, vec!["balanced", "", ""]);
 
         // cycle forward via ForwardChar (what overlays receive for Advance) -> "thorough"
         overlay.handle_action(&Action::ForwardChar);
         assert_eq!(
-            QUEUE::view_options(QueueView::Shared, row)
+            QUEUE::scope_options(QueueScope::Shared, row)
                 .unwrap()
                 .get("mode")
                 .map(String::as_str),
@@ -584,7 +584,7 @@ mod tests {
         // cycle backward via BackwardChar (what overlays receive for Parent) -> back to "balanced"
         overlay.handle_action(&Action::BackwardChar);
         assert!(
-            QUEUE::view_options(QueueView::Shared, row)
+            QUEUE::scope_options(QueueScope::Shared, row)
                 .unwrap()
                 .get("mode")
                 .is_none()
@@ -596,7 +596,7 @@ mod tests {
         overlay.handle_input('i');
         overlay.handle_action(&Action::Accept);
         assert_eq!(
-            QUEUE::view_options(QueueView::Shared, row)
+            QUEUE::scope_options(QueueScope::Shared, row)
                 .unwrap()
                 .get("tag")
                 .map(String::as_str),

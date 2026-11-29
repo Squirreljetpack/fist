@@ -8,7 +8,7 @@ use crate::{
         action::FsAction,
         item::PathItem,
         queue::{
-            QUEUE, QUEUE_STATE, QueueItem, QueueItemState, QueueItemStatus, QueueState, QueueView,
+            QUEUE, QUEUE_STATE, QueueItem, QueueItemState, QueueItemStatus, QueueScope, QueueState,
         },
         state::{GLOBAL, STACK, TOAST, ToastStyle},
     },
@@ -119,7 +119,7 @@ pub struct TableSelection {
     /// Transient kind filter for the shared queue: `None` shows every kind.
     pub kind_filter: Option<String>,
 
-    pub view: QueueView,
+    pub scope: QueueScope,
     pub path_to_cols: [usize; 2],
     pub available_w: u16,
     pub initial_widths: Vec<u16>,
@@ -128,15 +128,15 @@ pub struct TableSelection {
 }
 
 impl TableSelection {
-    pub fn new(view: QueueView) -> Self {
-        let path_to_cols = match view {
-            QueueView::Shared => [1, 2],
-            QueueView::Apps => [0, 0],
+    pub fn new(scope: QueueScope) -> Self {
+        let path_to_cols = match scope {
+            QueueScope::Shared => [1, 2],
+            QueueScope::Apps => [0, 0],
         };
         Self {
             state: TableState::new(),
             selected: BTreeSet::new(),
-            view,
+            scope,
             editing: None,
             kind_filter: None,
             path_to_cols,
@@ -237,7 +237,7 @@ impl TableSelection {
         if i >= vlen {
             return None;
         }
-        Some(if self.view == QueueView::Shared {
+        Some(if self.scope == QueueScope::Shared {
             visible[i]
         } else {
             i
@@ -250,7 +250,7 @@ impl TableSelection {
         &mut self,
         row: usize,
     ) {
-        if let Some((src, _)) = QUEUE::view_get(self.view, row)
+        if let Some((src, _)) = QUEUE::scope_get(self.scope, row)
             && let [p] = src.as_slice()
         {
             let mut input = InputWidget::new(InputWidgetConfig::default());
@@ -266,7 +266,7 @@ impl TableSelection {
         &mut self,
         row: usize,
     ) {
-        if let Some((_, d)) = QUEUE::view_get(self.view, row) {
+        if let Some((_, d)) = QUEUE::scope_get(self.scope, row) {
             let mut input = InputWidget::new(InputWidgetConfig::default());
             input.set_value(d.to_string_lossy().into_owned());
             let col = self.path_to_cols[1];
@@ -279,14 +279,14 @@ impl TableSelection {
         &mut self,
         action: &Action<FsAction>,
     ) -> OverlayEffect {
-        let len = QUEUE::view_len(self.view);
+        let len = QUEUE::scope_len(self.scope);
         if len == 0 {
             return OverlayEffect::Disable;
         }
 
         // the shared queue maps visible (filtered) rows onto underlying
         // shared indices; the app view has no filter
-        let visible = if self.view == QueueView::Shared {
+        let visible = if self.scope == QueueScope::Shared {
             let state = QUEUE_STATE.lock().unwrap();
             state.visible_indices(self.kind_filter.as_deref())
         } else {
@@ -301,14 +301,14 @@ impl TableSelection {
                     if *col == self.path_to_cols[0] {
                         let path = AbsPath::new_unchecked(std::path::PathBuf::from(value));
                         if std::fs::symlink_metadata(&path).is_ok() {
-                            QUEUE::view_update(self.view, *row, Some(path), None);
+                            QUEUE::scope_update(self.scope, *row, Some(path), None);
                             self.editing = None;
                         } else {
                             TOAST::notice(ToastStyle::Error, "Path does not exist");
                         }
                     } else {
                         // destination was updated
-                        QUEUE::view_update(self.view, *row, None, Some(value.into()));
+                        QUEUE::scope_update(self.scope, *row, None, Some(value.into()));
                         self.editing = None;
                     }
                 } else {
@@ -323,9 +323,9 @@ impl TableSelection {
             return OverlayEffect::None;
         }
 
-        // kind filter cycling (shared view only): Undo/Redo move through the
+        // kind filter cycling (shared scope only): Undo/Redo move through the
         // filter values with wrapping
-        if self.view == QueueView::Shared {
+        if self.scope == QueueScope::Shared {
             match action {
                 Action::Custom(FsAction::Undo) => {
                     self.cycle_filter(-1);
@@ -378,12 +378,12 @@ impl TableSelection {
                 if let Some(i) = self.state.selected()
                     && i > 0
                 {
-                    let (under_i, under_j) = if self.view == QueueView::Shared {
+                    let (under_i, under_j) = if self.scope == QueueScope::Shared {
                         (visible[i], visible[i - 1])
                     } else {
                         (i, i - 1)
                     };
-                    QUEUE::view_swap(self.view, under_i, under_j);
+                    QUEUE::scope_swap(self.scope, under_i, under_j);
                     self.state.select(Some(i - 1));
                 }
             }
@@ -391,12 +391,12 @@ impl TableSelection {
                 if let Some(i) = self.state.selected()
                     && i + 1 < vlen
                 {
-                    let (under_i, under_j) = if self.view == QueueView::Shared {
+                    let (under_i, under_j) = if self.scope == QueueScope::Shared {
                         (visible[i], visible[i + 1])
                     } else {
                         (i, i + 1)
                     };
-                    QUEUE::view_swap(self.view, under_i, under_j);
+                    QUEUE::scope_swap(self.scope, under_i, under_j);
                     self.state.select(Some(i + 1));
                 }
             }
@@ -404,11 +404,11 @@ impl TableSelection {
                 if let Some(i) = self.state.selected()
                     && i < vlen
                 {
-                    QUEUE::cancel_or_remove(self.view, visible[i]);
+                    QUEUE::cancel_or_remove(self.scope, visible[i]);
                 }
             }
             Action::Accept => {
-                if self.view == QueueView::Shared {
+                if self.scope == QueueScope::Shared {
                     let nav_cwd = STACK::nav_cwd();
                     if !self.selected.is_empty() {
                         let indices: Vec<usize> = self
@@ -428,31 +428,31 @@ impl TableSelection {
                     self.selected.clear();
                 }
             }
-            Action::Custom(FsAction::ShowMenu) if self.view == QueueView::Apps => {
+            Action::Custom(FsAction::ShowMenu) if self.scope == QueueScope::Apps => {
                 let Some(row) = self.selected_underlying(&visible, vlen) else {
                     return OverlayEffect::None;
                 };
-                if !QUEUE::view_row_editable(self.view, row) {
+                if !QUEUE::scope_row_editable(self.scope, row) {
                     TOAST::push_skipped();
                     return OverlayEffect::None;
                 }
                 self.begin_source_edit(row);
             }
-            Action::Custom(FsAction::Rename) if self.view == QueueView::Shared => {
+            Action::Custom(FsAction::Rename) if self.scope == QueueScope::Shared => {
                 let Some(row) = self.selected_underlying(&visible, vlen) else {
                     return OverlayEffect::None;
                 };
-                if !QUEUE::view_row_editable(self.view, row) {
+                if !QUEUE::scope_row_editable(self.scope, row) {
                     TOAST::push_skipped();
                     return OverlayEffect::None;
                 }
                 self.begin_source_edit(row);
             }
-            Action::Custom(FsAction::Search) if self.view == QueueView::Shared => {
+            Action::Custom(FsAction::Search) if self.scope == QueueScope::Shared => {
                 let Some(row) = self.selected_underlying(&visible, vlen) else {
                     return OverlayEffect::None;
                 };
-                if !QUEUE::view_row_editable(self.view, row) {
+                if !QUEUE::scope_row_editable(self.scope, row) {
                     TOAST::push_skipped();
                     return OverlayEffect::None;
                 }
@@ -488,7 +488,7 @@ impl TableSelection {
         queue_state: Option<&QueueState>,
     ) {
         if let Some((row, col, _)) = self.editing {
-            let vpos = if self.view == QueueView::Shared {
+            let vpos = if self.scope == QueueScope::Shared {
                 if let Some(state) = queue_state {
                     state.visible_position_of(self.kind_filter.as_deref(), row)
                 } else {
@@ -552,7 +552,7 @@ impl QueueOverlay {
         item_options: ItemOptionsConfig,
     ) -> Self {
         Self {
-            state: TableSelection::new(QueueView::Shared),
+            state: TableSelection::new(QueueScope::Shared),
             config,
             item_options: ItemOptionsOverlay::new(item_options),
             suspending: false,
@@ -667,7 +667,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
         _area: &Rect,
         _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) {
-        // keep the queue view live: force the ticker to run while it is open
+        // keep the queue overlay live: force the ticker to run while it is open
         GLOBAL::send_bind(BindDirective::OverrideTickrate(Some(OVERLAY_TICK_RATE)));
         if std::mem::take(&mut self.suspending) {
             if self.item_options.is_active() {
@@ -760,14 +760,14 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
             let Some(row) = self.state.selected_underlying(&visible, visible.len()) else {
                 return OverlayEffect::None;
             };
-            if !QUEUE::view_row_editable(QueueView::Shared, row) {
+            if !QUEUE::scope_row_editable(QueueScope::Shared, row) {
                 TOAST::push_skipped();
                 return OverlayEffect::None;
             }
-            let Some(kind) = QUEUE::view_kind(QueueView::Shared, row) else {
+            let Some(kind) = QUEUE::scope_kind(QueueScope::Shared, row) else {
                 return OverlayEffect::None;
             };
-            if !self.item_options.open(QueueView::Shared, row) {
+            if !self.item_options.open(QueueScope::Shared, row) {
                 TOAST::notice(ToastStyle::Error, format!("No options for {kind}"));
             }
             return OverlayEffect::None;
@@ -892,7 +892,7 @@ pub struct AppOverlay {
 impl AppOverlay {
     pub fn new(config: QueueConfig) -> Self {
         Self {
-            state: TableSelection::new(QueueView::Apps),
+            state: TableSelection::new(QueueScope::Apps),
             config,
             widths: Vec::new(),
             area: Rect::default(),
@@ -933,8 +933,7 @@ impl AppOverlay {
     }
 }
 
-/// The current app pane's pending files (the app view listing), or an
-/// empty list outside the app pane.
+/// The current app view's pending files, or an empty list outside it.
 fn app_pending() -> Vec<AbsPath> {
     STACK::with_current(|p| match p {
         FsPane::Apps { pending, .. } => pending.clone(),
@@ -1209,7 +1208,7 @@ mod tests {
 
     #[test]
     fn test_cycle_filter_resets_state() {
-        let mut table = TableSelection::new(QueueView::Shared);
+        let mut table = TableSelection::new(QueueScope::Shared);
         let state = sample_queue_state();
         table.selected.insert(1);
         table.editing = Some((1, 1, InputWidget::new(InputWidgetConfig::default())));

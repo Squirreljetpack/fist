@@ -1,8 +1,8 @@
 //! Queue state, types, and operations.
 //!
 //! Defines the core types ([`QueueItem`], [`QueueState`], [`QueueSelector`],
-//! [`QueueView`]) and the [`QUEUE`] namespace struct that exposes all queue
-//! operations: enqueueing, view CRUD, selector-based dispatch, and clearing.
+//! [`QueueScope`]) and the [`QUEUE`] namespace struct that exposes all queue
+//! operations: enqueueing, per-scope CRUD, selector-based dispatch, and clearing.
 //! The two module-level statics [`QUEUE_STATE`] and [`QUEUE_ACTION_HISTORY`]
 //! are the sole owners of live queue data.
 
@@ -238,9 +238,9 @@ pub static QUEUE_ACTION_HISTORY: Mutex<Vec<QueueItem>> = Mutex::new(Vec::new());
 pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 /// Which list an overlay operation targets: the shared items or the
-/// pending files of the current app pane (the app view).
+/// pending files of the current app view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QueueView {
+pub enum QueueScope {
     Shared,
     Apps,
 }
@@ -517,12 +517,12 @@ impl QUEUE {
         Some(index)
     }
 
-    // ------------- view ops --------------
+    // ------------- scope ops --------------
 
-    pub fn view_len(view: QueueView) -> usize {
-        match view {
-            QueueView::Shared => QUEUE_STATE.lock().unwrap().shared.len(),
-            QueueView::Apps => STACK::with_current(|p| match p {
+    pub fn scope_len(scope: QueueScope) -> usize {
+        match scope {
+            QueueScope::Shared => QUEUE_STATE.lock().unwrap().shared.len(),
+            QueueScope::Apps => STACK::with_current(|p| match p {
                 FsPane::Apps { pending, .. } => pending.len(),
                 _ => 0,
             }),
@@ -542,18 +542,18 @@ impl QUEUE {
     }
 
     /// `(src, destination)` for the entry at `index`; app entries have no destination.
-    pub fn view_get(
-        view: QueueView,
+    pub fn scope_get(
+        scope: QueueScope,
         index: usize,
     ) -> Option<(Vec<AbsPath>, OsString)> {
-        match view {
-            QueueView::Shared => QUEUE_STATE
+        match scope {
+            QueueScope::Shared => QUEUE_STATE
                 .lock()
                 .unwrap()
                 .shared
                 .get(index)
                 .map(|item| (item.src.clone(), item.data.clone())),
-            QueueView::Apps => STACK::with_current(|p| match p {
+            QueueScope::Apps => STACK::with_current(|p| match p {
                 FsPane::Apps { pending, .. } => pending
                     .get(index)
                     .cloned()
@@ -565,35 +565,35 @@ impl QUEUE {
 
     /// The kind of the shared row at `index`, used to pick its option specs.
     /// App rows carry no kind, so this is always `None` for the app view.
-    pub fn view_kind(
-        view: QueueView,
+    pub fn scope_kind(
+        scope: QueueScope,
         index: usize,
     ) -> Option<QueueKind> {
-        match view {
-            QueueView::Shared => QUEUE_STATE
+        match scope {
+            QueueScope::Shared => QUEUE_STATE
                 .lock()
                 .unwrap()
                 .shared
                 .get(index)
                 .map(|item| item.kind.clone()),
-            QueueView::Apps => None,
+            QueueScope::Apps => None,
         }
     }
 
     /// Snapshot of the row's option overrides, or `None` when the row does
-    /// not exist (or `view` is not the shared queue).
-    pub fn view_options(
-        view: QueueView,
+    /// not exist (or `scope` is not the shared queue).
+    pub fn scope_options(
+        scope: QueueScope,
         index: usize,
     ) -> Option<VecMap<String, String>> {
-        match view {
-            QueueView::Shared => QUEUE_STATE
+        match scope {
+            QueueScope::Shared => QUEUE_STATE
                 .lock()
                 .unwrap()
                 .shared
                 .get(index)
                 .map(|item| item.options.clone()),
-            QueueView::Apps => None,
+            QueueScope::Apps => None,
         }
     }
 
@@ -601,12 +601,12 @@ impl QUEUE {
     /// Returns `false` if the row does not exist, is not in the shared queue,
     /// or is already in progress.
     pub fn set_option(
-        view: QueueView,
+        scope: QueueScope,
         index: usize,
         key: &str,
         value: Option<String>,
     ) -> bool {
-        if let QueueView::Shared = view
+        if let QueueScope::Shared = scope
             && let Some(item) = QUEUE_STATE.lock().unwrap().shared.get_mut(index)
             && !item.status.state.is_started()
         {
@@ -626,30 +626,30 @@ impl QUEUE {
     /// Whether the entry at `index` may have its source or destination
     /// edited. Rows currently executing are excluded: engine tasks and
     /// extraction bookkeeping read those fields while the task runs.
-    pub fn view_row_editable(
-        view: QueueView,
+    pub fn scope_row_editable(
+        scope: QueueScope,
         index: usize,
     ) -> bool {
-        match view {
-            QueueView::Shared => QUEUE_STATE
+        match scope {
+            QueueScope::Shared => QUEUE_STATE
                 .lock()
                 .unwrap()
                 .shared
                 .get(index)
                 .is_some_and(|item| !item.status.state.is_started()),
-            QueueView::Apps => true,
+            QueueScope::Apps => true,
         }
     }
 
     /// Update the entry at `index`. App entries only take the path.
-    pub fn view_update(
-        view: QueueView,
+    pub fn scope_update(
+        scope: QueueScope,
         index: usize,
         path: Option<AbsPath>,
         to: Option<OsString>,
     ) {
-        match view {
-            QueueView::Shared => {
+        match scope {
+            QueueScope::Shared => {
                 let mut state = QUEUE_STATE.lock().unwrap();
                 if let Some(item) = state.shared.get_mut(index)
                     && !item.status.state.is_started()
@@ -662,7 +662,7 @@ impl QUEUE {
                     }
                 }
             }
-            QueueView::Apps => {
+            QueueScope::Apps => {
                 if let Some(p) = path {
                     STACK::with_current_mut(|pane| {
                         if let FsPane::Apps { pending, .. } = pane
@@ -676,14 +676,14 @@ impl QUEUE {
         }
     }
 
-    pub fn view_swap(
-        view: QueueView,
+    pub fn scope_swap(
+        scope: QueueScope,
         i: usize,
         j: usize,
     ) {
-        match view {
-            QueueView::Shared => QUEUE_STATE.lock().unwrap().shared.swap(i, j),
-            QueueView::Apps => STACK::with_current_mut(|pane| {
+        match scope {
+            QueueScope::Shared => QUEUE_STATE.lock().unwrap().shared.swap(i, j),
+            QueueScope::Apps => STACK::with_current_mut(|pane| {
                 if let FsPane::Apps { pending, .. } = pane
                     && i < pending.len()
                     && j < pending.len()
@@ -694,18 +694,18 @@ impl QUEUE {
         }
     }
 
-    pub fn view_remove(
-        view: QueueView,
+    pub fn scope_remove(
+        scope: QueueScope,
         index: usize,
     ) {
-        match view {
-            QueueView::Shared => {
+        match scope {
+            QueueScope::Shared => {
                 let mut state = QUEUE_STATE.lock().unwrap();
                 if index < state.shared.len() {
                     state.shared.remove(index);
                 }
             }
-            QueueView::Apps => STACK::with_current_mut(|pane| {
+            QueueScope::Apps => STACK::with_current_mut(|pane| {
                 if let FsPane::Apps { pending, .. } = pane
                     && index < pending.len()
                 {
@@ -722,7 +722,7 @@ impl QUEUE {
     /// in-flight engine task (lua menu actions) cannot be canceled and only
     /// report failure as a toast. Rows that already stopped are removed.
     pub fn cancel_or_remove(
-        view: QueueView,
+        scope: QueueScope,
         index: usize,
     ) {
         let snapshot = {
@@ -736,13 +736,13 @@ impl QUEUE {
                 )
             })
         };
-        match (view, snapshot) {
-            (QueueView::Apps, _) => Self::view_remove(view, index),
-            (QueueView::Shared, None) => {}
-            (QueueView::Shared, Some((QueueItemState::Started, _, _, Some(id)))) => {
+        match (scope, snapshot) {
+            (QueueScope::Apps, _) => Self::scope_remove(scope, index),
+            (QueueScope::Shared, None) => {}
+            (QueueScope::Shared, Some((QueueItemState::Started, _, _, Some(id)))) => {
                 scheduler().cancel(id);
             }
-            (QueueView::Shared, Some((QueueItemState::Started, kind, display, None))) => {
+            (QueueScope::Shared, Some((QueueItemState::Started, kind, display, None))) => {
                 log::warn!("cannot cancel running {kind} task: {display}");
                 TOAST::push(
                     ToastStyle::Error,
@@ -750,7 +750,7 @@ impl QUEUE {
                     [Span::raw(format!("{kind}: {display}"))],
                 );
             }
-            (QueueView::Shared, Some(_)) => Self::view_remove(QueueView::Shared, index),
+            (QueueScope::Shared, Some(_)) => Self::scope_remove(QueueScope::Shared, index),
         }
     }
 
