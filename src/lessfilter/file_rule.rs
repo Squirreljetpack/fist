@@ -9,7 +9,7 @@ use fist_types::{categories::FileCategory, filetypes::FileType};
 use crate::{
     abspath::AbsPath,
     lessfilter::{
-        Categories, LessfilterSettings, MimeString,
+        Categories, InferMode, LessfilterSettings, MimeString,
         mime_helpers::{Myme, detect_encoding, is_native},
         rule_matcher::{DefaultScore, Score, Test},
     },
@@ -93,43 +93,55 @@ pub enum OverloadedFileType {
 #[derive(Debug)]
 pub struct FileData<'a> {
     pub path: AbsPath,
-    pub children: OnceLock<Vec<OsString>>,
-    pub mime: Myme,
-    /// [read, write, execute]
-    pub permissions: [bool; 3],
-    pub ft: FileType,
+    infer: InferMode,
     pub categories: &'a Categories,
+    ft: OnceLock<FileType>,
+    mime: OnceLock<Myme>,
+    permissions: OnceLock<[bool; 3]>,
+    children: OnceLock<Vec<OsString>>,
+    is_text: OnceLock<bool>,
+    in_git: OnceLock<bool>,
 }
 
 impl<'a> FileData<'a> {
-    #[allow(clippy::collapsible_if)]
     pub fn new(
         path: AbsPath,
         settings: &LessfilterSettings,
         categories: &'a Categories,
     ) -> Self {
-        // 1. Permissions (Read, Write, Execute)
-        let permissions = permissions(&path);
-        let ft = FileType::get(&path);
-
-        // 2. Mime Detection
-        let mime = if matches!(
-            ft,
-            FileType::File | FileType::Directory | FileType::Executable | FileType::Symlink
-        ) {
-            Myme::from_path(&path, settings.infer)
-        } else {
-            Myme::default()
-        };
-
         Self {
             path,
-            children: OnceLock::new(),
-            mime,
-            ft,
-            permissions,
+            infer: settings.infer,
             categories,
+            ft: OnceLock::new(),
+            mime: OnceLock::new(),
+            permissions: OnceLock::new(),
+            children: OnceLock::new(),
+            is_text: OnceLock::new(),
+            in_git: OnceLock::new(),
         }
+    }
+
+    pub fn ft(&self) -> FileType {
+        *self.ft.get_or_init(|| FileType::get(&self.path))
+    }
+
+    pub fn mime(&self) -> &Myme {
+        self.mime.get_or_init(|| {
+            if matches!(
+                self.ft(),
+                FileType::File | FileType::Directory | FileType::Executable | FileType::Symlink
+            ) {
+                Myme::from_path(&self.path, self.infer)
+            } else {
+                Myme::default()
+            }
+        })
+    }
+
+    /// `[read, write, execute]`
+    pub fn permissions(&self) -> [bool; 3] {
+        *self.permissions.get_or_init(|| permissions(&self.path))
     }
 
     /// for [`FileRuleKind::Child`]
@@ -147,6 +159,39 @@ impl<'a> FileData<'a> {
                     .unwrap_or_default()
             })
             .as_slice()
+    }
+
+    fn is_text(&self) -> bool {
+        *self.is_text.get_or_init(|| {
+            self.mime().kind.as_ref().is_some_and(|x| x.is_text())
+                || detect_encoding(&self.path)
+                    .as_deref()
+                    .is_some_and(is_native)
+        })
+    }
+
+    fn in_git(&self) -> bool {
+        *self.in_git.get_or_init(|| {
+            // `git -C` chdirs, so directories are checked as-is and files
+            // via their parent. The exit status alone is not enough: a
+            // `.git` entry prints `false` with exit 0.
+            let dir = if self.path.is_dir() {
+                self.path.as_path()
+            } else {
+                self.path.parent().unwrap_or(&self.path)
+            };
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(["rev-parse", "--is-inside-work-tree"])
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .output()
+                .ok()
+                .is_some_and(|out| {
+                    out.status.success() && String::from_utf8_lossy(&out.stdout).trim() == "true"
+                })
+        })
     }
 }
 
@@ -170,7 +215,7 @@ impl Test<Path> for FileRule {
             }
 
             FileRuleKind::Mime(mime_) => {
-                if let Some(mime) = &data.mime.mime {
+                if let Some(mime) = &data.mime().mime {
                     mime_.matches_type(mime.type_().as_str())
                         && mime_.matches_subtype(mime.subtype().as_str())
                 } else {
@@ -179,13 +224,14 @@ impl Test<Path> for FileRule {
             }
 
             FileRuleKind::Cat(s) => {
+                let data_mime = data.mime();
                 if let Ok(kind) = s.parse::<FileCategory>() {
-                    return data.mime.kind == Some(kind);
+                    return data_mime.kind == Some(kind);
                 };
 
                 let Myme {
                     mime: Some(mime), ..
-                } = &data.mime
+                } = data_mime
                 else {
                     return false;
                 };
@@ -204,11 +250,8 @@ impl Test<Path> for FileRule {
                 .any(|child| matcher.is_match(child)),
 
             FileRuleKind::FileType(ft) => match ft {
-                OverloadedFileType::Ft(ft) => ft == &data.ft,
-                OverloadedFileType::Text => {
-                    data.mime.kind.as_ref().is_some_and(|x| x.is_text())
-                        || detect_encoding(item).as_deref().is_some_and(is_native)
-                } // this computed for each test instead of being cached
+                OverloadedFileType::Ft(ft) => *ft == data.ft(),
+                OverloadedFileType::Text => data.is_text(),
             },
 
             FileRuleKind::Application => is_application_path(item),
@@ -217,28 +260,7 @@ impl Test<Path> for FileRule {
 
             FileRuleKind::Any => true,
 
-            FileRuleKind::Git => {
-                // `git -C` chdirs, so directories are checked as-is and files
-                // via their parent. The exit status alone is not enough: a
-                // `.git` entry prints `false` with exit 0.
-                let dir = if item.is_dir() {
-                    item
-                } else {
-                    item.parent().unwrap_or(item)
-                };
-                std::process::Command::new("git")
-                    .arg("-C")
-                    .arg(dir)
-                    .args(["rev-parse", "--is-inside-work-tree"])
-                    .stdout(std::process::Stdio::piped())
-                    .stderr(std::process::Stdio::null())
-                    .output()
-                    .ok()
-                    .is_some_and(|out| {
-                        out.status.success()
-                            && String::from_utf8_lossy(&out.stdout).trim() == "true"
-                    })
-            }
+            FileRuleKind::Git => data.in_git(),
         };
         if ok {
             log::trace!("{self:?} passed")

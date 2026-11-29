@@ -31,29 +31,27 @@ impl Myme {
             };
         }
 
-        #[cfg(feature = "infer")]
-        let maybe_type = infer::get_from_path(path).ok().flatten();
-        #[cfg(feature = "file-format")]
-        let maybe_format = file_format::FileFormat::from_file(path).ok();
-
-        // easier with https://github.com/rust-lang/rust/issues/51114
         let (mime, kind) = match infer_mode {
             #[cfg(feature = "file-format")]
-            InferMode::FileFormat if maybe_format.is_some() => {
-                let format = maybe_format.unwrap();
-                (
-                    format.media_type().parse().ok(),
-                    Some(FileCategory::from_fileformat(format)),
-                )
+            InferMode::FileFormat => {
+                if let Ok(format) = file_format::FileFormat::from_file(path) {
+                    (
+                        format.media_type().parse().ok(),
+                        Some(FileCategory::from_fileformat(format)),
+                    )
+                } else {
+                    (mime_guess::from_path(path).first(), None)
+                }
             }
             #[cfg(feature = "infer")]
-            InferMode::Infer if maybe_type.is_some() => {
-                (maybe_type.unwrap().mime_type().parse().ok(), None)
+            InferMode::Infer => {
+                if let Ok(Some(t)) = infer::get_from_path(path) {
+                    (t.mime_type().parse().ok(), None)
+                } else {
+                    (mime_guess::from_path(path).first(), None)
+                }
             }
-            _ => {
-                let guess = mime_guess::from_path(path);
-                (guess.first(), None)
-            }
+            _ => (mime_guess::from_path(path).first(), None),
         };
 
         Myme { mime, kind }

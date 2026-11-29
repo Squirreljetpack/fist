@@ -304,8 +304,9 @@ fn mime_detection_by_extension_and_magic() {
             &cfg.settings,
             &cfg.categories,
         )
+        .mime()
         .mime
-        .mime
+        .as_ref()
         .map(|m| m.type_().as_str().to_string())
     };
 
@@ -348,8 +349,9 @@ fn fileformat_mode_detects_content_categories() {
             &cfg.settings,
             &cfg.categories,
         )
-        .mime
+        .mime()
         .kind
+        .clone()
     };
 
     let png = dir.path().join("photo.png");

@@ -333,24 +333,24 @@ fn run_diagnose(
         let apath = AbsPath::new(path.clone());
         let data = FileData::new(apath.clone(), &cfg.settings, &cfg.categories);
 
+        let mime = data.mime();
+        let perms = data.permissions();
         prints!(
             format!("{}", path.display());
             format!(
                 "  mime: {}  kind: {}  filetype: {}  perms: {}{}{}",
-                data.mime
-                    .mime
+                mime.mime
                     .as_ref()
                     .map(|m| m.to_string())
                     .unwrap_or_default(),
-                data.mime
-                    .kind
+                mime.kind
                     .as_ref()
                     .map(|k| k.to_string())
                     .unwrap_or_default(),
-                data.ft,
-                if data.permissions[0] { 'r' } else { '-' },
-                if data.permissions[1] { 'w' } else { '-' },
-                if data.permissions[2] { 'x' } else { '-' },
+                data.ft(),
+                if perms[0] { 'r' } else { '-' },
+                if perms[1] { 'w' } else { '-' },
+                if perms[2] { 'x' } else { '-' },
             );
             format!("  preset: {preset}")
         );
