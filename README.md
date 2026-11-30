@@ -2,6 +2,9 @@
 
 F:st is a tactile file manager that runs in your terminal.
 
+> [!NOTE]
+> This intro was typed by a human — except for the emdashes, those were [copied from AI](https://share.gemini.google/wqqerTAOVAWV).
+
 ---
 
 <img src=".README.assets/splash.png" alt="Size-sorted file list filtered to images, with a photo preview" width="747" />
@@ -11,7 +14,7 @@ The filesystem is a gnarly, sprawling beast. Attempting to navigate it in the te
 The problem lies mostly with its strengths: scale and versatility. The first makes it difficult to navigate, the second makes it awkward to manipulate — too few features and you can't do what you need to, too many and things get bloated.
 But the problem is maybe not an impossible one.
 
-F:st provides just one view, a single list of files, and polishes that view to the limit. The list can be the contents of a directory, or the results of a recursive search, a full text search, your recent files and folders, or other custom lists. Importantly, these searches run extremely efficiently, indexing your entire filesystem in seconds, after which the fuzzy filter[^typo] floats just the ones you were thinking of to the top. No matter where you need to be, *there you are* (in a couple of keystrokes)[^addendum].
+F:st provides just one view, a single list of files, and maximizes what can be done with it. The list can be the contents of a directory, or the results of a recursive search, a full text search, your recent files and folders, or other custom lists. Importantly, these searches run extremely efficiently, indexing your entire filesystem in seconds, after which the fuzzy filter[^typo] floats just the ones you were thinking of to the top. No matter where you need to be, *there you are* (in a couple of keystrokes)[^addendum].
 
 The second problem, which puts power and complexity at odds with each other, is really a problem of *strategy*. Most of the things we need from our files fall into a few broad categories: opening, previewing, editing, checking metadata[^metadata], as well as a few others. F:st provides a preconfigured [dispatcher](#lessfilter), so that you can do things without needing to think about *how* to do them. For example, the right arrow key steps into things: it enters directly into directories, archives and volumes, opens files in your editor and images in a viewer.
 
@@ -164,7 +167,7 @@ Once inside, you can navigate and re-enter from other views by pressing the `lef
 
 F:st binds `left`/`right` to actions to emulate a traditional file manager experience and to keep all the (most useful) navigation keys together. Unfortunately, because the prompt is also available for typing, the `ForwardChar`/`BackwardChar` actions end up bound to `shift-left`/`right`, and this can be a bit unexpected at first. To prevent accidents in query-reliant views like [`Find`](#find) or [`Search`](#search), the query bar locks when entering these views: indicated by a red underline. When the prompt is locked, the `left`/`right` and `shift-left`/`right` keys switch roles, so that `left`/`right` reverts to only moving the caret in your query. `ctrl+backspace` also returns to `DeleteWord` instead of `Trash`.
 
-The locked state can also be entered by *entering the prompt* -- pressing up at the first result, (or down at the last with `results.cycle`). Note that `in_prompt` ⇒ `locked_prompt`: in this state, the prompt displays your current directory, and all actions apply to that instead. To exit the prompt, just press up or down again. To toggle *the locked state*, press `ctrl-space` or `alt-hyphen`[^prompt-lock] -- but this is not often necessary. `alt-space` jumps to the locked cwd and then accepts it.
+The locked state can also be entered by *entering the prompt* -- pressing up at the first result, (or down at the last with `results.cycle`). Note that `in_prompt` ⇒ `locked_prompt`: in this state, the prompt displays your current directory, and all actions apply to that instead. To exit the prompt, just press up or down again. To toggle *the locked state*, press `ctrl-space` or `alt-hyphen`[^prompt-lock] -- but this is not often necessary.
 
 [^prompt-lock]: necessarily, this will also drop you out of the prompt if you were in it
 
@@ -181,15 +184,6 @@ You can search through all files recursively by
 <img src=".README.assets/find-view.png" alt="Find view with a fuzzy query and a markdown preview" width="666" />
 
 This is the same as the **Nav** view before, only a different list.
-
-> [!NOTE]
->
-> f:st uses fd for this internally, and that search parameters can be passed through directly following `--`. However, it is not a strict wrapper and several differences in behavior in the command specification exist:
->
-> - The last positional argument is treated as the query instead of the first
-> - queries beginning with `.` auto-enables the inclusion of hidden files
-> - Default parameters, directory-specific ignores, and other parameters can be set in the [config](./src/config/mod.rs#L257).
-> - The `-t` (type) flag has be overloaded to support more conditions. In addition to file types (`directory/d, symlink/l, ..etc.` ), it now supports extensions (`-t .ext`), pre-set categories (`image/i, video/v`), and custom categories as well.
 
 ### Search
 
@@ -212,7 +206,7 @@ This view operates in a query and a filter mode, which can be switched between w
 
 > [!NOTE]
 >
-> When the active item is `advance`/`executed` on, the matched line and column are saved in the environment variables `HIGHLIGHT_LINE` and `HIGHLIGHT_COLUMN`. If your `$EDITOR` is supported, the `Lessfilter::Edit` action (which `advance` dispatches to) automatically opens the file to the corresponding position (you can also configure this manually).
+> When the active item is `advance`/`executed` on, the matched line and column are saved in the environment variables `HIGHLIGHT_LINE` and `HIGHLIGHT_COLUMN`. If your `$EDITOR` is supported, the `Lessfilter::Edit` action (which `advance` dispatches to) opens the file to the corresponding position (you can also configure this manually).
 
 <img src=".README.assets/search-view.png" alt="Search view with query results and a context column" width="666" />
 
@@ -269,7 +263,7 @@ The apps view comes prepopulated from the existing applications on your system, 
 
 <img src=".README.assets/app-view.png" alt="Apps view with a pending file and an application icon preview" width="666" />
 
-It can be used to select a launch method for a given set of files (provided through the command line, or collected in the app view's pending files).
+It can be used to select a launch method for a given set of files.
 
 ### Options
 

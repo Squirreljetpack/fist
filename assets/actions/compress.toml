@@ -12,7 +12,7 @@
 
 ["zip"]
 strategy = "Exec"
-help = "Select an existing .zip archive first to append to it; otherwise a new archive is created next to the first selected path (or in --to)."
+help = "Create an archive next to the first selected path. Selecting an archive of this kind first appends subsequent selections to it."
 condition = { selected = "active", condition = "have:zip" }
 command = """
 local is_archive = paths[1]:lower():match("%.zip$") ~= nil
@@ -44,7 +44,7 @@ toast_push("success", is_archive and "Updated" or "Compressed", path.base(archiv
 
 ["cbz"]
 strategy = "Exec"
-help = "Select an existing .cbz archive first to append to it; otherwise a new archive is created next to the first selected path (or in --to)."
+help = "Create an archive next to the first selected path. Selecting an archive of this kind first appends subsequent selections to it."
 condition = { selected = "active", condition = "have:zip" }
 command = """
 local is_archive = paths[1]:lower():match("%.cbz$") ~= nil
@@ -76,7 +76,7 @@ toast_push("success", is_archive and "Updated" or "Compressed", path.base(archiv
 
 ["tar.gz"]
 strategy = "Exec"
-help = "Select an existing .tar.gz/.tgz archive first to append to it; otherwise a new archive is created next to the first selected path (or in --to)."
+help = "Create an archive next to the first selected path. Selecting an archive of this kind first appends subsequent selections to it."
 condition = { selected = "active", condition = "have:tar" }
 command = """
 local is_archive = paths[1]:lower():match("%.tar%.gz$") ~= nil or paths[1]:lower():match("%.tgz$") ~= nil
@@ -115,7 +115,7 @@ toast_push("success", is_archive and "Updated" or "Compressed", path.base(archiv
 
 ["tar.xz"]
 strategy = "Exec"
-help = "Select an existing .tar.xz/.txz archive first to append to it; otherwise a new archive is created next to the first selected path (or in --to)."
+help = "Create an archive next to the first selected path. Selecting an archive of this kind first appends subsequent selections to it."
 condition = { selected = "active", condition = "have:xz" }
 command = """
 local is_archive = paths[1]:lower():match("%.tar%.xz$") ~= nil or paths[1]:lower():match("%.txz$") ~= nil
@@ -154,7 +154,7 @@ toast_push("success", is_archive and "Updated" or "Compressed", path.base(archiv
 
 ["7z"]
 strategy = "Exec"
-help = "Select an existing .7z archive first to append to it; otherwise a new archive is created next to the first selected path (or in --to)."
+help = "Create an archive next to the first selected path. Selecting an archive of this kind first appends subsequent selections to it."
 condition = { selected = "active", condition = "have:7z" }
 command = """
 local is_archive = paths[1]:lower():match("%.7z$") ~= nil

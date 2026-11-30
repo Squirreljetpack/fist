@@ -192,14 +192,11 @@ pub struct InterfaceConfig {
     /// Lock the prompt onto the view's cwd when the query bar is clicked:
     /// the results cursor is disabled and actions apply to the cwd.
     pub lock_prompt_on_click: bool,
-    /// Milliseconds within which a second click on the same results row advances
-    /// into it (enters a directory or runs `advance_command`), and within which
-    /// a second click on the query bar leaves the prompt. Set to 0 to disable
-    /// double clicks.
+    /// Milliseconds within a which a second click needs to occur to count as a double click.
+    /// Set to 0 to disable double clicks.
     pub double_click_interval_ms: u64,
     /// Whether right clicks act on the results: a right click toggles the
-    /// clicked row's selection, and a double right click also opens its action
-    /// menu.
+    /// clicked row's selection, and a double right click also opens the menu.
     pub process_right_clicks: bool,
     /// Which action deletes records in database-backed views (stashes and the files/folders/apps history).
     /// When `Trash`, Trash removes the database record while Delete operates on the real path.
