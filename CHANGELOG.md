@@ -1,4 +1,27 @@
-## [0.0.7] - 2026-11-28
+## [0.0.8] - 2026-11-30
+
+### 🚀 Features
+
+- Mouse support
+
+### 🐛 Bug Fixes
+
+- *(help)* Size help tables to the terminal width
+
+### 🚜 Refactor
+
+- *(queue)* Rename QueueView to QueueScope
+- Rename FsPane to FsView and the panes config namespace to views
+
+### 📚 Documentation
+
+- Prune
+- Rebrand panes to views in the README
+
+### ⚡ Performance
+
+- Lazy OnceLock FileData and defer Myme file probes
+- Evaluate menu actions concurrently with rank ordering
 
 ## [0.0.7] - 2026-11-28
 

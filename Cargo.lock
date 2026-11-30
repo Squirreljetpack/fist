@@ -1426,7 +1426,7 @@ checksum = "09ded33109e99472f809cb7495544506eea45e366725dacf2a383e184f660456"
 
 [[package]]
 name = "fist"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "ahash",
  "ansi-to-tui",
@@ -1498,7 +1498,7 @@ dependencies = [
 
 [[package]]
 name = "fist-copy"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "ar",
  "bzip2",
@@ -1522,7 +1522,7 @@ dependencies = [
 
 [[package]]
 name = "fist-size"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "crossbeam-channel",
  "dashmap",
@@ -1532,7 +1532,7 @@ dependencies = [
 
 [[package]]
 name = "fist-types"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "clap",
  "cli_boilerplate_automation",
@@ -2585,7 +2585,7 @@ dependencies = [
 
 [[package]]
 name = "matchmaker-lib"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "ansi-to-tui",
  "anyhow",
