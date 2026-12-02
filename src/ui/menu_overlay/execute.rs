@@ -100,11 +100,11 @@ pub(crate) fn current_dir_suffix(path: &AbsPath) -> Option<PathBuf> {
     }
 }
 
-/// The selected items, or the fallback target when nothing is selected.
-fn snapshot_targets(snapshot: MenuSnapshot) -> (AbsPath, Vec<AbsPath>) {
-    let path = snapshot.fallback;
+/// The selected items, or the target when nothing is selected.
+fn snapshot_targets(snapshot: MenuSnapshot) -> (Option<AbsPath>, Vec<AbsPath>) {
+    let path = snapshot.target;
     let targets = if snapshot.selected.is_empty() {
-        vec![path.clone()]
+        path.iter().cloned().collect()
     } else {
         snapshot.selected
     };
@@ -248,6 +248,17 @@ impl MenuOverlay {
             return OverlayEffect::None;
         }
         let targets = ctx.resolve_targets(action);
+        // queue strategies need a target; the exec strategies may run with an
+        // empty `paths` table
+        if targets.is_empty()
+            && matches!(
+                action.strategy,
+                MenuStrategy::Queue | MenuStrategy::QueueBatch(_) | MenuStrategy::Enqueue
+            )
+        {
+            TOAST::notice(ToastStyle::Error, "Nothing to act on");
+            return OverlayEffect::None;
+        }
         let displays: Vec<Span<'static>> = targets.iter().map(|p| short_display(p, None)).collect();
 
         if GLOBAL::cfg().interface.bump_menu_action_paths {

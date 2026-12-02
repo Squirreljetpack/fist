@@ -12,7 +12,7 @@ use crate::{
         queue::{QUEUE, QueueSelector, SelectorResult},
         reload::fs_reload,
         selection,
-        state::{GLOBAL, InPrompt, LockPromptSetting, STACK, STORE, TOAST, ToastStyle},
+        state::{GLOBAL, LockPromptSetting, PromptLocked, STACK, STORE, TOAST, ToastStyle},
         view::FsView,
     },
 };
@@ -113,7 +113,7 @@ pub fn paste_handler(
             // marker — set by [`crate::run::query_prompt::lock_prompt`] and
             // [`crate::run::query_prompt::enter_prompt`]), paste inserts
             // into the query
-            || STORE::contains::<InPrompt>()
+            || STORE::contains::<PromptLocked>()
             || state.overlay_index().is_some())
     {
         match QUEUE::select(&QueueSelector::Builtins, Some(&c)) {

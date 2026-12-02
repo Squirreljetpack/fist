@@ -13,7 +13,7 @@ use crate::{
     aliases::MMState,
     run::{
         reload::sync_mode,
-        state::{GLOBAL, InPrompt, STACK, STORE, ui::prompt_main_style},
+        state::{GLOBAL, PromptLocked, STACK, STORE, ui::prompt_main_style},
     },
     utils::formatter::format_prompt,
 };
@@ -24,7 +24,7 @@ fn apply_config(state: &mut MMState<'_>) {
     let base = STORE::get::<RenderConfig>().expect("base render config must be stored");
     let mut query = base.query.clone();
     let mut status = base.status.clone();
-    if STORE::contains::<InPrompt>() {
+    if STORE::contains::<PromptLocked>() {
         let mut overrides =
             STORE::get::<PromptLockedConfig>().expect("locked render overrides must be stored");
         if STACK::in_app() {
@@ -124,11 +124,11 @@ pub fn lock_prompt(
 ) {
     _trace!(enter);
     // the marker tracks the raw prompt state (query bar active)
-    let was_in_prompt = STORE::contains::<InPrompt>();
+    let was_in_prompt = STORE::contains::<PromptLocked>();
     if enter {
-        STORE::set(InPrompt);
+        STORE::set(PromptLocked);
     } else {
-        STORE::take::<InPrompt>();
+        STORE::take::<PromptLocked>();
     }
     // mirror only on real transitions so the mode stack stays balanced
     if was_in_prompt != enter {
@@ -148,7 +148,7 @@ pub fn lock_prompt(
 
 /// Whether the query bar is active (the raw prompt state).
 pub fn in_prompt() -> bool {
-    STORE::contains::<InPrompt>()
+    STORE::contains::<PromptLocked>()
 }
 
 /// Prompt entry for a "cursor-disabling pathway" (Up/Down past the ends,
@@ -169,8 +169,8 @@ pub fn enter_prompt(state: &mut MMState<'_>) -> bool {
         state.stash_preview_visibility(Some(false));
     }
     // enter the prompt mode unconditionally
-    let was_in_prompt = STORE::contains::<InPrompt>();
-    STORE::set(InPrompt);
+    let was_in_prompt = STORE::contains::<PromptLocked>();
+    STORE::set(PromptLocked);
     if !was_in_prompt {
         sync_mode();
     }

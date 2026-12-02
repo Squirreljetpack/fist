@@ -62,15 +62,15 @@ pub struct InitialNoRelative;
 #[derive(Debug)]
 pub struct InitialPreserveWhitespaceInSearch;
 
-/// Prompt-mode flag (raw): the query bar is active (border shown, left/right
+/// Prompt-locked flag: the query bar is active (border shown, left/right
 /// edit the query, Accept is intercepted). Set on entry by
 /// [`crate::run::query_prompt::lock_prompt`] and
 /// [`crate::run::query_prompt::enter_prompt`], and taken on leave.
 ///
-/// Invariant: cursor_disabled ⇒ cwd exists — the cursor is only disabled by
+/// Invariant: cursor_disabled (cwd focus) ⇒ cwd exists. Moreover, the cursor is only disabled by
 /// [`crate::run::query_prompt::enter_prompt`], which requires a cwd.
 #[derive(Debug, Clone)]
-pub struct InPrompt;
+pub struct PromptLocked;
 
 /// The active view's configured [`fist_types::When`] prompt-locking setting,
 /// tracked in [`STORE`] on view reload/startup so [`crate::run::register::query_handler`]

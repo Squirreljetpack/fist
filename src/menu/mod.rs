@@ -337,7 +337,7 @@ impl MenuAction {
     pub fn resolve_targets(
         &self,
         selected: Vec<AbsPath>,
-        fallback_target: AbsPath,
+        fallback_target: Option<AbsPath>,
         cursor_disabled: bool,
         cwd: Option<AbsPath>,
         nav_cwd: Option<AbsPath>,
@@ -352,9 +352,7 @@ impl MenuAction {
                 })
             )
         }) {
-            nav_cwd
-                .map(|p| vec![p])
-                .unwrap_or_else(|| vec![fallback_target])
+            nav_cwd.or(fallback_target).into_iter().collect()
         } else if self.condition.iter().any(|c| {
             matches!(
                 c,
@@ -364,8 +362,7 @@ impl MenuAction {
                 })
             )
         }) {
-            cwd.map(|p| vec![p])
-                .unwrap_or_else(|| vec![fallback_target])
+            cwd.or(fallback_target).into_iter().collect()
         } else if self.condition.iter().any(|c| {
             matches!(
                 c,
@@ -377,10 +374,9 @@ impl MenuAction {
         }) && selected.is_empty()
             && cursor_disabled
         {
-            cwd.map(|p| vec![p])
-                .unwrap_or_else(|| vec![fallback_target])
+            cwd.or(fallback_target).into_iter().collect()
         } else if selected.is_empty() {
-            vec![fallback_target]
+            fallback_target.into_iter().collect()
         } else {
             selected
         }
@@ -744,7 +740,10 @@ pub struct MenuSnapshot {
     pub cursor_disabled: bool,
     pub cwd: Option<AbsPath>,
     pub nav_cwd: Option<AbsPath>,
-    pub fallback: AbsPath,
+    /// The action target: the cursor row, or the cwd while the cursor is
+    /// disabled (prompt focus); `None` when there is nothing to act on (an
+    /// empty listing outside the cwd prompt).
+    pub target: Option<AbsPath>,
 }
 
 impl MenuSnapshot {
@@ -758,16 +757,14 @@ impl MenuSnapshot {
         };
         let cwd = STACK::cwd();
         let nav_cwd = STACK::nav_cwd();
-        let fallback = resolve_target(state, true)
-            .or_else(STACK::cwd)
-            .unwrap_or_else(STACK::_cwd);
+        let target = resolve_target(state, true);
         Self {
             selected,
             cursor,
             cursor_disabled,
             cwd,
             nav_cwd,
-            fallback,
+            target,
         }
     }
 }
@@ -834,7 +831,7 @@ impl<'a> MenuEvaluationContext<'a> {
     ) -> Vec<AbsPath> {
         action.resolve_targets(
             self.snapshot.selected.clone(),
-            self.snapshot.fallback.clone(),
+            self.snapshot.target.clone(),
             self.snapshot.cursor_disabled,
             self.snapshot.cwd.clone(),
             self.snapshot.nav_cwd.clone(),

@@ -132,9 +132,23 @@ impl MenuItem {
                     Err("Not a supported archive")
                 }
             }
+            MenuItem::Move | MenuItem::Copy | MenuItem::Symlink => {
+                if !snapshot.selected.is_empty() || snapshot.target.is_some() {
+                    Ok(())
+                } else {
+                    Err("Nothing to act on")
+                }
+            }
+            MenuItem::Rename | MenuItem::Open => {
+                if snapshot.target.is_some() {
+                    Ok(())
+                } else {
+                    Err("Nothing to act on")
+                }
+            }
             MenuItem::Unmount => {
                 if snapshot
-                    .cursor
+                    .target
                     .as_ref()
                     .is_some_and(|p| crate::mount::unmountable(p.as_path()).is_some())
                 {
@@ -147,13 +161,16 @@ impl MenuItem {
         }
     }
 
-    /// Execute the item on `path`, the current cursor item.
+    /// Execute the item on `path`, the current target: the cursor item, or the
+    /// cwd while the cursor is disabled.
     ///
-    /// `targets` is the current selection, or `path` when nothing is selected;
-    /// batch actions use it so they follow the selections-over-cursor rule.
+    /// `targets` is the current selection, or `[path]` when nothing is
+    /// selected; batch actions use it so they follow the selections-over-cursor
+    /// rule. Items that need a target return [`MenuOutcome::Stay`] when there
+    /// is none.
     pub fn action(
         &self,
-        path: AbsPath,
+        path: Option<AbsPath>,
         targets: Vec<AbsPath>,
         has_selection: bool,
         print_flavor: bool,
@@ -161,8 +178,16 @@ impl MenuItem {
         match self {
             MenuItem::New => MenuOutcome::Prompt(MenuPrompt::new(PromptKind::New)),
             MenuItem::NewFolder => MenuOutcome::Prompt(MenuPrompt::new(PromptKind::NewFolder)),
-            MenuItem::Rename => MenuOutcome::Prompt(rename_prompt_for(&path)),
+            MenuItem::Rename => {
+                let Some(path) = path else {
+                    return MenuOutcome::Stay;
+                };
+                MenuOutcome::Prompt(rename_prompt_for(&path))
+            }
             MenuItem::Move => {
+                if targets.is_empty() {
+                    return MenuOutcome::Stay;
+                }
                 TOAST::SUSTAINED.push(
                     ToastStyle::Normal,
                     "Move",
@@ -172,6 +197,9 @@ impl MenuItem {
                 MenuOutcome::Close
             }
             MenuItem::Copy => {
+                if targets.is_empty() {
+                    return MenuOutcome::Stay;
+                }
                 TOAST::SUSTAINED.push(
                     ToastStyle::Normal,
                     "Copied",
@@ -181,6 +209,9 @@ impl MenuItem {
                 MenuOutcome::Close
             }
             MenuItem::Symlink => {
+                if targets.is_empty() {
+                    return MenuOutcome::Stay;
+                }
                 TOAST::push(
                     ToastStyle::Normal,
                     "Queued symlink",
@@ -201,6 +232,9 @@ impl MenuItem {
                 MenuOutcome::Close
             }
             MenuItem::Open => {
+                let Some(path) = path else {
+                    return MenuOutcome::Stay;
+                };
                 TOAST::push(ToastStyle::Normal, "Opened", [short_display(&path, None)]);
                 let path_clone = path;
                 tokio::spawn(async move {
@@ -218,6 +252,9 @@ impl MenuItem {
             }
             MenuItem::Extract => {
                 if print_flavor {
+                    if targets.is_empty() {
+                        return MenuOutcome::Stay;
+                    }
                     TOAST::push(
                         ToastStyle::Normal,
                         "Queued extract",
@@ -230,11 +267,16 @@ impl MenuItem {
                         QUEUE::start_extract(target, None);
                     }
                     MenuOutcome::Close
-                } else {
+                } else if let Some(path) = path {
                     MenuOutcome::Prompt(extract_prompt_for(&path))
+                } else {
+                    MenuOutcome::Stay
                 }
             }
             MenuItem::Unmount => {
+                let Some(path) = path else {
+                    return MenuOutcome::Stay;
+                };
                 if let Some(mount_point) = crate::mount::unmountable(path.as_path()) {
                     GLOBAL::send_action(FsAction::Unmount(mount_point));
                     MenuOutcome::Close
@@ -539,12 +581,13 @@ mod tests {
         let a = AbsPath::new_unchecked(dir.path().join("first.tar.gz"));
         let b = AbsPath::new_unchecked(dir.path().join("second.zip"));
 
-        let prompt_outcome = MenuItem::Extract.action(a.clone(), vec![a.clone()], false, false);
+        let prompt_outcome =
+            MenuItem::Extract.action(Some(a.clone()), vec![a.clone()], false, false);
         assert!(matches!(prompt_outcome, MenuOutcome::Prompt(_)));
 
         // Alt-Enter (print_flavor = true) queues pending rows without prompting
         let queued_outcome =
-            MenuItem::Extract.action(a.clone(), vec![a.clone(), b.clone()], true, true);
+            MenuItem::Extract.action(Some(a.clone()), vec![a.clone(), b.clone()], true, true);
         assert!(matches!(queued_outcome, MenuOutcome::Close));
         {
             let mut state = crate::run::queue::QUEUE_STATE.lock().unwrap();
@@ -565,7 +608,7 @@ mod tests {
 
         // Normal accept with selections starts extraction rows immediately
         let started_outcome =
-            MenuItem::Extract.action(a.clone(), vec![a.clone(), b.clone()], true, false);
+            MenuItem::Extract.action(Some(a.clone()), vec![a.clone(), b.clone()], true, false);
         assert!(matches!(started_outcome, MenuOutcome::Close));
         {
             let mut state = crate::run::queue::QUEUE_STATE.lock().unwrap();

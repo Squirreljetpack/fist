@@ -673,6 +673,9 @@ mod tests {
             Some(crate::menu::MenuActions::default()),
         );
         let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
+        // an empty worker has no cursor row; lock the cursor onto the cwd so
+        // target-dependent items are listed
+        picker.results.disable_cursor(true);
         let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
 
         {

@@ -9,7 +9,7 @@ use crate::{
     run::{
         FsView, query_prompt, selection,
         state::{
-            GLOBAL, InPrompt, LockPromptSetting, STACK, STORE, SmartGitVisibility, sort,
+            GLOBAL, LockPromptSetting, PromptLocked, STACK, STORE, SmartGitVisibility, sort,
             ui::global_ui,
         },
     },
@@ -204,7 +204,7 @@ pub fn sync_mode() {
     }
 
     let (mode, next_filter) = STACK::with_current(|view| {
-        let mode = if STORE::contains::<InPrompt>() {
+        let mode = if STORE::contains::<PromptLocked>() {
             format!("{},prompt", view.mode())
         } else {
             view.mode().to_string()

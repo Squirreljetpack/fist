@@ -48,8 +48,8 @@ use crate::{
         register::{ExecutionMode, resolve_target},
         reload::{enter_dir_view, fs_reload},
         state::{
-            AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL, InPrompt,
-            MenuPrompt, PromptKind, QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle,
+            AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL, MenuPrompt,
+            PromptKind, PromptLocked, QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle,
             context::ActionContext, lessfilter_cfg, menu_actions, sort,
         },
         view::FsView,
@@ -97,7 +97,7 @@ pub enum FsAction {
     /// Go forward
     Redo,
 
-    /// Set or toggle [`InPrompt`].
+    /// Set or toggle [`PromptLocked`].
     LockPrompt(Option<bool>),
     /// Jump to position N-1 and accept the item there; 0 targets the cwd.
     JumpOrAccept(u8),
@@ -786,7 +786,7 @@ pub fn fsaction_handler(
         }
         FsAction::SetStatus(s) => state.picker_ui.status.set(s),
         FsAction::LockPrompt(enter) => {
-            lock_prompt(state, enter.unwrap_or(!STORE::contains::<InPrompt>()));
+            lock_prompt(state, enter.unwrap_or(!STORE::contains::<PromptLocked>()));
         }
         FsAction::Find => {
             // save input
@@ -911,7 +911,7 @@ pub fn fsaction_handler(
                 return;
             }
 
-            // the selection (or the cursor row); the cwd while the prompt is locked
+            // the selection (or the cursor row); the cwd while the cursor is disabled
             let files = if state.picker_ui.results.cursor_disabled() {
                 STACK::cwd().into_iter().collect()
             } else {
@@ -1963,7 +1963,7 @@ pub fn fsaction_handler(
                     }
                 }
                 FsAction::SetAlias(_) => {
-                    let in_prompt = STORE::contains::<InPrompt>();
+                    let in_prompt = STORE::contains::<PromptLocked>();
                     if in_prompt || STACK::in_rg() || state.overlay_index().is_some() {
                         return;
                     }
