@@ -93,6 +93,9 @@ pub fn app_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
 
 fn is_simple_ui_action(a: &Action<FsAction>) -> bool {
     use Action::*;
+    if let Print(s) = a {
+        return s.is_empty();
+    }
     matches!(
         a,
         Up(_)

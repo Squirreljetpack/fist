@@ -336,14 +336,14 @@ fn apps_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
     )
 }
 
-/// The printable triggers bound to exactly `action`, or `unbound` when none.
+/// The printable triggers bound to exactly `action`, or `<unbound>` when none.
 fn keys_or_unbound(
     action: Action<FsAction>,
     binds: &ResolvedBindMap<FsAction>,
 ) -> String {
     let keys = bind_keys(&action, binds);
     if keys.is_empty() {
-        "unbound".to_string()
+        "<unbound>".to_string()
     } else {
         keys
     }

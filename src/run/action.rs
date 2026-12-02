@@ -285,22 +285,31 @@ fn accept_print_flavor(is_print: bool) -> bool {
 }
 
 /// Launch the highlighted app on the app view's pending files without exiting the TUI.
-fn launch_app_in_place(state: &MMState<'_>) {
+/// When pending files were stored and a previous pane exists, steps backwards in the stack.
+fn launch_app_in_place(state: &mut MMState<'_>) {
     let Some(prog) = state.current_raw() else {
         return;
     };
     let Some(files) = app_pending_files() else {
         return;
     };
+    let has_files = !files.is_empty();
     let display = match &prog.tail {
         Ok([_, name]) if !name.is_empty() => Span::raw(name.clone()),
         _ => short_display(&prog.path, prog.kind()),
     };
-    TOAST::push(ToastStyle::Normal, "Opened", [display]);
     let prog_path = prog.path.clone();
     TASKS::spawn("open app", async move {
         launch_app(prog_path, &files).await._elog();
     });
+    if has_files {
+        let (content, index) = state.get_content_and_index();
+        STACK::save_input(content, index);
+        if STACK::stack_prev() {
+            fs_reload(state, true, true);
+        }
+    }
+    TOAST::push(ToastStyle::Normal, "Opened", [display]);
 }
 
 /// Whether filesystem nav actions are remapped in the current view: the app
