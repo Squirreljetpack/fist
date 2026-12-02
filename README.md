@@ -121,6 +121,7 @@ cargo build --release
 - `ctrl-y`: Copy the path.
 - `delete/shift-delete`: Trash/Delete.
 - `alt-e`: Open menu.
+- `alt-shift-o`: Open the app view with the selection staged.
 - `alt-u`: Open queue.
 - `alt-p` : Open options.
 - `ctrl-s`/`alt-h`: Toggle hidden.
@@ -259,7 +260,7 @@ The apps view comes prepopulated from the existing applications on your system, 
 
 - `fs :o` on the command-line
 - the `open with` [menu action](#menu)
-- a custom binding for the `App` action.
+- `alt-shift-o` (`App`)
 
 <img src=".README.assets/app-view.png" alt="Apps view with a pending file and an application icon preview" width="666" />
 

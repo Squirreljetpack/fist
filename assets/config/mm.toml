@@ -142,6 +142,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 "alt-z" = "Redo"
 "ctrl-`" = "Jump" # requires keyboard enhancement
 "alt-`" = "Jump"
+"alt-shift-o" = "App"
 
 ### Display
 "alt-u" = "ShowQueue"

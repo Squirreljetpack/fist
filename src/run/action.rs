@@ -911,11 +911,18 @@ pub fn fsaction_handler(
                 return;
             }
 
+            // the selection (or the cursor row); the cwd while the prompt is locked
+            let files = if state.picker_ui.results.cursor_disabled() {
+                STACK::cwd().into_iter().collect()
+            } else {
+                state.map_selected_to_vec(|_, item| item.path.clone())
+            };
+
             // save input
             let (content, index) = state.get_content_and_index();
             STACK::save_input(content, index);
 
-            let view = FsView::new_apps(vec![]);
+            let view = FsView::new_apps(files);
             if STACK::set_or_push(view) {
                 fs_reload(state, true, false);
             } else {

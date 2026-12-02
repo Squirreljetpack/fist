@@ -169,6 +169,7 @@ fn config_as_code() -> BindMap<FsAction> {
         key!(ctrl-g) => FsAction::History,
         key!(ctrl-z) => FsAction::Undo,
         key!(alt-z), key!(ctrl-shift-'z') => FsAction::Redo,
+        key!(alt-shift-o) => FsAction::App,
 
         // Display
         // ----------------------------------

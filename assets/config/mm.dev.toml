@@ -88,6 +88,7 @@ max_height = 16
 "alt-z" = "Redo"
 "ctrl-`" = "Jump" # requires keyboard enhancement
 "alt-`" = "Jump"
+"alt-shift-o" = "App"
 
 ### Display
 "alt-u" = "ShowQueue"
