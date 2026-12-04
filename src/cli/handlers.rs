@@ -643,15 +643,7 @@ async fn handle_default(
         if cmd.list {
             // mirror new_fd behavior
             let vis = resolve_fd_visibility(cmd.vis, &cmd, &cfg);
-            return super::list::fd_list(
-                &cwd,
-                vis,
-                &types,
-                &cmd.paths,
-                &cmd.fd,
-                &cfg,
-                &cli.output,
-            );
+            return super::list::fd_list(&cwd, vis, &types, &cmd.paths, &cmd.fd, &cfg, &cli.output);
         };
 
         let vis = resolve_fd_visibility(cmd.vis, &cmd, &cfg);

@@ -203,7 +203,11 @@ pub fn build_fd_args(
                         continue;
                     }
                     if let Ok(rel) = abs_e.strip_prefix(root) {
-                        push_exclusion(&mut ret, &mut seen, format_rooted_glob(rel, trailing_slash));
+                        push_exclusion(
+                            &mut ret,
+                            &mut seen,
+                            format_rooted_glob(rel, trailing_slash),
+                        );
                     }
                 }
             } else if Path::new(e).is_absolute() {
@@ -215,7 +219,11 @@ pub fn build_fd_args(
                     if *root != *Path::new(std::path::MAIN_SEPARATOR_STR)
                         && let Ok(rel) = abs_e.strip_prefix(root)
                     {
-                        push_exclusion(&mut ret, &mut seen, format_rooted_glob(rel, trailing_slash));
+                        push_exclusion(
+                            &mut ret,
+                            &mut seen,
+                            format_rooted_glob(rel, trailing_slash),
+                        );
                     } else {
                         push_exclusion(&mut ret, &mut seen, e.clone());
                     }
@@ -324,7 +332,14 @@ mod tests {
             OsString::from(r"\.git$"),
         ];
         let cfg = FdConfig::default();
-        let args = build_fd_args(Path::new("/"), Visibility::default(), &[], &paths, &[], &cfg);
+        let args = build_fd_args(
+            Path::new("/"),
+            Visibility::default(),
+            &[],
+            &paths,
+            &[],
+            &cfg,
+        );
 
         let search_paths: Vec<_> = args
             .windows(2)
