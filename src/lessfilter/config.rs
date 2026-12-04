@@ -24,8 +24,8 @@ use fist_types::{FileCategory, When};
     serde::Serialize,
     serde::Deserialize,
     clap::ValueEnum,
-    strum_macros::Display,
-    strum_macros::EnumString,
+    strum::Display,
+    strum::EnumString,
 )]
 #[strum(serialize_all = "lowercase")]
 pub enum Preset {

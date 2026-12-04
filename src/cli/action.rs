@@ -15,7 +15,7 @@ use std::{
 use crate::{
     abspath::AbsPath,
     lua::{execute, load_script, set_toasts_to_stderr},
-    menu::{MenuActions, MenuStrategy},
+    menu::{ActionResolveError, MenuActions, MenuStrategy},
 };
 
 pub struct Args {
@@ -35,23 +35,26 @@ pub fn run(
         eprintln!("warning: {e}");
     }
 
-    let found = actions
-        .iter()
-        .find(|(key, action)| action.display_name(key) == args.name)
-        // a bare key is accepted too, since prefixes are only a display detail
-        .or_else(|| actions.iter().find(|(key, _)| **key == args.name));
-    let Some((key, action)) = found else {
-        let mut names: Vec<String> = actions
-            .iter()
-            .map(|(key, action)| action.display_name(key))
-            .collect();
-        names.sort();
-        eprintln!("error: no menu action {:?}", args.name);
-        if !names.is_empty() {
-            eprintln!("available actions: {}", names.join(", "));
-            eprintln!("(gated actions are hidden here; `fs :tool check` lists them)");
+    let (key, action) = match actions.resolve(&args.name) {
+        Ok(found) => found,
+        Err(ActionResolveError::Ambiguous(matches)) => {
+            eprintln!(
+                "error: ambiguous menu action {:?}; matches: {}",
+                args.name,
+                matches.join(", ")
+            );
+            return 1;
         }
-        return 1;
+        Err(ActionResolveError::NotFound) => {
+            let mut names: Vec<&str> = actions.keys().map(|k| actions.short_name(k)).collect();
+            names.sort_unstable();
+            eprintln!("error: no menu action {:?}", args.name);
+            if !names.is_empty() {
+                eprintln!("available actions: {}", names.join(", "));
+                eprintln!("(gated actions are hidden here; `fs :tool check` lists them)");
+            }
+            return 1;
+        }
     };
 
     let to = match args.to {

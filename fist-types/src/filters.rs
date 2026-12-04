@@ -2,14 +2,14 @@ use cba::bath::PathExt;
 use std::path::Path;
 
 #[allow(non_camel_case_types)]
-#[derive(Debug, Clone, Copy, Default, strum_macros::Display, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, Default, strum::Display, PartialEq, Eq, clap::ValueEnum)]
 #[cfg_attr(
     feature = "serde",
     derive(
         serde::Serialize,
         serde::Deserialize,
-        strum_macros::EnumIter,
-        strum_macros::IntoStaticStr,
+        strum::EnumIter,
+        strum::IntoStaticStr,
     )
 )]
 #[strum(serialize_all = "lowercase")]

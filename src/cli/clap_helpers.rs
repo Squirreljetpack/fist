@@ -3,7 +3,7 @@ use clap::{Args, ValueEnum};
 
 use fist_types::When;
 
-#[derive(Debug, ValueEnum, Default, Clone, strum_macros::Display)]
+#[derive(Debug, ValueEnum, Default, Clone, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub enum ClapStyleOverride {
     Icons,

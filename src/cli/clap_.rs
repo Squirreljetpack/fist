@@ -16,7 +16,7 @@ pub struct ActionCommand {
     pub paths: Vec<PathBuf>,
 }
 
-#[derive(Subcommand, Debug, Clone, strum_macros::Display)]
+#[derive(Subcommand, Debug, Clone, strum::Display)]
 // lowercase keeps the clap command names and the fuzzy picker's strum
 // Display in lockstep (DiskSpace -> diskspace, ShowBinds -> showbinds)
 #[command(rename_all = "lowercase")]

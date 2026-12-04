@@ -1575,12 +1575,16 @@ pub fn fsaction_handler(
                 return;
             }
 
-            if let Some(action) = menu_actions().get(&kind) {
+            let actions = menu_actions();
+            if let Ok((resolved_key, action)) = actions.resolve(&kind) {
                 let ctx = MenuEvaluationContext::new(state, lessfilter_cfg());
                 if !ctx.is_applicable(action) {
                     TOAST::notice(
                         ToastStyle::Error,
-                        format!("Conditions not met for action '{kind}'"),
+                        format!(
+                            "Conditions not met for action '{}'",
+                            actions.short_name(resolved_key)
+                        ),
                     );
                     return;
                 }
@@ -1591,11 +1595,11 @@ pub fn fsaction_handler(
                     MenuStrategy::QueueBatch(n) => {
                         let n = n.max(1);
                         for chunk in targets.chunks(n) {
-                            QUEUE::enqueue(kind.clone(), chunk.to_vec());
+                            QUEUE::enqueue(resolved_key.to_string(), chunk.to_vec());
                         }
                     }
                     _ => {
-                        QUEUE::enqueue(kind.clone(), targets);
+                        QUEUE::enqueue(resolved_key.to_string(), targets);
                     }
                 }
                 TOAST::push(ToastStyle::Normal, "Queued", displays);

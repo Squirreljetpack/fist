@@ -235,7 +235,7 @@ pub fn display_menu_actions(
         if i > 0 {
             out.push('\n');
         }
-        out.push_str(&format!("  [{key}]\n"));
+        out.push_str(&format!("  [{}]\n", action.bare_name(key)));
         let body =
             toml::to_string_pretty(&ActionToml::new(action, verbosity > 5)).unwrap_or_default();
         for line in body.lines() {

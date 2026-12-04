@@ -1,8 +1,6 @@
 # Git menu actions.
 
-["git: status"]
-prefix = ""
-
+["status"]
 strategy = "ExecPaged"
 condition = { selected = "cwd", condition = ["git", "have:git"], strict = false }
 command = """
@@ -21,9 +19,7 @@ local cmd = "cd " .. util.shq(dir) .. [[ && {
 os.execute(cmd)
 """
 
-["git: diff"]
-prefix = ""
-
+["diff"]
 strategy = "ExecPaged"
 condition = { condition = ["git", "have:git"], strict = true }
 command = """

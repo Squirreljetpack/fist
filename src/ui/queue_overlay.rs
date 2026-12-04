@@ -587,9 +587,10 @@ impl QueueOverlay {
             return;
         }
 
+        let actions = crate::run::state::menu_actions();
         let mut kind_w = self.headers[0].len() as u16 + 1;
         for item in items {
-            kind_w = kind_w.max(item.kind.len() as u16 + 1);
+            kind_w = kind_w.max(actions.short_name(&item.kind).len() as u16 + 1);
         }
 
         let mut path_w = 16;
@@ -826,7 +827,12 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
 
                 let row_style = self.config.row_style(is_current, is_selected, is_editing);
 
-                let kind = Cell::from(item.kind.clone().pad(1, 1));
+                let kind = Cell::from(
+                    crate::run::state::menu_actions()
+                        .short_name(&item.kind)
+                        .to_string()
+                        .pad(1, 1),
+                );
                 let path_cell = if is_editing && editing_info.unwrap().1 == 1 {
                     Cell::from("")
                 } else {
@@ -851,7 +857,12 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
             .collect();
 
         // render table with the transient `[kind: x]` control in the title
-        let filter_label = self.state.kind_filter.as_deref().unwrap_or("All");
+        let filter_label = self
+            .state
+            .kind_filter
+            .as_deref()
+            .map(|k| crate::run::state::menu_actions().short_name(k))
+            .unwrap_or("All");
         let table = Table::new(rows, self.widths)
             .header(header)
             .column_spacing(1)

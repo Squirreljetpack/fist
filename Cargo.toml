@@ -19,8 +19,7 @@ cli_boilerplate_automation = { version = "0.8.2", features = ["bring", "serde", 
 fist-types = { version = "0.*", path = "fist-types" }
 
 phf = { version = "0.14", features = ["macros", "phf_macros"] }
-strum = { version = "0.28", features = ["strum_macros"] }
-strum_macros = "0.28"
+strum = { version = "0.28", features = ["derive"] }
 
 clap = { version = "4.5", features = ["derive"] }
 clap_complete = "4.5"
@@ -85,7 +84,6 @@ serde = { workspace = true }
 serde_json = "1.0"
 sqlx = { version = "0.9.0", features = ["sqlite", "runtime-tokio"] }
 strum = { workspace = true }
-strum_macros = { workspace = true }
 thiserror = { workspace = true }
 tokio = "1.49.0"
 toml = "1.1"
@@ -142,7 +140,6 @@ fist-types = { workspace = true }
 clap = { workspace = true }
 clap_complete = { workspace = true }
 strum = { workspace = true }
-strum_macros = { workspace = true }
 thiserror = { workspace = true }
 cli_boilerplate_automation = { workspace = true }
 

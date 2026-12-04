@@ -156,6 +156,55 @@ impl MenuActions {
     }
 }
 
+/// Outcome of resolving a menu action name (canonical or bare).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActionResolveError<'a> {
+    NotFound,
+    Ambiguous(Vec<&'a str>),
+}
+
+impl MenuActions {
+    /// Resolve an action by canonical key (`prefix: key`) or by bare key when
+    /// unambiguous.
+    pub fn resolve<'a>(
+        &'a self,
+        name: &str,
+    ) -> Result<(&'a str, &'a MenuAction), ActionResolveError<'a>> {
+        if let Some((k, a)) = self.inner.get_key_value(name) {
+            return Ok((k.as_str(), a));
+        }
+        let mut matches = self.inner.iter().filter(|(k, a)| a.bare_name(k) == name);
+        match (matches.next(), matches.next()) {
+            (Some((k, a)), None) => Ok((k.as_str(), a)),
+            (Some((k1, _)), Some((k2, _))) => {
+                let mut names = vec![k1.as_str(), k2.as_str()];
+                names.extend(matches.map(|(k, _)| k.as_str()));
+                Err(ActionResolveError::Ambiguous(names))
+            }
+            (None, _) => Err(ActionResolveError::NotFound),
+        }
+    }
+
+    /// Bare key without prefix when no other loaded action shares that bare
+    /// name, otherwise the full canonical key.
+    pub fn short_name<'a>(
+        &'a self,
+        key: &'a str,
+    ) -> &'a str {
+        let Some(action) = self.inner.get(key) else {
+            return key;
+        };
+        let bare = action.bare_name(key);
+        let count = self
+            .inner
+            .iter()
+            .filter(|(k, a)| a.bare_name(k) == bare)
+            .take(2)
+            .count();
+        if count == 1 { bare } else { key }
+    }
+}
+
 fn merge_actions(
     merged: &mut MenuActions,
     seen: &mut HashSet<String>,
@@ -165,35 +214,35 @@ fn merge_actions(
 ) -> Result<(), String> {
     let actions: MenuActions =
         toml::from_str(content).map_err(|e| format!("{}: {e}", path.display()))?;
-    // Duplicate keys are a config error whether or not the action survives
-    // filtering: an action gated on an uninstalled program must not let a
-    // later file redefine its key only in normal runs.
-    if let Some(key) = actions.keys().find(|key| seen.contains(*key)) {
-        return Err(format!(
-            "duplicate menu action key {key:?} in {}",
-            path.display()
-        ));
-    }
     let stem = path
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
     // a file merges whole or not at all: never leave half of it behind
     let mut resolved = Vec::with_capacity(actions.inner.len());
-    for (key, mut action) in actions.inner {
-        // a gate on a program that is not installed would hide the action
-        // anyway, but its key is still taken
-        if filter && !action.retain_possible_alternatives() {
-            seen.insert(key);
-            continue;
-        }
+    let mut file_keys = Vec::with_capacity(actions.inner.len());
+    for (raw_key, mut action) in actions.inner {
         if action.prefix == DEFAULT_PREFIX {
             action.prefix = stem.clone();
         }
+        let key = action.display_name(&raw_key);
+        // Duplicate resolved keys are a config error whether or not the action
+        // survives filtering: an action gated on an uninstalled program must
+        // not let a later file redefine its key only in normal runs.
+        if seen.contains(&key) || file_keys.contains(&key) {
+            return Err(format!(
+                "duplicate menu action key {key:?} in {}",
+                path.display()
+            ));
+        }
+        file_keys.push(key.clone());
+        if filter && !action.retain_possible_alternatives() {
+            continue;
+        }
         resolved.push((key, action));
     }
+    seen.extend(file_keys);
     for (key, action) in resolved {
-        seen.insert(key.clone());
         merged.insert(key, action);
     }
     Ok(())
@@ -295,15 +344,34 @@ where
 
 impl MenuAction {
     /// The row label: `{prefix}: {key}`, or just `{key}` when the prefix is
-    /// empty.
+    /// empty or already present on `key`.
     pub fn display_name(
         &self,
         key: &str,
     ) -> String {
-        if self.prefix.is_empty() {
+        if self.prefix.is_empty() || self.prefix == DEFAULT_PREFIX {
+            key.to_string()
+        } else if key
+            .strip_prefix(&self.prefix)
+            .is_some_and(|rest| rest.starts_with(": "))
+        {
             key.to_string()
         } else {
             format!("{}: {key}", self.prefix)
+        }
+    }
+
+    /// The action name without its `{prefix}: ` leader.
+    pub fn bare_name<'a>(
+        &self,
+        key: &'a str,
+    ) -> &'a str {
+        if self.prefix.is_empty() || self.prefix == DEFAULT_PREFIX {
+            key
+        } else {
+            key.strip_prefix(&self.prefix)
+                .and_then(|rest| rest.strip_prefix(": "))
+                .unwrap_or(key)
         }
     }
 
@@ -878,6 +946,7 @@ mod tests {
             temp_dir.join("a.toml"),
             "\
             [dup]\n\
+            prefix = \"\"\n\
             condition = { condition = [\"*\", \"have:no-such-program-fist\"] }\n\
             command = \"print('a')\"\n\
         ",
@@ -887,6 +956,7 @@ mod tests {
             temp_dir.join("b.toml"),
             "\
             [dup]\n\
+            prefix = \"\"\n\
             command = \"print('b')\"\n\
         ",
         )
@@ -936,13 +1006,13 @@ mod tests {
         let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, true);
         assert!(errors.is_empty(), "unexpected load errors: {errors:?}");
 
-        // Check both actions are present
-        assert!(actions.contains_key("top_action"));
-        assert!(actions.contains_key("inner_action"));
+        // Check both actions are present under their resolved prefixed keys
+        assert!(actions.contains_key("top: top_action"));
+        assert!(actions.contains_key("inner: inner_action"));
 
         // the default prefix resolves to the stem of the declaring file
-        assert_eq!(actions["top_action"].prefix, "top");
-        assert_eq!(actions["inner_action"].prefix, "inner");
+        assert_eq!(actions["top: top_action"].prefix, "top");
+        assert_eq!(actions["inner: inner_action"].prefix, "inner");
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
@@ -984,18 +1054,65 @@ mod tests {
         let (actions, errors) =
             MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, true);
         assert!(errors.is_empty(), "unexpected load errors: {errors:?}");
-        assert!(actions.contains_key("installed"));
-        assert!(!actions.contains_key("missing"));
+        assert!(actions.contains_key("gates: installed"));
+        assert!(!actions.contains_key("gates: missing"));
         // the dead alternative is stripped, the viable one keeps the action
-        assert_eq!(actions["still_possible"].condition.len(), 1);
+        assert_eq!(actions["gates: still_possible"].condition.len(), 1);
         // an action with no conditions at all stays visible
-        assert!(actions.contains_key("always"));
+        assert!(actions.contains_key("gates: always"));
 
         // tooling can inspect the unfiltered set
         let (unfiltered, errors) =
             MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, false);
         assert!(errors.is_empty(), "unexpected load errors: {errors:?}");
-        assert!(unfiltered.contains_key("missing"));
+        assert!(unfiltered.contains_key("gates: missing"));
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn prefixed_keys_coexist_and_resolve_unambiguously() {
+        let temp_dir = std::env::temp_dir().join("fist_test_prefixed_coexist");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).unwrap();
+
+        std::fs::write(
+            temp_dir.join("diff.toml"),
+            "[diff]\nprefix = \"\"\ncommand = \"print('file')\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            temp_dir.join("git.toml"),
+            "[diff]\ncommand = \"print('git')\"\n\n[status]\ncommand = \"print('st')\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            temp_dir.join("a.toml"),
+            "[shared]\ncommand = \"print('a')\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            temp_dir.join("b.toml"),
+            "[shared]\ncommand = \"print('b')\"\n",
+        )
+        .unwrap();
+
+        let (actions, errors) =
+            MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, true);
+        assert!(errors.is_empty(), "unexpected load errors: {errors:?}");
+
+        assert_eq!(actions.resolve("diff").unwrap().0, "diff");
+        assert_eq!(actions.resolve("git: diff").unwrap().0, "git: diff");
+        assert_eq!(actions.resolve("status").unwrap().0, "git: status");
+        assert_eq!(actions.resolve("git: status").unwrap().0, "git: status");
+        assert!(matches!(
+            actions.resolve("shared"),
+            Err(ActionResolveError::Ambiguous(ref m)) if m.len() == 2
+        ));
+
+        assert_eq!(actions.short_name("git: status"), "status");
+        assert_eq!(actions.short_name("git: diff"), "git: diff");
+        assert_eq!(actions.short_name("diff"), "diff");
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

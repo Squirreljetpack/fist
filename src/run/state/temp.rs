@@ -111,7 +111,7 @@ define_collection_wrapper!(
 );
 
 /// What a menu prompt's input is for, deciding how its value is applied.
-#[derive(Debug, strum_macros::Display, Clone, Copy)]
+#[derive(Debug, strum::Display, Clone, Copy)]
 pub enum PromptKind {
     New,
     #[strum(serialize = "New folder")]

@@ -51,7 +51,7 @@ pub const DEST_KINDS: [&str; 4] = ["copy", "move", "symlink", "extract"];
 /// Selector over queued operations used by `ExecuteQueue`/`ClearQueue`.
 /// Parsing is ASCII case-insensitive for the reserved spellings; any other
 /// value (including the empty string) is a custom [`QueueKind`].
-#[derive(Debug, Clone, PartialEq, Eq, strum_macros::EnumString, strum_macros::Display)]
+#[derive(Debug, Clone, PartialEq, Eq, strum::EnumString, strum::Display)]
 #[strum(ascii_case_insensitive)]
 pub enum QueueSelector {
     /// Every queue kind.
@@ -93,11 +93,15 @@ pub fn validate_queue_kind(
     if BUILTIN_KINDS.contains(&kind) {
         return Ok(());
     }
-    let is_custom = actions.is_some_and(|acts| acts.contains_key(kind));
-    if is_custom {
-        Ok(())
-    } else {
-        Err(format!("Unknown queue kind: {kind}"))
+    match actions.map(|acts| acts.resolve(kind)) {
+        Some(Ok(_)) => Ok(()),
+        Some(Err(crate::menu::ActionResolveError::Ambiguous(matches))) => Err(format!(
+            "Ambiguous queue kind {kind:?}; matches: {}",
+            matches.join(", ")
+        )),
+        Some(Err(crate::menu::ActionResolveError::NotFound)) | None => {
+            Err(format!("Unknown queue kind: {kind}"))
+        }
     }
 }
 
@@ -810,10 +814,11 @@ impl QUEUE {
                 }
             }
             QueueSelector::Kind(kind) => {
+                let canonical = Self::resolve_kind(kind);
                 let matching: Vec<usize> = pending
                     .iter()
                     .copied()
-                    .filter(|&i| state.shared[i].kind == *kind)
+                    .filter(|&i| state.shared[i].kind == canonical)
                     .collect();
                 if matching.is_empty() {
                     SelectorResult::NoItems
@@ -928,6 +933,18 @@ impl QUEUE {
 
     // ------------- clear --------------
 
+    /// Resolve a selector kind (which may omit an unambiguous prefix) to the
+    /// canonical key stored in `QueueItem.kind`.
+    fn resolve_kind<'a>(kind: &'a str) -> &'a str {
+        if BUILTIN_KINDS.contains(&kind) {
+            return kind;
+        }
+        menu_actions()
+            .resolve(kind)
+            .map(|(canonical, _)| canonical)
+            .unwrap_or(kind)
+    }
+
     /// Whether `kind` is covered by `selector`.
     fn kind_matches(
         selector: &QueueSelector,
@@ -937,7 +954,7 @@ impl QUEUE {
             QueueSelector::All => true,
             QueueSelector::Builtins => DEST_KINDS.contains(&kind),
             QueueSelector::First | QueueSelector::Last => true,
-            QueueSelector::Kind(k) => k == kind,
+            QueueSelector::Kind(k) => Self::resolve_kind(k) == kind,
         }
     }
 

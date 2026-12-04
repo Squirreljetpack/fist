@@ -12,7 +12,7 @@ mod db {
 }
 
 mod lessfilter {
-    #[derive(Default, Debug, Clone, Copy, clap::ValueEnum, strum_macros::Display)]
+    #[derive(Default, Debug, Clone, Copy, clap::ValueEnum, strum::Display)]
     #[strum(serialize_all = "lowercase")]
     pub enum Preset {
         #[clap(alias = "p")]

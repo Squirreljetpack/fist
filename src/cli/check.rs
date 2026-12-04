@@ -203,21 +203,7 @@ fn check(
         seen.push(key);
     }
 
-    // 4. menu rows must be distinguishable: a prefix can make two different
-    //    keys render identically (e.g. `["git: diff"]` vs `["diff"]` under
-    //    prefix `git`)
-    let mut rendered: Vec<(String, &str)> = Vec::new();
-    for (key, action) in actions_map.iter() {
-        let name = action.display_name(key);
-        if let Some((_, other)) = rendered.iter().find(|(n, _)| *n == name) {
-            r.error(format!(
-                "actions {other:?} and {key:?} both render as {name:?} in the menu"
-            ));
-        }
-        rendered.push((name, key));
-    }
-
-    // 5. bindings referencing missing action keys (queue selectors only:
+    // 4. bindings referencing missing action keys (queue selectors only:
     //    ExecuteQueue/ClearQueue payloads are menu-action keys, Enqueue is queue kind)
     if mm.is_file() {
         let (binds, _help) = get_mm_binds(mm);

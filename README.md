@@ -564,15 +564,23 @@ fist integrates into [CommandSpace](https://github.com/Squirreljetpack/command-s
    rm -rf ~/.config/fist ~/.local/state/fist ~/.cache/fist
    ```
 
-### Docs
+### FAQ
+
+**What do I do next?**
 
 Help is plentiful and always readily accessible: in the [user documentation](https://squirreljetpack.github.io/fist-docs/), from the command line via `--help`, or in-app via `alt-h`.
-
-### FAQ
 
 **f:st crashed!**
 
 Likely too many results, usually only possible when enabling `follow` in the Find pane. `f:st` doesn't bound item ingestion, so it can exceed your RAM capacity.
+
+**Is the fuzzy filter typo-resistant?**
+
+No, but there is a [setting for it](https://squirreljetpack.github.io/matchmaker-docs/queries#matching-backends-and-scoring).
+
+**How do I copy to clipboard?**
+
+`CopyPath` adds the file path to your system clipboard (this one works over ssh). `Copy` (`ctrl-c`) adds the file both to the queue and your system clipboard.
 
 ### See also
 
@@ -586,5 +594,3 @@ Likely too many results, usually only possible when enabling `follow` in the Fin
 
 F:st is licensed under the GNU Affero General Public License, version 3. See
 [LICENSE](./LICENSE).
-
-

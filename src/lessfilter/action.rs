@@ -14,14 +14,7 @@ use crate::lessfilter::helpers::{
 };
 
 #[derive(
-    Debug,
-    Hash,
-    PartialEq,
-    Eq,
-    Clone,
-    serde::Serialize,
-    strum_macros::Display,
-    strum_macros::EnumString,
+    Debug, Hash, PartialEq, Eq, Clone, serde::Serialize, strum::Display, strum::EnumString,
 )]
 #[serde(untagged)]
 pub enum Action {

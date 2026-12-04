@@ -27,7 +27,7 @@ pub struct Connection {
 }
 
 #[allow(non_camel_case_types)]
-#[derive(Debug, Copy, Clone, clap::ValueEnum, strum_macros::Display)]
+#[derive(Debug, Copy, Clone, clap::ValueEnum, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub enum DbTable {
     apps,

@@ -60,7 +60,7 @@ bitflags! {
 /// Severity / category level for toast notifications.
 ///
 /// Determines the color and text modifier applied to the toast's prefix span.
-#[derive(Copy, Clone, Debug, Default, strum_macros::Display)]
+#[derive(Copy, Clone, Debug, Default, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub enum ToastStyle {
     /// Plain note, styled dim/italic.
