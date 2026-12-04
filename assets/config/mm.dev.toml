@@ -76,6 +76,9 @@ max_height = 16
 "alt-left" = "HScroll(-1)"
 "alt-up" = "VScroll(1)"
 "alt-down" = "VScroll(-1)"
+"alt-shift-=" = "ExpandPreview(5)"
+"alt-+" = "ExpandPreview(5)"
+"alt-shift-hyphen" = "ShrinkPreview(5)"
 
 ### Views
 "right" = "Advance"

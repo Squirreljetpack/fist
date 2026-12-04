@@ -23,16 +23,6 @@ pub fn tokio_from_script(script: &str) -> tokio::process::Command {
     cmd
 }
 
-pub fn maybe_tty() -> Stdio {
-    if let Ok(mut tty) = std::fs::File::open("/dev/tty") {
-        let _ = std::io::Write::flush(&mut tty); // does nothing but seems logical
-        Stdio::from(tty)
-    } else {
-        log::error!("Failed to open /dev/tty");
-        Stdio::inherit()
-    }
-}
-
 /// Path of the stderr log for spawned commands, stored by `init_logger`.
 /// Unset when spawned commands keep the terminal's stderr (`-v`).
 pub static COMMAND_LOG_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);

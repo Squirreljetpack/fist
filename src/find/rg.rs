@@ -42,7 +42,7 @@ pub fn is_inverted(args: &[OsString]) -> bool {
 
 #[allow(clippy::too_many_arguments)]
 pub fn build_rg_args(
-    mut vis: Visibility,
+    vis: Visibility,
     sort: SortOrder,
     context: [usize; 2],
     case: When,
@@ -64,8 +64,7 @@ pub fn build_rg_args(
         extra_args.extend(cfg.default_args.iter().map(|s| s.into()));
     }
 
-    vis.no_follow |= cfg.base_args.iter().any(|x| x == "--no-follow");
-    if !vis.no_follow {
+    if vis.follow && !cfg.base_args.iter().any(|x| x == "--no-follow") {
         ret.push("--follow".into());
     }
 

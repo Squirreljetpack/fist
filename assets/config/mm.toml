@@ -131,6 +131,9 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-shift-left" = "PreviewHScroll(-1)"
 "ctrl-shift-up" = "PreviewScroll(1)"
 "ctrl-shift-down" = "PreviewScroll(-1)"
+"alt-shift-=" = "ExpandPreview(5)"
+"alt-+" = "ExpandPreview(5)"
+"alt-shift-hyphen" = "ShrinkPreview(5)"
 
 ### Views
 

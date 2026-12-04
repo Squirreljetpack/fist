@@ -201,8 +201,9 @@ pub enum FsAction {
     ExecuteWait(String),
     /// Like [`Self::Execute`], but pipe stdout through the pager.
     ExecPaged(String),
-    /// Like [`Self::Execute`], but connect stdin/stdout/stderr to the tty.
-    ExecTTY(String),
+    /// Like [`Self::Execute`], but leave stdin/stdout/stderr inherited instead
+    /// of redirecting to the tty.
+    ExecInherit(String),
     /// Execute silently (null stdio, no wait) and detached (`.detach()`).
     ExecDetached(String),
     /// Execute silently (null stdio, no wait) without detaching.
@@ -1847,13 +1848,13 @@ pub fn fsaction_handler(
         | FsAction::ExecuteOrConfirm(_)
         | FsAction::ExecuteWait(_)
         | FsAction::ExecPaged(_)
-        | FsAction::ExecTTY(_)) => {
+        | FsAction::ExecInherit(_)) => {
             let (mode, template) = match fa {
                 FsAction::Execute(t) => (ExecutionMode::Normal, t),
                 FsAction::ExecuteOrConfirm(t) => (ExecutionMode::ExecuteOrConfirm, t),
                 FsAction::ExecuteWait(t) => (ExecutionMode::ExecuteWait, t),
                 FsAction::ExecPaged(t) => (ExecutionMode::Paged, t),
-                FsAction::ExecTTY(t) => (ExecutionMode::Tty, t),
+                FsAction::ExecInherit(t) => (ExecutionMode::Inherit, t),
                 _ => unreachable!(),
             };
             state.discriminant_payload = Some(mode.discriminant());
@@ -2241,7 +2242,7 @@ enum_from_str_display! {
 
     tuples:
     JumpOrAccept, SetAlias, Enqueue, SetSort,
-    ExecPaged = ExecutePaged, ExecTTY = ExecuteTTY, ExecDetached = ExecuteDetached, ExecSilent = ExecuteSilent, CopyCommand, CopyCommandAsync;
+    ExecPaged = ExecutePaged, ExecInherit = ExecuteInherit, ExecDetached = ExecuteDetached, ExecSilent = ExecuteSilent, CopyCommand, CopyCommandAsync;
 
     defaults:
     (Delete, false), (Trash, false),     (OpenStash, String::new()), (PushStash, String::new()), (Stash, String::new())

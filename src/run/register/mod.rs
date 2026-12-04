@@ -103,7 +103,7 @@ impl FsMatchmaker {
     }
 
     /// Handles `Interrupt::Execute`: the fist execution modes (`Execute`,
-    /// `ExecPaged`, `ExecTTY`) and bare templates from e.g. `FsAction::Advance`
+    /// `ExecPaged`, `ExecInherit`) and bare templates from e.g. `FsAction::Advance`
     /// (no discriminant = [`ExecutionMode::Normal`]). Waits for the child.
     pub fn register_execute_handler(&mut self) {
         self.register_interrupt_handler(Interrupt::Execute, move |state| {

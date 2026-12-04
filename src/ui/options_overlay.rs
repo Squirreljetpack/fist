@@ -282,7 +282,7 @@ impl OptionsOverlay {
                 )
             }
         };
-        let ret = vec![
+        let mut ret = vec![
             (hidden_label, Some(vis.hidden || vis.hidden_only)),
             (
                 bold_indices("Ignore", [0], self.item_style()),
@@ -291,6 +291,12 @@ impl OptionsOverlay {
             dirs_label,
             (bold_indices("all", [0], self.item_style()), Some(vis.all())),
         ];
+        if STACK::with_current(|p| matches!(p, FsView::Find { .. })) {
+            ret.push((
+                bold_indices("follow symlinks", [0], self.item_style()),
+                Some(vis.follow),
+            ));
+        }
 
         ret
     }
@@ -448,7 +454,7 @@ impl OptionsOverlay {
                 reload = STACK::with_current_mut(|p| {
                     if let Some(vis) = p.vis_mut() {
                         let before = *vis;
-                        if !matches!(y, 2 | 3) {
+                        if !matches!(y, 2 | 3 | 4) {
                             vis.set_all(false);
                         }
                         match y {
@@ -470,6 +476,7 @@ impl OptionsOverlay {
                                 }
                             }
                             3 => vis.toggle_all(),
+                            4 => vis.follow = !vis.follow,
                             _ => {}
                         }
                         *vis != before
@@ -663,6 +670,21 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
                     let changed = target != *p.sort_mut();
                     *p.sort_mut() = target;
                     changed
+                });
+            }
+
+            // follow toggle (visibility column, Find pane only; dispatched before
+            // the sort arm because db views use 'f' for frecency)
+            'f' if self.view_lens[0] > 0
+                && STACK::with_current(|p| matches!(p, FsView::Find { .. })) =>
+            {
+                reload = STACK::with_current_mut(|p| {
+                    if let Some(vis) = p.vis_mut() {
+                        vis.follow = !vis.follow;
+                        true
+                    } else {
+                        false
+                    }
                 });
             }
 

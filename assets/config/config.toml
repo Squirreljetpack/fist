@@ -17,7 +17,7 @@ show_preview = 60
 show_preview = 60
 lock_prompt = "auto"
 
-# exclusions = [ "~/.cache", "~/.Trash", "node_modules", "target" ]
+# exclusions = [ "~/Library", "~/micromamba", "~/.cache", "~/.Trash", "node_modules", "target" ]
 
 [views.search]
 show_preview = 20

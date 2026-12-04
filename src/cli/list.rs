@@ -2,7 +2,11 @@
 //!
 //! The SortOrder arms for listing exist in exactly one place
 //! ([`print_sorted`]); output formatting shares [`crate::cli::handlers::print`].
-use std::{ffi::OsString, path::PathBuf, process::Command};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use ansi_to_tui::IntoText;
 use cba::{
@@ -72,6 +76,7 @@ pub fn nav_list(
 
 /// fd-backed listing (`fs [pattern] --list`): spawn fd, stream-filter, print.
 pub fn fd_list(
+    cwd: &Path,
     vis: Visibility,
     types: &[FileTypeArg],
     paths: &[OsString],
@@ -81,7 +86,7 @@ pub fn fd_list(
 ) -> Result<(), CliError> {
     let (prog, args) = (
         "fd",
-        build_fd_args(vis, types, paths, fd_args, &cfg.global.views.find.fd),
+        build_fd_args(cwd, vis, types, paths, fd_args, &cfg.global.views.find.fd),
     );
 
     let (_child, stdout) = match Command::new(prog).args(args).spawn_piped()._ebog() {

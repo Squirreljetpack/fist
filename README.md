@@ -1,34 +1,32 @@
 # F:st
 
-F:st is a tactile file manager that runs in your terminal.
-
-> [!NOTE]
-> This intro was typed by a human — except for the emdashes, those were [copied from AI](https://share.gemini.google/wqqerTAOVAWV).
+Doing stuff with files mostly reduces to 2 steps: browse, act — and repeat until ~~dead~~ done. `f:st` makes this loop as natural as it was always meant to be.
 
 ---
 
 <img src=".README.assets/splash.png" alt="Size-sorted file list filtered to images, with a photo preview" width="747" />
 
-The filesystem is a gnarly, sprawling beast. Attempting to navigate it in the terminal is a miserable experience, and built-in file managers are not much better. How do you organize items you downloaded, find a file you edited last week, check your most visited directories, convert media files, find large files to free up disk space, swap two files, share files between devices, extract archives and so on and on?
+### To browse
 
-The problem lies mostly with its strengths: scale and versatility. The first makes it difficult to navigate, the second makes it awkward to manipulate — too few features and you can't do what you need to, too many and things get bloated.
-But the problem is maybe not an impossible one.
+Choose a view type based on what you feel like: the contents of a directory, a recursive search, a full-text search, recent files and folders, or [something else](#Views).
 
-F:st provides just one view, a single list of files, and maximizes what can be done with it. The list can be the contents of a directory, or the results of a recursive search, a full text search, your recent files and folders, or other custom lists. Importantly, these searches run extremely efficiently, indexing your entire filesystem in seconds, after which the fuzzy filter[^typo] floats just the ones you were thinking of to the top. No matter where you need to be, *there you are* (in a couple of keystrokes)[^addendum].
+For example:
 
-The second problem, which puts power and complexity at odds with each other, is really a problem of *strategy*. Most of the things we need from our files fall into a few broad categories: opening, previewing, editing, checking metadata[^metadata], as well as a few others. F:st provides a preconfigured [dispatcher](#lessfilter), so that you can do things without needing to think about *how* to do them. For example, the right arrow key steps into things: it enters directly into directories, archives and volumes, opens files in your editor and images in a viewer.
+- **Move files:** Run `x Do` to browse `~/Downloads`, type `.pn` to filter to `png`, `ctrl-a + ctrl-x` to cut all, `ctrl+g` to list [frecent](https://en.wikipedia.org/wiki/Frecency) directories, type `P` and accept the top `~/Pictures` result, then press a final `ctrl-v` to paste.
+- **Find an old note:** Check the [file history](#History) view, or type a word from the note straight into the full-text [search pane](#search).
 
-For all else, such as media conversion, comparing directories, sending files and other odd tools which are occasionally useful to have on hand, f:st provides an extensible [contextual menu](#menu). The same principles that guide the rest of the app are applied here: clutter is reduced by only showing actions valid on the current selections, the help menu is always available for a description of the available options, and the execution model is tightly integrated with other features of f:st, allowing you to bind, background and queue tasks — the purpose of minimal interface is to clarify the power and flexibility concealed beneath.
+https://github.com/user-attachments/assets/1b73b148-968e-4dd3-a870-3f0ee13de679
 
-Good tools should feel comfortable to pick up and use. In many words, they should be intuitive and responsive, transparent in what they do, adaptable to your preferences and rewarding to master, staying out of the way while delivering power and utility as naturally as an extension of your self.
+[^not-mouse]: & keyboard, obviously
 
-In one word, they should be *tactile*[^tactile].
+### To act
 
-[^typo]: optionally typo-resistant or regex-driven
+Usually, what you want to do with a file is either open it, preview it, edit it or check its metadata[^metadata]. `f:st` provides a [dispatcher](#lessfilter) so the main keybinds do things without you needing to think about *how* to do them. For example, pressing the right arrow key simply steps into things: it enters directly into directories, archives, and volumes, opens files in your editor, and opens images in a viewer.
 
-[^addendum]: Compare this to having to use standard file managers or cli tools, where you need to learn filter grammars or organizational schemes. Here, the process is always the same: choose the list type, (optionally, choose a sort or filter), and type in a fragment of the file's path. Then, to return, `ctrl-z` takes you back in the view stack.
+For everything else, like media conversion, comparisons, sending files, and other odd tools that are occasionally useful to have on hand, `f:st` provides an extensible contextual menu. Only valid actions are shown, and as elsewhere, help/reminders can be reached through `F1`.
 
-[^tactile]: If f:st does not live up to that standard in any way, [let me know](https://github.com/Squirreljetpack/fist/issues)!
+> [!NOTE]
+> If you're coming from a GUI, the mouse support, rich/interactive previews and context menu should all be familiar. One difference you might notice however is the speed: indexing, filtering and sorting your entire filesystem are all nearly instantaneous in `f:st` — not only that, but our results are fresh, never frozen!
 
 [^metadata]: image dimensions, media type, encoding
 
@@ -333,7 +331,9 @@ Moreover, f:st uses the same system for bindings as [matchmaker](https://squirre
 
 <img src=".README.assets/queue-overlay.png" alt="Queue overlay with pending copy and move operations" width="666" />
 
-The **Queue** overlay (`alt-u`) lists the pending file operations. Rows show their kind, source, destination, and progress, and can be edited, rearranged, cancelled, filtered, removed and executed from the overlay.
+The **Queue** overlay (`alt-u`) lists the pending file operations. Rows can be edited, rearranged, cancelled, filtered, removed and executed from the overlay.
+
+Special operations like `copy` are backed by a scheduler which does useful stuff like pausing and restarting the jobs, as well as optimizing transfer speeds and ensuring file integrity.
 
 The `Move` and `Copy`[^copy-file] actions enqueue items under the `move` and `copy` kinds. `Paste` (`ctrl-v`) executes every queued `copy`, `move` and `symlink` item without enterring the overlay, transferring files into the active directory. The other relevant actions are: `ExecuteQueue(selector)`, `Enqueue(kind)` and `ClearQueue(selector)`[^selectors].
 
@@ -568,6 +568,12 @@ fist integrates into [CommandSpace](https://github.com/Squirreljetpack/command-s
 
 Help is plentiful and always readily accessible: in the [user documentation](https://squirreljetpack.github.io/fist-docs/), from the command line via `--help`, or in-app via `alt-h`.
 
+### FAQ
+
+**f:st crashed!**
+
+Likely too many results, usually only possible when enabling `follow` in the Find pane. `f:st` doesn't bound item ingestion, so it can exceed your RAM capacity.
+
 ### See also
 
 - [junegunn/fzf](https://github.com/junegunn/fzf)
@@ -580,3 +586,5 @@ Help is plentiful and always readily accessible: in the [user documentation](htt
 
 F:st is licensed under the GNU Affero General Public License, version 3. See
 [LICENSE](./LICENSE).
+
+

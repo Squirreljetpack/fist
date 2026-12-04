@@ -12,7 +12,7 @@ use crate::{
     lua::{execute, load_script},
     pager,
     run::state::{ExecuteHandlerShouldProcessParent, STACK, STORE, menu_actions},
-    utils::{command::maybe_tty, formatter::format_state_at, prompt::await_continue},
+    utils::{formatter::format_state_at, prompt::await_continue},
 };
 
 /// Execution mode of the `FsAction::Execute*` variants, transported through
@@ -26,7 +26,7 @@ pub enum ExecutionMode {
     Copy = 0,
     Normal = 1,
     Paged = 2,
-    Tty = 3,
+    Inherit = 3,
     Detached = 4,
     Silent = 5,
     /// Generated keybind help ([`crate::run::FsAction::Help`]), handled by the
@@ -74,7 +74,7 @@ impl ExecutionMode {
         match d {
             1 => Some(Self::Normal),
             2 => Some(Self::Paged),
-            3 => Some(Self::Tty),
+            3 => Some(Self::Inherit),
             7 => Some(Self::MenuAction),
             8 => Some(Self::LuaCommand),
             9 => Some(Self::LuaCommandPaged),
@@ -225,9 +225,10 @@ mod stdout_redirect {
     }
 }
 
-/// Build the command for an execution mode. `Paged` pipes stdout (into the
-/// pager), `Tty` connects everything to the tty, the silent modes use null
-/// stdio and `Detached` additionally applies `.detach()`.
+/// Build the command for an execution mode. `Normal`/`ExecuteOrConfirm`/`ExecuteWait`
+/// connect stdio to the tty, `Inherit` leaves stdin/stdout/stderr inherited,
+/// `Paged` pipes stdout (into the pager), the silent modes use null stdio, and
+/// `Detached` additionally applies `.detach()`.
 pub(super) fn build_exec_command(
     mode: ExecutionMode,
     cmd: &str,
@@ -235,13 +236,19 @@ pub(super) fn build_exec_command(
     vars: EnvVars,
 ) -> Option<Command> {
     let mut builder = Command::from_script(cmd, &[]);
-    builder.envs(vars).stdin(tty_or_inherit());
+    builder.envs(vars);
     if let Some(c) = cwd {
         builder.current_dir(c);
     }
 
     match mode {
-        ExecutionMode::Normal | ExecutionMode::ExecuteOrConfirm | ExecutionMode::ExecuteWait => {}
+        ExecutionMode::Normal | ExecutionMode::ExecuteOrConfirm | ExecutionMode::ExecuteWait => {
+            builder
+                .stdout(tty_or_inherit())
+                .stderr(tty_or_inherit())
+                .stdin(tty_or_inherit());
+        }
+        ExecutionMode::Inherit => {}
         ExecutionMode::Paged => {
             // prepare to pipe stdout to the pager; stdin stays on the terminal
             // so interactive children can still read keys. `FS_PAGED=true` lets
@@ -250,13 +257,7 @@ pub(super) fn build_exec_command(
             builder
                 .env("FS_PAGED", "true")
                 .stdout(Stdio::piped())
-                .stdin(maybe_tty());
-        }
-        ExecutionMode::Tty => {
-            builder
-                .stdout(maybe_tty())
-                .stderr(maybe_tty())
-                .stdin(maybe_tty());
+                .stdin(tty_or_inherit());
         }
         ExecutionMode::Detached => {
             builder
@@ -315,7 +316,7 @@ pub(super) fn wait_exec(
             }
         },
         ExecutionMode::Detached | ExecutionMode::Silent => false,
-        ExecutionMode::Normal | ExecutionMode::Tty => match child.wait() {
+        ExecutionMode::Normal | ExecutionMode::Inherit => match child.wait() {
             Ok(i) => {
                 info!("Command [{cmd}] exited with {i}");
                 i.success()

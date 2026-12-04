@@ -1,4 +1,8 @@
-use std::{collections::BTreeSet, ffi::OsString};
+use std::{
+    collections::BTreeSet,
+    ffi::OsString,
+    path::{Path, PathBuf},
+};
 
 use cba::{vec_, wbog};
 
@@ -14,6 +18,7 @@ pub fn default_exclusions() -> Vec<String> {
             ".DS_Store",
             ".localized",
             ".cache",
+            "~/Library",
             ]
         } else if #[cfg(target_os = "windows")] {
             vec_![
@@ -33,29 +38,34 @@ pub fn default_exclusions() -> Vec<String> {
     }
 }
 
-pub fn default_home_exclusions() -> Vec<String> {
-    cfg_if::cfg_if! {
-        if #[cfg(target_os = "macos")] {
-            vec_![
-            "/Library/",
-            "/micromamba/",
-            ]
-        } else if #[cfg(target_os = "windows")] {
-            vec_![
+fn format_rooted_glob(
+    rel: &Path,
+    trailing_slash: bool,
+) -> String {
+    let mut s = String::from("/");
+    let rel_str = rel.to_string_lossy();
+    #[cfg(windows)]
+    let rel_str = rel_str.replace('\\', "/");
+    s.push_str(&rel_str);
+    if trailing_slash && !s.ends_with('/') {
+        s.push('/');
+    }
+    s
+}
 
-            ]
-        } else if #[cfg(target_os = "linux")] {
-            vec_![
-            "/.Trash",
-            "/.local/share/Trash",
-            ]
-        } else {
-            vec_![
-            ]
-        }
+fn push_exclusion(
+    ret: &mut Vec<OsString>,
+    seen: &mut BTreeSet<String>,
+    glob: String,
+) {
+    if seen.insert(glob.clone()) {
+        ret.push("-E".into());
+        ret.push(glob.into());
     }
 }
+
 pub fn build_fd_args(
+    cwd: &Path,
     mut vis: Visibility,
     types: &[FileTypeArg],
     paths: &[OsString], // last element is the pattern
@@ -120,9 +130,7 @@ pub fn build_fd_args(
     }
 
     // "smart" vis settings
-    // allow base_args to override the default true for vis.follow
-    vis.no_follow |= cfg.base_args.iter().any(|x| x == "--no-follow");
-    if !vis.no_follow {
+    if vis.follow && !cfg.base_args.iter().any(|x| x == "--no-follow") {
         ret.push("--follow".into());
     }
     // auto-enable hidden on some patterns
@@ -164,9 +172,57 @@ pub fn build_fd_args(
 
     // add -E
     if !vis.all() {
+        let search_paths = &paths[..paths.len().saturating_sub(1)];
+        let roots: Vec<PathBuf> = if search_paths.is_empty() {
+            vec![cwd.to_path_buf()]
+        } else {
+            search_paths
+                .iter()
+                .map(|p| {
+                    let p = Path::new(p);
+                    if p.is_absolute() {
+                        p.to_path_buf()
+                    } else {
+                        cwd.join(p)
+                    }
+                })
+                .collect()
+        };
+
+        let mut seen = BTreeSet::new();
         for e in &cfg.exclusions {
-            ret.push("-E".into());
-            ret.push(crate::utils::path::expand_tilde(e).into());
+            let is_tilde =
+                e == "~" || e.starts_with("~/") || (cfg!(windows) && e.starts_with("~\\"));
+            let trailing_slash = e.ends_with('/') || (cfg!(windows) && e.ends_with('\\'));
+
+            if is_tilde {
+                let expanded = crate::utils::path::expand_tilde(e);
+                let abs_e = Path::new(&expanded);
+                for root in &roots {
+                    if root.starts_with(abs_e) {
+                        continue;
+                    }
+                    if let Ok(rel) = abs_e.strip_prefix(root) {
+                        push_exclusion(&mut ret, &mut seen, format_rooted_glob(rel, trailing_slash));
+                    }
+                }
+            } else if Path::new(e).is_absolute() {
+                let abs_e = Path::new(e);
+                for root in &roots {
+                    if root.starts_with(abs_e) {
+                        continue;
+                    }
+                    if *root != *Path::new(std::path::MAIN_SEPARATOR_STR)
+                        && let Ok(rel) = abs_e.strip_prefix(root)
+                    {
+                        push_exclusion(&mut ret, &mut seen, format_rooted_glob(rel, trailing_slash));
+                    } else {
+                        push_exclusion(&mut ret, &mut seen, e.clone());
+                    }
+                }
+            } else {
+                push_exclusion(&mut ret, &mut seen, e.clone());
+            }
         }
 
         // `--hidden` would otherwise descend into VCS metadata, which no ignore
@@ -268,7 +324,7 @@ mod tests {
             OsString::from(r"\.git$"),
         ];
         let cfg = FdConfig::default();
-        let args = build_fd_args(Visibility::default(), &[], &paths, &[], &cfg);
+        let args = build_fd_args(Path::new("/"), Visibility::default(), &[], &paths, &[], &cfg);
 
         let search_paths: Vec<_> = args
             .windows(2)
@@ -281,19 +337,35 @@ mod tests {
 
     #[test]
     fn test_build_fd_args_exclusions_tilde() {
+        let home = PathBuf::from(crate::utils::path::expand_tilde("~"));
         let cfg = FdConfig {
-            exclusions: vec!["~/.cache".into(), "target".into()],
+            exclusions: vec!["~/Library".into(), "target".into()],
             ..Default::default()
         };
-        let args = build_fd_args(Visibility::default(), &[], &[], &[], &cfg);
 
-        let exclusions: Vec<_> = args
-            .windows(2)
-            .filter(|w| w[0] == "-E")
-            .map(|w| w[1].to_str().unwrap())
-            .collect();
+        let exclusions_for = |cwd: &Path| -> Vec<String> {
+            build_fd_args(cwd, Visibility::default(), &[], &[], &[], &cfg)
+                .windows(2)
+                .filter(|w| w[0] == "-E")
+                .map(|w| w[1].to_string_lossy().into_owned())
+                .collect()
+        };
 
-        assert!(exclusions.contains(&crate::utils::path::expand_tilde("~/.cache").as_str()));
-        assert!(exclusions.contains(&"target"));
+        // From ~: root-relative /Library
+        let from_home = exclusions_for(&home);
+        assert!(from_home.contains(&"/Library".to_string()));
+        assert!(from_home.contains(&"target".to_string()));
+
+        // From parent of ~: relative to that parent
+        if let Some(parent) = home.parent() {
+            let home_name = home.file_name().unwrap().to_string_lossy();
+            let from_parent = exclusions_for(parent);
+            assert!(from_parent.contains(&format!("/{home_name}/Library")));
+        }
+
+        // From inside ~/Library: omitted
+        let inside = exclusions_for(&home.join("Library").join("Mail"));
+        assert!(!inside.iter().any(|e| e.contains("Library")));
+        assert!(inside.contains(&"target".to_string()));
     }
 }

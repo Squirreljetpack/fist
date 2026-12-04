@@ -79,14 +79,14 @@ pub struct Visibility {
     /// show only files
     pub files: bool,
 
-    /// Don't follow symlinks (tui only).
-    pub no_follow: bool,
+    /// Follow symlinks (tui only).
+    pub follow: bool,
 }
 
 impl Visibility {
     pub const DEFAULT: Self = Self {
         all: false,
-        no_follow: false,
+        follow: false,
         hidden: false,
         hidden_only: false,
         ignore: false,
@@ -222,7 +222,7 @@ impl Visibility {
             *self = Visibility {
                 all: true,
                 dirs: self.dirs,
-                no_follow: self.no_follow,
+                follow: self.follow,
                 ..Default::default()
             }
         } else {
@@ -308,9 +308,9 @@ pub struct PartialVisibility {
     #[arg(short = 'f', overrides_with = "dirs")]
     pub files: bool,
 
-    /// Don't follow symlinks (tui only).
+    /// Follow symlinks (tui only).
     #[arg(skip)]
-    pub no_follow: Option<bool>,
+    pub follow: Option<bool>,
 }
 
 #[cfg(feature = "serde")]
@@ -336,8 +336,8 @@ impl serde::Serialize for PartialVisibility {
         if let Some(v) = self.files() {
             map.serialize_entry("files", &v)?;
         }
-        if let Some(nf) = self.no_follow {
-            map.serialize_entry("follow", &!nf)?;
+        if let Some(f) = self.follow {
+            map.serialize_entry("follow", &f)?;
         }
         map.end()
     }
@@ -376,8 +376,7 @@ impl<'de> serde::Deserialize<'de> for PartialVisibility {
                         "unrestricted" => pv.set_unrestricted(access.next_value()?),
                         "files" => pv.set_files(access.next_value()?),
                         "follow" => {
-                            let follow: bool = access.next_value()?;
-                            pv.no_follow = Some(!follow);
+                            pv.follow = Some(access.next_value()?);
                         }
                         _ => {
                             return Err(serde::de::Error::unknown_field(&key, FIELDS));
@@ -494,11 +493,18 @@ impl PartialVisibility {
                     if let Some(i) = cfg.ignore() {
                         self.set_ignore(i);
                     }
+                    if self.follow.is_none() {
+                        self.follow = cfg.follow;
+                    }
                 // automatic flag set for git repo
                 } else if smart_git && super::git::in_git_repo(std::env::current_dir().ok()) {
                     vis.hidden = true;
                     vis.ignore = true;
                 }
+            } else if self.follow.is_none()
+                && let Some(cfg) = cfg
+            {
+                self.follow = cfg.follow;
             }
             vis.apply(self);
         }
@@ -529,8 +535,8 @@ impl Visibility {
                 self.dirs = true;
             }
         }
-        if let Some(v) = patch.no_follow {
-            self.no_follow = v;
+        if let Some(v) = patch.follow {
+            self.follow = v;
         }
         *self = self.validated();
     }

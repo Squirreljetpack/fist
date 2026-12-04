@@ -200,7 +200,7 @@ impl FsView {
                 let start_time = std::time::Instant::now();
                 let (prog, args) = (
                     "fd",
-                    build_fd_args(vis, types, paths, fd_args, &cfg.views.find.fd),
+                    build_fd_args(&cwd, vis, types, paths, fd_args, &cfg.views.find.fd),
                 );
 
                 log::info!("spawning: {}", display_sh_prog_and_args(prog, &args));
