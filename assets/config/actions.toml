@@ -17,8 +17,8 @@
 #   selected = "cursor"          requires an enabled cursor with an item;
 #                                strict additionally requires that nothing
 #                                is selected
-#   selected = "cwd"             non-strict requires the prompt directory be visible;
-#                                strict requires additionally that the current view be a nav view
+#   selected = "cwd"             non-strict matches in any nav view (nav_cwd);
+#                                strict requires the prompt focused on the view cwd
 #   selected = n                 exactly (strict) / at least n selected
 #                                items; the rule must match every one
 #   selected = "active"          Applies to the selected when any items are selected,

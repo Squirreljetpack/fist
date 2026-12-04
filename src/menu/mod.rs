@@ -420,7 +420,7 @@ impl MenuAction {
                 })
             )
         }) {
-            nav_cwd.or(fallback_target).into_iter().collect()
+            cwd.or(fallback_target).into_iter().collect()
         } else if self.condition.iter().any(|c| {
             matches!(
                 c,
@@ -430,7 +430,7 @@ impl MenuAction {
                 })
             )
         }) {
-            cwd.or(fallback_target).into_iter().collect()
+            nav_cwd.or(fallback_target).into_iter().collect()
         } else if self.condition.iter().any(|c| {
             matches!(
                 c,
@@ -596,9 +596,9 @@ pub enum SelectedCondition {
     /// evaluated against the cursor item.
     #[default]
     Cursor,
-    /// The current directory. Non-strict requires a current directory while
-    /// the cursor is disabled (the prompt state); strict requires the Nav
-    /// view directory, regardless of the cursor. The rule is evaluated
+    /// The current directory. Non-strict requires the Nav view directory,
+    /// regardless of the cursor; strict requires a current directory while
+    /// the cursor is disabled (the prompt state). The rule is evaluated
     /// against that directory.
     Cwd,
     /// The selected items: strict requires exactly *n*, non-strict at least
@@ -765,17 +765,19 @@ impl MenuCondition {
                     }
                     SelectedCondition::Cwd => {
                         if *strict {
+                            if cursor_disabled {
+                                match cwd {
+                                    Some(cwd) => vec![cwd],
+                                    None => return false,
+                                }
+                            } else {
+                                return false;
+                            }
+                        } else {
                             match nav_cwd {
                                 Some(nav) => vec![nav],
                                 None => return false,
                             }
-                        } else if cursor_disabled {
-                            match cwd {
-                                Some(cwd) => vec![cwd],
-                                None => return false,
-                            }
-                        } else {
-                            return false;
                         }
                     }
                     SelectedCondition::Selections(n) => {

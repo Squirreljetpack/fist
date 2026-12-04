@@ -127,12 +127,12 @@ condition = { selected = "active", condition = "type:f", strict = true }
 
 The rule must match every path in the target set chosen by `selected`:
 
-| `selected`           | non-strict                                                         | strict                                      |
-| -------------------- | ------------------------------------------------------------------ | ------------------------------------------- |
-| `"cursor"` (default) | an enabled cursor with an item                                     | additionally: nothing selected              |
-| `"cwd"`              | the prompt directory while the cursor is disabled                  | the Nav pane directory regardless of cursor |
-| *n*                  | at least *n* selected                                              | exactly *n* selected                        |
-| `"active"`           | selections, else cursor item, else prompt directory; fails if none | resolved target set is exactly one path     |
+| `selected`           | non-strict                                                         | strict                                            |
+| -------------------- | ------------------------------------------------------------------ | ------------------------------------------------- |
+| `"cursor"` (default) | an enabled cursor with an item                                     | additionally: nothing selected                    |
+| `"cwd"`              | the Nav pane directory regardless of cursor                        | the prompt directory while the cursor is disabled |
+| *n*                  | at least *n* selected                                              | exactly *n* selected                              |
+| `"active"`           | selections, else cursor item, else prompt directory; fails if none | resolved target set is exactly one path           |
 
 (`"single"` is accepted as a spelling of `"active"`.)
 

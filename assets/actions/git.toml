@@ -4,34 +4,30 @@
 strategy = "ExecPaged"
 condition = { selected = "cwd", condition = ["git", "have:git"], strict = false }
 command = """
-local dir = path.is_dir(paths[1]) and paths[1] or path.parent(paths[1])
-local cmd = "cd " .. util.shq(dir) .. [[ && {
-  git -c color.status=always status -sbu || exit
-  if ! git diff --quiet; then
-    echo "------MODIFIED------"
-    git --no-pager diff --color=always --compact-summary
-  fi
-  if ! git diff --cached --quiet; then
-    echo "-------STAGED-------"
-    git --no-pager diff --color=always --compact-summary
-  fi
-}]]
-os.execute(cmd)
+local opts = { cwd = paths[1], stdio = "inherit" }
+if not proc.run("git", { "-c", "color.status=always", "status", "-sbu" }, opts).ok then
+  return
+end
+if not proc.run("git", { "diff", "--quiet" }, { cwd = paths[1] }).ok then
+  print("------MODIFIED------")
+  io.flush()
+  proc.run("git", { "--no-pager", "diff", "--color=always", "--compact-summary" }, opts)
+end
+if not proc.run("git", { "diff", "--cached", "--quiet" }, { cwd = paths[1] }).ok then
+  print("-------STAGED-------")
+  io.flush()
+  proc.run("git", { "--no-pager", "diff", "--color=always", "--compact-summary" }, opts)
+end
 """
 
 ["diff"]
 strategy = "Exec"
-condition = { selected = "active", condition = ["git", "have:git"] }
+condition = { selected = "active", condition = ["git:unstaged", "have:git"] }
 command = """
-local first = paths[1]
-local dir = path.is_dir(first) and first or path.parent(first)
-local targets = {}
-if #paths == 1 then
-  targets[1] = path.is_dir(first) and "." or util.shq(path.base(first))
-else
-  for i, p in ipairs(paths) do
-    targets[i] = util.shq(p)
-  end
+local dir = path.is_dir(paths[1]) and paths[1] or path.parent(paths[1])
+local args = { "--paginate", "--literal-pathspecs", "diff", "-U999999", "--color=always", "--" }
+for _, p in ipairs(paths) do
+  args[#args + 1] = p
 end
-os.execute("cd " .. util.shq(dir) .. " && git --paginate --literal-pathspecs diff -U999999 --color=always -- " .. table.concat(targets, " "))
+proc.run("git", args, { cwd = dir, stdio = "inherit" })
 """

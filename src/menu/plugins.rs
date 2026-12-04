@@ -449,10 +449,10 @@ mod tests {
             None
         ));
 
-        // Cwd: non-strict needs a cwd while the cursor is disabled; strict
-        // needs the nav cwd regardless of the cursor.
+        // Cwd: non-strict needs the nav cwd regardless of the cursor; strict
+        // needs a cwd while the cursor is disabled.
         assert!(eval(
-            &cond(SelectedCondition::Cwd, false),
+            &cond(SelectedCondition::Cwd, true),
             &[],
             None,
             true,
@@ -460,7 +460,7 @@ mod tests {
             None
         ));
         assert!(!eval(
-            &cond(SelectedCondition::Cwd, false),
+            &cond(SelectedCondition::Cwd, true),
             &[],
             None,
             false,
@@ -468,7 +468,7 @@ mod tests {
             None
         ));
         assert!(!eval(
-            &cond(SelectedCondition::Cwd, false),
+            &cond(SelectedCondition::Cwd, true),
             &[],
             None,
             true,
@@ -476,7 +476,7 @@ mod tests {
             None
         ));
         assert!(eval(
-            &cond(SelectedCondition::Cwd, true),
+            &cond(SelectedCondition::Cwd, false),
             &[],
             None,
             false,
@@ -484,7 +484,7 @@ mod tests {
             Some(&d)
         ));
         assert!(!eval(
-            &cond(SelectedCondition::Cwd, true),
+            &cond(SelectedCondition::Cwd, false),
             &[],
             None,
             true,
