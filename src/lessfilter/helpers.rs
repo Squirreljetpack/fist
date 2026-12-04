@@ -173,9 +173,7 @@ pub fn format_image_metadata(path: &Path) -> String {
         got_dims = true;
     }
 
-    if !got_dims
-        && let Some((dims, duration)) = probe_video_metadata(path)
-    {
+    if !got_dims && let Some((dims, duration)) = probe_video_metadata(path) {
         if let Some((w, h)) = dims {
             parts.push(format!("{w}x{h}"));
         }

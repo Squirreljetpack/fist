@@ -1,6 +1,9 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
+use std::{
+    collections::HashSet,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 use matchmaker::nucleo::{ColumnIndexable, Injector, WorkerInjector};
@@ -99,7 +102,7 @@ impl MenuItem {
             MenuItem::Delete => Some("D"),
             MenuItem::Open => Some("O"),
             MenuItem::OpenWith => Some("W"),
-            MenuItem::Reveal => None,
+            MenuItem::Reveal => Some("V"),
             MenuItem::Extract => Some("E"),
             MenuItem::Unmount => None,
             MenuItem::Mounts => Some("U"),
@@ -303,8 +306,8 @@ impl MenuItem {
 }
 
 /// A menu item with its alias resolved at build time: builtins carry their
-/// default alias unless `MenuConfig::no_default_aliases` is set, custom
-/// actions carry their configured alias.
+/// default alias unless `MenuConfig::no_default_aliases` is set or a custom
+/// action claims the same alias; custom actions carry their configured alias.
 #[derive(Clone, PartialEq, Eq)]
 pub struct MenuEntry {
     pub item: MenuItem,
@@ -411,15 +414,25 @@ fn builtin_items(compact: bool) -> impl Iterator<Item = MenuItem> {
     })
 }
 
-fn resolve_entry(
+fn custom_aliases(actions: &MenuActions) -> HashSet<&str> {
+    actions
+        .values()
+        .filter_map(|a| a.alias.as_deref())
+        .collect()
+}
+
+fn resolve_builtin(
     item: MenuItem,
     no_default_aliases: bool,
+    clobbered: &HashSet<&str>,
     rank: usize,
 ) -> MenuEntry {
-    let alias = if no_default_aliases && !matches!(item, MenuItem::Custom { .. }) {
+    let alias = if no_default_aliases {
         None
     } else {
-        item.alias().map(str::to_string)
+        item.alias()
+            .filter(|a| !clobbered.contains(a))
+            .map(str::to_string)
     };
     MenuEntry { item, alias, rank }
 }
@@ -432,17 +445,20 @@ pub(super) fn compute_max_width(
     no_default_aliases: bool,
     column_spacing: u16,
 ) -> u16 {
-    let builtins = builtin_items(compact).map(|item| resolve_entry(item, no_default_aliases, 0));
+    let clobbered = custom_aliases(actions);
+    let builtins =
+        builtin_items(compact).map(|item| resolve_builtin(item, no_default_aliases, &clobbered, 0));
     let custom = actions.iter().map(|(key, action)| {
-        resolve_entry(
-            MenuItem::Custom {
+        let alias = action.alias.clone();
+        MenuEntry {
+            item: MenuItem::Custom {
                 name: action.display_name(key),
                 action: key.clone(),
-                alias: action.alias.clone(),
+                alias: alias.clone(),
             },
-            no_default_aliases,
-            0,
-        )
+            alias,
+            rank: 0,
+        }
     });
     let max_item_width = builtins
         .chain(custom)
@@ -458,7 +474,6 @@ fn eval_custom_worker(
     ctx: Arc<MenuEvaluationContext<'static>>,
     cursor: Arc<AtomicUsize>,
     rank_offset: usize,
-    no_default_aliases: bool,
     injector: WorkerInjector<MenuEntry, ()>,
 ) {
     loop {
@@ -472,13 +487,18 @@ fn eval_custom_worker(
         if !ctx.is_applicable(action) {
             continue;
         }
+        let alias = action.alias.clone();
         let item = MenuItem::Custom {
             name: action.display_name(key),
             action: key.clone(),
-            alias: action.alias.clone(),
+            alias: alias.clone(),
         };
         if injector
-            .push(resolve_entry(item, no_default_aliases, rank_offset + idx))
+            .push(MenuEntry {
+                item,
+                alias,
+                rank: rank_offset + idx,
+            })
             .is_err()
         {
             return;
@@ -502,6 +522,7 @@ pub(super) fn stream_menu_items(
 
     let lcfg = lessfilter_cfg();
     let ctx = Arc::new(MenuEvaluationContext::from_snapshot(snapshot, lcfg));
+    let clobbered = custom_aliases(&actions);
 
     let mut next_rank = 0usize;
     for item in builtin_items(compact) {
@@ -512,7 +533,7 @@ pub(super) fn stream_menu_items(
         }
         if item.check(&ctx.snapshot).is_ok()
             && injector
-                .push(resolve_entry(item, no_default_aliases, rank))
+                .push(resolve_builtin(item, no_default_aliases, &clobbered, rank))
                 .is_err()
         {
             return;
@@ -534,30 +555,15 @@ pub(super) fn stream_menu_items(
         let cursor = Arc::clone(&cursor);
         let injector = injector.clone();
         tokio::task::spawn_blocking(move || {
-            eval_custom_worker(
-                actions,
-                ctx,
-                cursor,
-                next_rank,
-                no_default_aliases,
-                injector,
-            );
+            eval_custom_worker(actions, ctx, cursor, next_rank, injector);
         });
     }
-    eval_custom_worker(
-        actions,
-        ctx,
-        cursor,
-        next_rank,
-        no_default_aliases,
-        injector,
-    );
+    eval_custom_worker(actions, ctx, cursor, next_rank, injector);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
 
     #[test]
     fn builtin_aliases_do_not_collide() {

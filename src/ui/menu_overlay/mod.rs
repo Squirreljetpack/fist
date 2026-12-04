@@ -1082,4 +1082,57 @@ mod tests {
             .collect();
         assert_eq!(guidance, vec!["alpha", "beta", "gamma"]);
     }
+
+    #[tokio::test]
+    async fn custom_alias_clobbers_builtin() {
+        let _bind_rx = init_globals();
+        let actions: crate::menu::MenuActions = toml::from_str(
+            r#"
+            [view-custom]
+            alias = "V"
+            command = "print('custom')"
+            prefix = ""
+            strategy = "ExecSilent"
+            close = false
+            "#,
+        )
+        .unwrap();
+
+        let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
+        picker.results.disable_cursor(true);
+        let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
+
+        let mut overlay = MenuOverlay::new(
+            full_config(),
+            crate::ui::prompt_overlay::PromptConfig::default(),
+            Some(actions),
+        );
+        {
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
+            o.on_enable(&UI_AREA, &mut mm_state);
+            o.area(
+                &UI_AREA,
+                &matchmaker::config::OverlayConfig::default().layout,
+            );
+        }
+        wait_for_population(&mut overlay).await;
+
+        let _ = render(&mut overlay);
+        let text = render(&mut overlay);
+        assert!(
+            text.contains("reveal") && !text.contains("reVeal"),
+            "builtin Reveal alias is stripped and unbolded:\n{text}"
+        );
+        assert!(
+            text.contains("View-custom"),
+            "custom action keeps its alias highlight:\n{text}"
+        );
+
+        // Reveal closes the menu (Disable); the custom action has close = false (None).
+        let effect = {
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
+            o.handle_input('V', &mut mm_state)
+        };
+        assert!(matches!(effect, OverlayEffect::None));
+    }
 }

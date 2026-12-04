@@ -23,7 +23,7 @@ https://github.com/user-attachments/assets/1b73b148-968e-4dd3-a870-3f0ee13de679
 
 Usually, what you want to do with a file is either open it, preview it, edit it or check its metadata[^metadata]. `f:st` provides a [dispatcher](#lessfilter) so the main keybinds do things without you needing to think about *how* to do them. For example, pressing the right arrow key simply steps into things: it enters directly into directories, archives, and volumes, opens files in your editor, and opens images in a viewer.
 
-For everything else, like media conversion, comparisons, sending files, and other odd tools that are occasionally useful to have on hand, `f:st` provides an extensible contextual menu. Only valid actions are shown, and as elsewhere, help/reminders can be reached through `F1`.
+For everything else, like media conversion, comparisons, sending files, and other odd tools that are occasionally useful to have on hand, `f:st` provides an extensible contextual menu. No need to worry about [downloading too many](#menu): only valid actions are shown, and as elsewhere, help & reminders can be reached through `F1`.
 
 > [!NOTE]
 > If you're coming from a GUI, the mouse support, rich/interactive previews and context menu should all be familiar. One difference you might notice however is the speed: indexing, filtering and sorting your entire filesystem are all nearly instantaneous in `f:st` — not only that, but our results are fresh, never frozen!
