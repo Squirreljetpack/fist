@@ -9,9 +9,8 @@ use serde::{Deserialize, Deserializer};
 use crate::arr;
 use crate::cli::paths::current_exe;
 use crate::lessfilter::Preset;
-use crate::lessfilter::helpers::{
-    application_icon_path, fs_paged, image_viewer, infer_editor, infer_visual, with_header_lines,
-};
+use crate::lessfilter::helpers::{fs_paged, infer_editor, infer_visual};
+use crate::lessfilter::thumbnail::is_previewable_image;
 
 #[derive(
     Debug, Hash, PartialEq, Eq, Clone, serde::Serialize, strum::Display, strum::EnumString,
@@ -22,7 +21,6 @@ pub enum Action {
     Directory,
     Text,
     Image,
-    Application,
     Extract,
     Metadata,
 
@@ -62,11 +60,9 @@ pub enum CommandStrategy {
     /// `interactive = false` sets `PG_IMAGE=false`; `interactive = true` sets
     /// `PG_INTERACTIVE=true` so `mm pager` renders images and markdown natively.
     Pager { path: PathBuf, interactive: bool },
-    /// Print the `<MM_IMAGE>` header for [PathBuf], with optional header options
-    /// (e.g. `hfit=fill:16`): the previewer loads it natively.
+    /// Display [PathBuf] as an image (or resolve a native thumbnail if it is not
+    /// directly decodable), or print single-line metadata when `FS_PAGED=true`.
     Image(PathBuf, Option<String>),
-    /// Print single-line italicized image metadata for [PathBuf] when `FS_PAGED=true`.
-    ImageMetadata(PathBuf),
     /// Show the app header in-process.
     Header,
     /// Show metadata for [PathBuf] in-process.
@@ -134,11 +130,7 @@ impl Action {
                 // standard actions in these 2 presets are just open
                 if matches!(
                     self,
-                    Action::Directory
-                        | Action::Text
-                        | Action::Image
-                        | Action::Metadata
-                        | Action::Application
+                    Action::Directory | Action::Text | Action::Image | Action::Metadata
                 ) {
                     return (arr![SystemOpen], [true, false, false]);
                 }
@@ -216,11 +208,12 @@ impl Action {
                 }
             },
             Action::Image => match preset {
-                Preset::Preview | Preset::Display => {
-                    (arr![image_viewer(path, None, paged)], [true, false, false])
-                }
+                Preset::Preview | Preset::Display => (
+                    arr![CommandStrategy::Image(path.to_path_buf(), None)],
+                    [true, false, false],
+                ),
                 Preset::Extended => {
-                    if paged && has_mm {
+                    if paged && has_mm && is_previewable_image(path) {
                         (
                             arr![CommandStrategy::interactive_pager(path)],
                             [true, false, false],
@@ -229,7 +222,7 @@ impl Action {
                         (
                             arr![
                                 Header,
-                                image_viewer(path, None, paged),
+                                CommandStrategy::Image(path.to_path_buf(), None),
                                 Metadata(path.into())
                             ],
                             [true, false, false],
@@ -242,35 +235,6 @@ impl Action {
                     unreachable!()
                 }
             },
-
-            Action::Application => {
-                let icon_path = application_icon_path(path);
-                let display_path = icon_path.as_deref();
-
-                match preset {
-                    Preset::Preview | Preset::Display => {
-                        // fallback to directory display if no icon found
-                        let ac = match display_path {
-                            Some(icon) => image_viewer(icon, Some(16), paged),
-                            None => application_fallback(path).into(),
-                        };
-                        (arr![ac], [false, false, false])
-                    }
-                    Preset::Extended => {
-                        let ac = match display_path {
-                            Some(icon) => with_header_lines(image_viewer(icon, Some(16), paged), 1),
-                            None => application_fallback(path).into(),
-                        };
-
-                        (arr![Header, ac, Metadata(path.into())], [true, false, true])
-                    }
-                    Preset::Info => (arr![Header, Metadata(path.into())], [true, false, true]),
-                    Preset::Edit => (arr![SystemOpen], [false, false, false]),
-                    Preset::Default | Preset::Open | Preset::Alternate | Preset::Alternate2 => {
-                        unreachable!()
-                    }
-                }
-            }
 
             // this action is basically just metadata except for extended
             // where we show stats (+ metadata if file)
@@ -322,8 +286,4 @@ impl Action {
             String::new()
         }
     }
-}
-
-fn application_fallback(path: &Path) -> Vec<OsString> {
-    vec_![: current_exe(), ":tool", "liza", ":u2", "--", path]
 }

@@ -14,6 +14,7 @@ use std::{
 
 pub const BINARY_FULL: &str = "fist";
 pub const BINARY_SHORT: &str = "fs";
+pub const FS_TMP_DIR_ENV: &str = "FS_TMP_DIR";
 
 // ---------------------- DIRS ----------------------
 expr_as_path_fn!(
@@ -31,9 +32,14 @@ expr_as_path_fn!(
     birs::config_dir(BINARY_FULL).unwrap_or_default()
 );
 
-/// The per-process temp parent (`<tmp>/fist/<pid>-<nanos>`), created on first use.
+/// The per-session temp parent (`<tmp>/fist/<pid>-<nanos>`), created on first use.
+/// Adopts `FS_TMP_DIR` when inherited from a parent `fs` session so preview
+/// subprocesses share the session cache and exit cleanup.
 pub fn tmp_dir() -> Result<PathBuf, String> {
-    let path = env::temp_dir().join(BINARY_FULL).join(process_unique_id());
+    let path = env::var_os(FS_TMP_DIR_ENV)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| env::temp_dir().join(BINARY_FULL).join(process_unique_id()));
     std::fs::create_dir_all(&path)
         .map(|_| path.clone())
         .map_err(|_| format!("failed to create {}", path.display()))
@@ -110,6 +116,9 @@ expr_as_path_fn!(__tmp, tmp_dir().__ebog());
 
 // the archive extraction root: `<tmp>/fist/<pid>-<nanos>/unzip`
 expr_as_path_fn!(__unzip, __tmp().join("unzip"));
+
+// the session thumbnail cache: `<tmp>/fist/<pid>-<nanos>/thumbnails`
+expr_as_path_fn!(__thumbnails, __tmp().join("thumbnails"));
 
 // ---------------------- FILES ----------------------
 #[cfg(debug_assertions)]

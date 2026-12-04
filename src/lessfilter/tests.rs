@@ -5,7 +5,7 @@ use std::path::Path;
 use super::{action::*, file_rule::*, *};
 use crate::abspath::AbsPath;
 use crate::cli::paths::current_exe;
-use crate::lessfilter::helpers::{format_image_metadata, image_viewer};
+use crate::lessfilter::helpers::format_image_metadata;
 use crate::lessfilter::rule_matcher::Test;
 use cba::vec_;
 use fist_types::{FileCategory, When};
@@ -172,14 +172,17 @@ fn test_image_file_matching() {
 
     let progs = action.to_progs(&path, Preset::Preview);
     assert_eq!(progs.0.len(), 1);
-    assert_eq!(progs.0[0], image_viewer(&path, None, false));
+    assert_eq!(progs.0[0], CommandStrategy::Image(path.clone(), None));
 
     // Test extended preset for multiple commands
     let extended_action = best_action(&cfg, Preset::Extended, &path).unwrap();
     let extended_progs = extended_action.to_progs(&path, Preset::Extended);
     assert_eq!(extended_progs.0.len(), 3);
     assert_eq!(extended_progs.0[0], CommandStrategy::Header); // header
-    assert_eq!(extended_progs.0[1], image_viewer(&path, None, false)); // image viewer
+    assert_eq!(
+        extended_progs.0[1],
+        CommandStrategy::Image(path.clone(), None)
+    ); // image viewer
     assert_eq!(extended_progs.0[2], CommandStrategy::Metadata(path.clone())); // metadata
 }
 
@@ -220,7 +223,7 @@ fn test_application_matching() {
         assert!(is_application_path(&path));
 
         let action = best_action(&cfg, Preset::Preview, &path).unwrap();
-        assert_eq!(*action, Action::Application);
+        assert_eq!(*action, Action::Image);
     }
 }
 
@@ -428,7 +431,7 @@ fn fs_paged_swaps_preview_images_to_metadata_and_hands_extended_to_mm_pager() {
 
     // Unpaged preview keeps the normal image viewer and extended keeps header+viewer+meta.
     assert_eq!(
-        image_viewer(&img, None, false),
+        CommandStrategy::Image(img.clone(), None),
         Action::Image
             .to_progs_for(&img, Preset::Preview, false, true)
             .0[0]
@@ -437,15 +440,11 @@ fn fs_paged_swaps_preview_images_to_metadata_and_hands_extended_to_mm_pager() {
     assert_eq!(preview_unpaged.0.len(), 3);
     assert_eq!(preview_unpaged.0[0], CommandStrategy::Header);
 
-    // Paged preview swaps image tokens for single-line italicized metadata.
-    assert_eq!(
-        image_viewer(&img, None, true),
-        CommandStrategy::ImageMetadata(img.clone())
-    );
+    // Paged preview uses CommandStrategy::Image (which prints single-line metadata at execution time).
     let preview_paged_img = Action::Image.to_progs_for(&img, Preset::Preview, true, true);
     assert_eq!(
         preview_paged_img.0.as_slice(),
-        &[CommandStrategy::ImageMetadata(img.clone())]
+        &[CommandStrategy::Image(img.clone(), None)]
     );
 
     let meta_line = format_image_metadata(&img);
@@ -485,8 +484,47 @@ fn fs_paged_swaps_preview_images_to_metadata_and_hands_extended_to_mm_pager() {
         no_mm_img.0.as_slice(),
         &[
             CommandStrategy::Header,
-            CommandStrategy::ImageMetadata(img.clone()),
+            CommandStrategy::Image(img.clone(), None),
             CommandStrategy::Metadata(img)
         ]
+    );
+}
+
+#[test]
+fn preview_preset_matches_video_with_thumbnail_fallback_chain() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let vid = dir.path().join("clip.avi");
+    std::fs::write(&vid, b"RIFF\x24\x00\x00\x00AVI LIST\x00\x00\x00\x00").unwrap();
+
+    let cfg = LessfilterConfig::default();
+    let mut rules = cfg.rules.get(Preset::Preview).clone();
+    rules.append(&mut cfg.rules.get(Preset::Default).clone());
+
+    let apath = AbsPath::new(vid.clone());
+    let data = FileData::new(apath, &cfg.settings, &cfg.categories);
+    let entry = rules.get_best_match(&vid, data).unwrap();
+
+    assert_eq!(entry.execution, ActionExecution::Until);
+    assert_eq!(
+        entry.rule.as_slice(),
+        &[
+            Action::Image,
+            Action::Custom("video_thumb".to_string()),
+            Action::Metadata,
+        ]
+    );
+    assert_eq!(
+        Action::Image
+            .to_progs_for(&vid, Preset::Preview, false, true)
+            .0
+            .as_slice(),
+        &[CommandStrategy::Image(vid.clone(), None)]
+    );
+    assert_eq!(
+        Action::Image
+            .to_progs_for(&vid, Preset::Preview, true, true)
+            .0
+            .as_slice(),
+        &[CommandStrategy::Image(vid, None)]
     );
 }

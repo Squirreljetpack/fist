@@ -397,6 +397,7 @@ pub async fn start(
         move || {
             let _ = transfers_done_rx.blocking_recv();
             unzip::shutdown();
+            crate::lessfilter::thumbnail::cleanup_session_tmp();
             mount::shutdown();
         },
     );

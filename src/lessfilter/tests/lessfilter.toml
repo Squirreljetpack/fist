@@ -6,7 +6,7 @@ preview = [
     [["Directory"], ["40|mime:directory/*"]],
     [["Image"], ["mime:image/*"]],
     [["Text"], ["mime:text/*"]],
-    [["Application"], ["application"]],
+    [["Image"], ["application"]],
     [["Metadata"], ["5|mime:*/*"]],
     [["sqlite"], ["mime:application/vnd.sqlite3"]],
     [
@@ -47,14 +47,14 @@ edit = [
 ]
 
 display = [
-    [["Application"], ["application"]],
+    [["Image"], ["application"]],
     [["Directory"], ["mime:directory/*"]],
     [["Text"], ["mime:text/*"]],
     [["Metadata"], []],
 ]
 
 extended = [
-    [["Application"], ["application"]],
+    [["Image"], ["application"]],
     [["Image"], ["mime:image/*"]],
     [["Directory"], ["mime:directory/*"]],
     [["Text"], ["mime:text/*"]],
@@ -62,14 +62,14 @@ extended = [
 ]
 
 info = [
-    [["Application"], ["application"]],
+    [["Image"], ["application"]],
     [["Image"], ["mime:image/*"]],
     [["Directory"], ["mime:directory/*"]],
     [["Metadata"], []],
 ]
 
 open = [
-    [["Application"], ["application"]],
+    [["Image"], ["application"]],
     [["Directory"], ["mime:directory/*"]],
     [["Text"], ["mime:text/*"]],
     [["Image"], ["mime:image/*"]],

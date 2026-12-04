@@ -1,5 +1,7 @@
 use crate::{
     aliases::{MMState, RenderCtx},
+    cli::paths::FS_TMP_DIR_ENV,
+    lessfilter::thumbnail::session_tmp_for_children,
     mount::{MountRegistry, MountRow, MountState, MountStrategy, custom, health, sys},
     run::{FsMatchmaker, FsView, item::PathItem, state::STACK},
 };
@@ -249,6 +251,7 @@ pub fn make_previewer(
                         let extra = env_vars!(
                             "COLUMNS" => state.previewer_area().map_or("0".to_string(), |r| r.width.to_string()),
                             "LINES" => state.previewer_area().map_or("0".to_string(), |r| r.height.to_string()),
+                            FS_TMP_DIR_ENV => session_tmp_for_children(),
                         );
                         envs.extend(extra);
                         if let Some(t) = target {
@@ -302,6 +305,7 @@ pub fn make_previewer(
                         let extra = env_vars!(
                             "COLUMNS" => state.previewer_area().map_or("0".to_string(), |r| r.width.to_string()),
                             "LINES" => state.previewer_area().map_or("0".to_string(), |r| r.height.to_string()),
+                            FS_TMP_DIR_ENV => session_tmp_for_children(),
                         );
                         envs.extend(extra);
                         PreviewMessage::Run(cmd, envs)

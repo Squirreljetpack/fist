@@ -14,7 +14,7 @@ use cba::{StringError, wbog};
 use cba::{bo::MapReaderError, bog::BogOkExt, broc::has};
 use crossterm::style::Stylize;
 
-pub use super::application_helper::{application_has_icon, application_icon_path};
+pub use super::application_helper::application_has_icon;
 use super::env::line_column;
 use crate::cli::paths::current_exe;
 use crate::lessfilter::action::CommandStrategy;
@@ -166,9 +166,22 @@ pub fn format_image_metadata(path: &Path) -> String {
         parts.push(label);
     }
 
+    let mut got_dims = false;
     #[cfg(any(feature = "image-defaults", feature = "image-all"))]
     if let Ok((w, h)) = image::image_dimensions(path) {
         parts.push(format!("{w}x{h}"));
+        got_dims = true;
+    }
+
+    if !got_dims
+        && let Some((dims, duration)) = probe_video_metadata(path)
+    {
+        if let Some((w, h)) = dims {
+            parts.push(format!("{w}x{h}"));
+        }
+        if let Some(dur) = duration {
+            parts.push(format_duration(dur));
+        }
     }
 
     if let Ok(meta) = std::fs::metadata(path) {
@@ -188,59 +201,57 @@ pub fn format_image_metadata(path: &Path) -> String {
     line.italic().to_string()
 }
 
-/// Print `{path} (<metadata...>)` in italics on a single line for an image
+/// Probe video dimensions and duration via `ffprobe` when available on `PATH`.
+fn probe_video_metadata(path: &Path) -> Option<(Option<(u32, u32)>, Option<u64>)> {
+    if !has("ffprobe") {
+        return None;
+    }
+    let out = Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height:format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
+        .arg(path)
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let w = lines.next().and_then(|s| s.parse::<u32>().ok());
+    let h = lines.next().and_then(|s| s.parse::<u32>().ok());
+    let dur = lines
+        .next()
+        .and_then(|s| s.parse::<f64>().ok())
+        .filter(|d| d.is_finite() && *d >= 0.0)
+        .map(|d| d.round() as u64);
+    let dims = w.zip(h);
+    (dims.is_some() || dur.is_some()).then_some((dims, dur))
+}
+
+fn format_duration(secs: u64) -> String {
+    let h = secs / 3600;
+    let m = (secs % 3600) / 60;
+    let s = secs % 60;
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
+}
+
+/// Print `{path} (<metadata...>)` in italics on a single line for an image/video
 /// when `FS_PAGED` is enabled.
 pub fn print_image_metadata(path: &Path) {
     println!("{}", format_image_metadata(path));
-}
-
-/// Image preview for a file: single-line italicized metadata when `paged`
-/// (`FS_PAGED=true`) is active, a native `<MM_IMAGE>` header when stdout is
-/// captured, and `mm image` when stdout is a terminal. `max_w` bounds the
-/// rendered width in columns.
-pub fn image_viewer(
-    path: &Path,
-    max_w: Option<u8>,
-    paged: bool,
-) -> CommandStrategy {
-    if paged {
-        return CommandStrategy::ImageMetadata(path.to_path_buf());
-    }
-    if !atty::is(atty::Stream::Stdout) {
-        #[cfg(any(feature = "image-defaults", feature = "image-all"))]
-        {
-            // A bounded width fills that many columns, the height following the
-            // aspect ratio (and scrolling when it overflows the view).
-            let options = max_w.map(|max_w| format!("hfit=fill:{max_w} vfit=crop"));
-            return CommandStrategy::Image(path.to_path_buf(), options);
-        }
-    }
-
-    // `mm image` emits the `<MM_IMAGE>` header itself when stdout is captured
-    // and renders in the terminal otherwise; a missing `mm` fails at spawn.
-    let mut cmd: Vec<OsString> = vec!["mm".into(), "image".into(), "--".into(), path.into()];
-    if let Some(w) = max_w {
-        cmd.push(format!("hfit=fill:{w}").into());
-        cmd.push("vfit=crop".into());
-    }
-    CommandStrategy::from(cmd)
-}
-/// Attach `header_lines` to an image request so the text lines emitted before it
-/// stay above the image when it is panned.
-pub fn with_header_lines(
-    strategy: CommandStrategy,
-    header_lines: u8,
-) -> CommandStrategy {
-    match strategy {
-        CommandStrategy::Image(path, options) => {
-            let options = match options {
-                Some(options) => format!("{options} header_lines={header_lines}"),
-                None => format!("header_lines={header_lines}"),
-            };
-            CommandStrategy::Image(path, Some(options))
-        }
-        other => other,
-    }
 }
 
 pub fn infer_visual(path: &Path) -> CommandStrategy {

@@ -71,7 +71,7 @@ Each entry is `[actions, patterns]`; both are lists. For a given file every patt
 
 ```toml
 preview = [
-    [["Application"], ["application"]],
+    [{ kind = ["Image", "Directory"], execution = "Until" }, ["application"]],
     [["sqlite"], ["application/vnd.sqlite3", "have:sqlite3"]],
 ]
 ```
@@ -121,8 +121,7 @@ Because `default` rules are appended **after** the preset's own rules, a plain `
 
 - `Directory` — directory listing per preset (eza-backed via `fs :tool liza`).
 - `Text` — delegates to `PG_IMAGE=false mm pager` when `mm` is on `PATH` (handling `bat`, markdown, and `PG_*` env vars), falling back to f:st's uncolored built-in `minus` pager otherwise; `edit` infers `$VISUAL`.
-- `Image` — `<MM_IMAGE>` header when piped, or `mm image` when stdout is a terminal.
-- `Application` — icon render with directory fallback.
+- `Image` — `<MM_IMAGE>` header when piped, or `mm image` when stdout is a terminal; for non-image files (applications, videos, etc.), resolves a native icon/thumbnail and fails silently on miss so `Until` can fall through.
 - `Metadata` — metadata dump (mediainfo/kreuzberg class tools), stats for directories.
 - `Extract` — extract readable content from documents/archives into the pager (requires `kreuzberg`); commonly paired as `["Extract", "Metadata"]`.
 - `Open` — system open.

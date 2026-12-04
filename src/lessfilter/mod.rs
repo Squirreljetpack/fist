@@ -8,6 +8,7 @@ mod config;
 pub mod file_rule;
 mod helpers;
 pub mod rule_matcher;
+pub mod thumbnail;
 #[cfg(target_os = "linux")]
 mod xdg_icon;
 pub use config::*;
@@ -34,7 +35,7 @@ use crate::db::{DbTable, Pool};
 use crate::errors::{CliError, DbError};
 use crate::lessfilter::env::line_column;
 use crate::lessfilter::helpers::{
-    extract, print_image_metadata, show_header, show_simple_metadata,
+    extract, fs_paged, print_image_metadata, show_header, show_simple_metadata,
 };
 use crate::pager;
 use crate::spawn::{init_spawn_with, open_wrapped};
@@ -118,6 +119,7 @@ pub async fn handle(
     log::debug!("rule found: {rule:?}");
 
     let rl = rule.len().saturating_sub(1);
+    let mut thumb_out: Option<PathBuf> = None;
 
     for (i, action) in rule.iter().enumerate() {
         log::debug!("Action: {action:?}");
@@ -130,6 +132,9 @@ pub async fn handle(
             let script = format_path_shell(template, &AbsPath::new(path.clone()));
 
             let mut cmd = Command::from_script(&script, &[]).with_args(args.drain(..));
+            if let Some(ref out) = thumb_out {
+                cmd.env("FS_THUMB_OUT", out);
+            }
             log::trace!("spawning custom: {script}");
 
             if i == rl {
@@ -182,23 +187,31 @@ pub async fn handle(
                         }
                     }
                     CommandStrategy::Image(p, options) => {
-                        // The declared byte count delimits the path, so the path may
-                        // contain any byte (newlines included).
-                        let bytes = p.as_os_str().as_encoded_bytes();
-                        let header = match options.as_deref() {
-                            Some(options) => {
-                                format!("\x1e<MM_IMAGE:{}> {options}\n", bytes.len())
+                        if fs_paged() {
+                            print_image_metadata(&p);
+                            true
+                        } else {
+                            let resolved = if thumbnail::is_previewable_image(&p) {
+                                Some((p, None))
+                            } else if let Some(thumb) = thumbnail::resolve_native_thumbnail(&p) {
+                                Some((thumb.path, thumb.max_w))
+                            } else {
+                                thumb_out = thumbnail::session_cache_path(&p);
+                                None
+                            };
+                            if let Some((display_path, max_w)) = resolved {
+                                let merged_opts = match (max_w, options) {
+                                    (Some(w), Some(o)) => {
+                                        Some(format!("hfit=fill:{w} vfit=crop {o}"))
+                                    }
+                                    (Some(w), None) => Some(format!("hfit=fill:{w} vfit=crop")),
+                                    (None, o) => o,
+                                };
+                                display_image(&display_path, merged_opts.as_deref())
+                            } else {
+                                false
                             }
-                            None => format!("\x1e<MM_IMAGE:{}>\n", bytes.len()),
-                        };
-                        let mut out = std::io::stdout();
-                        out.write_all(header.as_bytes()).is_ok()
-                            && out.write_all(bytes).is_ok()
-                            && out.flush().is_ok()
-                    }
-                    CommandStrategy::ImageMetadata(p) => {
-                        print_image_metadata(&p);
-                        true
+                        }
                     }
 
                     CommandStrategy::ShowError(ref msg) => {
@@ -258,6 +271,35 @@ pub async fn handle(
     }
 
     if any_file_succeeded { 0 } else { 1 }
+}
+
+/// Display an already-decodable image path: emit `<MM_IMAGE:N>` when stdout is
+/// captured (and image features are enabled), or spawn `mm image` otherwise.
+fn display_image(
+    path: &Path,
+    options: Option<&str>,
+) -> bool {
+    if !atty::is(atty::Stream::Stdout) {
+        #[cfg(any(feature = "image-defaults", feature = "image-all"))]
+        {
+            let bytes = path.as_os_str().as_encoded_bytes();
+            let header = match options {
+                Some(options) => format!("\x1e<MM_IMAGE:{}> {options}\n", bytes.len()),
+                None => format!("\x1e<MM_IMAGE:{}>\n", bytes.len()),
+            };
+            let mut out = std::io::stdout();
+            return out.write_all(header.as_bytes()).is_ok()
+                && out.write_all(bytes).is_ok()
+                && out.flush().is_ok();
+        }
+    }
+
+    let mut cmd = Command::new("mm");
+    cmd.args(["image", "--"]).arg(path);
+    if let Some(options) = options {
+        cmd.args(options.split_whitespace());
+    }
+    cmd.status()._ebog().is_some_and(|s| s.success())
 }
 
 /// `mm pager` for `paths`.
@@ -415,7 +457,6 @@ fn describe_strategy(
         }
         CommandStrategy::ShowError(msg) => format!("<showerror \"{msg}\">"),
         CommandStrategy::Image(p, _) => format!("<image {}>", p.display()),
-        CommandStrategy::ImageMetadata(p) => format!("<image-metadata {}>", p.display()),
         CommandStrategy::SystemOpen => format!("<open {}>", path.display()),
         CommandStrategy::None => "<none>".to_string(),
         CommandStrategy::Prog(prog, args) => std::iter::once(prog)

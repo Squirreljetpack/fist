@@ -64,7 +64,14 @@ preview = [
     # preview renders it as an image, while the Extended preset keeps the
     # source-text pager.
     [["Image"], ["1|ext:svg"]],
-    [["Application"], ["application"]],
+    [
+        { kind = ["Image", "video_thumb", "Metadata"], execution = "Until" },
+        ["1|cat:video", "1|video/*"],
+    ],
+    [
+        { kind = ["Image", "Directory"], execution = "Until" },
+        ["application"],
+    ],
     [["sqlite"], ["application/vnd.sqlite3", "have:sqlite3"]],
 ]
 
@@ -109,7 +116,7 @@ info = [
 ]
 
 # opener
-# Note: Directory, Text, Image, Metadata, Application all defer to a system open in this preset and the next
+# Note: Directory, Text, Image, Metadata all defer to a system open in this preset and the next
 open = [
     [["Open"], ["*"]],
     [
@@ -143,6 +150,37 @@ done
 
 mediainfo = 'mediainfo {}'
 mpv = 'mpv {}'
+video_thumb = '''
+out="${FS_THUMB_OUT:-${FS_TMP_DIR:-/tmp}/thumbnails/thumb-$$.jpg}"
+mkdir -p "$(dirname "$out")"
+tmp="${out}.tmp.$$"
+ok=0
+if command -v ffmpegthumbnailer >/dev/null 2>&1; then
+    if ffmpegthumbnailer -i {} -o "$tmp" -s 512 -c jpeg </dev/null 2>/dev/null && [ -s "$tmp" ]; then
+        ok=1
+    else
+        rm -f "$tmp"
+    fi
+fi
+if [ "$ok" -eq 0 ] && command -v ffmpeg >/dev/null 2>&1; then
+    if ffmpeg -nostdin -v error -y -ss 1 -i {} -frames:v 1 -vf "scale='min(512,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        ok=1
+    elif ffmpeg -nostdin -v error -y -ss 0 -i {} -frames:v 1 -vf "scale='min(512,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        ok=1
+    else
+        rm -f "$tmp"
+    fi
+fi
+if [ "$ok" -eq 0 ]; then
+    exit 1
+fi
+mv -f "$tmp" "$out"
+if [ -t 1 ] && command -v mm >/dev/null 2>&1; then
+    mm image -- "$out"
+else
+    printf '\\036<MM_IMAGE:%d>\\n%s' "$(printf '%s' "$out" | wc -c | tr -d ' ')" "$out"
+fi
+'''
 # code = 'code --add {}'
 # rainfrog = 'rainfrog --url "sqlite://{.}?mode=ro"'
 # fx = 'fx {}'

@@ -159,16 +159,20 @@ fn macos_application_icon_file(path: &Path) -> Option<PathBuf> {
 fn macos_application_icon_path(path: &Path) -> Option<PathBuf> {
     use std::process::{Command, Stdio};
 
-    let icon_path = macos_application_icon_file(path)?;
-
     let cache_path = application_icon_cache_path(path);
-    if cache_path.is_file() {
+    if std::fs::metadata(&cache_path).is_ok_and(|m| m.is_file() && m.len() > 0) {
         return Some(cache_path);
     }
 
-    if let Some(parent) = cache_path.parent() {
-        std::fs::create_dir_all(parent).ok()?;
-    }
+    let icon_path = macos_application_icon_file(path)?;
+
+    let parent = cache_path.parent()?;
+    std::fs::create_dir_all(parent).ok()?;
+    let tmp_path = parent.join(format!(
+        ".tmp-{}-{}.png",
+        std::process::id(),
+        fastrand::u64(..)
+    ));
 
     // If it's a standalone .icns, try sips first
     if icon_path.extension().and_then(|ext| ext.to_str()) == Some("icns") {
@@ -176,21 +180,30 @@ fn macos_application_icon_path(path: &Path) -> Option<PathBuf> {
             .args(["-s", "format", "png"])
             .arg(&icon_path)
             .arg("--out")
-            .arg(&cache_path)
+            .arg(&tmp_path)
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
             .ok();
 
-        if status.is_some_and(|s| s.success()) && cache_path.is_file() {
+        if status.is_some_and(|s| s.success())
+            && std::fs::metadata(&tmp_path).is_ok_and(|m| m.len() > 0)
+            && std::fs::rename(&tmp_path, &cache_path).is_ok()
+        {
             return Some(cache_path);
         }
+        let _ = std::fs::remove_file(&tmp_path);
     }
 
     // For Assets.car or if sips failed, extract natively via AppKit
-    if macos_extract_icon_appkit(path, &cache_path).is_some() && cache_path.is_file() {
+    if macos_extract_icon_appkit(path, &tmp_path).is_some()
+        && std::fs::metadata(&tmp_path).is_ok_and(|m| m.len() > 0)
+        && std::fs::rename(&tmp_path, &cache_path).is_ok()
+    {
         return Some(cache_path);
     }
+    let _ = std::fs::remove_file(&tmp_path);
 
     None
 }
