@@ -15,7 +15,7 @@ For example:
 - **Move files:** Run `x Do` to browse `~/Downloads`, type `.pn` to filter to `png`, `ctrl-a + ctrl-x` to cut all, `ctrl+g` to list [frecent](https://en.wikipedia.org/wiki/Frecency) directories, type `P` and accept the top `~/Pictures` result, then press a final `ctrl-v` to paste.
 - **Find an old note:** Check the [file history](#History) view, or type a word from the note straight into the full-text [search pane](#search).
 
-https://github.com/user-attachments/assets/1b73b148-968e-4dd3-a870-3f0ee13de679
+https://github.com/user-attachments/assets/82e76ee4-42d1-417d-b2ba-3864dfdb7a74
 
 [^not-mouse]: & keyboard, obviously
 
@@ -250,7 +250,7 @@ By default, `alt-s` and `alt-b` are bound to "smart" `Stash(name)` actions for t
 
 > [!NOTE]
 >
-> Combined with contextual [Menu actions](#menu), they are f:st's answer to all cross-directory workflows, such as comparing files and folders, archiving, or bulk-renaming: just push everything to the stash and run your action on there.
+> Combined with contextual [Menu actions](#menu), they are f:st's answer to the rare case of cross-view tasks such as possibly comparing files and folders or archiving: just push everything to the stash and run your action on there.
 
 ### App
 
@@ -466,7 +466,6 @@ edit = [
 The built-in actions are:
 
 - `Directory`
-- `Application`
 - `Text`
 - `Image`
 - `Extract`

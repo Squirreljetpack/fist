@@ -225,8 +225,10 @@ fn macos_qlmanage_thumbnail(
     cache_dir: &Path,
     key: &str,
 ) -> Option<PathBuf> {
-    use std::process::{Command, Stdio};
-    use std::time::{Duration, Instant};
+    use std::process::Command;
+    use std::time::Duration;
+
+    use cba::broc::CommandExt;
 
     if !cba::broc::has("qlmanage") {
         return None;
@@ -236,34 +238,13 @@ fn macos_qlmanage_thumbnail(
     let staging = cache_dir.join(format!(".tmp-{}-{}", std::process::id(), fastrand::u64(..)));
     fs::create_dir_all(&staging).ok()?;
 
-    let mut child = Command::new("qlmanage")
+    // qlmanage can hang indefinitely on unsupported containers (e.g. .mkv).
+    let succeeded = Command::new("qlmanage")
         .args(["-t", "-s", "512", "-o"])
         .arg(&staging)
         .arg(canonical)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-
-    // qlmanage can hang indefinitely on unsupported containers (e.g. .mkv).
-    let deadline = Instant::now() + Duration::from_millis(800);
-    let succeeded = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status.success(),
-            Ok(None) if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break false;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break false;
-            }
-        }
-    };
+        .status_with_timeout(Duration::from_millis(800))
+        .is_ok_and(|status| status.success());
 
     let result = succeeded
         .then(|| {

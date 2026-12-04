@@ -112,6 +112,39 @@ pub fn execute(
     res.map_err(|e| e.to_string())
 }
 
+/// Evaluate a read-only `lua_gate` predicate against all resolved `paths` on
+/// an isolated VM.
+///
+/// The VM has `path`, `util`, `fs`, `proc` (non-interactive, no `proc.editor`),
+/// and `paths`, without UI globals (`toast`, `send_action`, `input`,
+/// `set_progress`). Any truthy return value passes; `false`/`nil` fails.
+pub fn eval_gate(
+    source: &str,
+    paths: &[&AbsPath],
+) -> Result<bool, String> {
+    let lua = Lua::new();
+    super::modules::register_modules(&lua, false).map_err(|e| e.to_string())?;
+    override_os_exit(&lua)?;
+
+    let f = lua
+        .load(source)
+        .into_function()
+        .map_err(|e| e.to_string())?;
+
+    let table = lua.create_table().map_err(|e| e.to_string())?;
+    for (i, p) in paths.iter().enumerate() {
+        table
+            .raw_seti(i + 1, p.to_string_lossy().into_owned())
+            .map_err(|e| e.to_string())?;
+    }
+    lua.globals()
+        .set("paths", table.clone())
+        .map_err(|e| e.to_string())?;
+
+    let val: Value = f.call(table).map_err(|e| e.to_string())?;
+    Ok(!matches!(val, Value::Nil | Value::Boolean(false)))
+}
+
 /// Compile `source` against a scratch VM without running it; used by
 /// `fs :tool check`.
 ///

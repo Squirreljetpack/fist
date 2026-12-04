@@ -20,10 +20,18 @@ os.execute(cmd)
 """
 
 ["diff"]
-strategy = "ExecPaged"
-condition = { condition = ["git", "have:git"], strict = true }
+strategy = "Exec"
+condition = { selected = "active", condition = ["git", "have:git"] }
 command = """
-local p = paths[1]
-local dir = path.is_dir(p) and p or path.parent(p)
-os.execute("cd " .. util.shq(dir) .. " && git --no-pager diff --color=always -- " .. util.shq(p))
+local first = paths[1]
+local dir = path.is_dir(first) and first or path.parent(first)
+local targets = {}
+if #paths == 1 then
+  targets[1] = path.is_dir(first) and "." or util.shq(path.base(first))
+else
+  for i, p in ipairs(paths) do
+    targets[i] = util.shq(p)
+  end
+end
+os.execute("cd " .. util.shq(dir) .. " && git --paginate --literal-pathspecs diff -U999999 --color=always -- " .. table.concat(targets, " "))
 """

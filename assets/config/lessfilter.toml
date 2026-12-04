@@ -41,6 +41,7 @@
 # have:{cmd}        check whether this program exists in PATH.
 # filetype:{type}   file, directory, symlink, blockdevice, chardevice, executable, empty, socket, pipe, text
 # git               path is inside a Git work tree.
+# git:{state}       tracked, dirty, staged, unstaged, untracked, ignored.
 # application, app  platform application bundle, launcher, or executable.
 # *                 match any path.
 

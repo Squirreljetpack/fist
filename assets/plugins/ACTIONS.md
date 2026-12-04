@@ -136,22 +136,25 @@ The rule must match every path in the target set chosen by `selected`:
 
 (`"single"` is accepted as a spelling of `"active"`.)
 
+An optional `lua_gate` string on a scoped rule table runs a read-only Lua predicate **once** with all resolved `paths` (only after `condition` passes on every target). It has `paths`, `path`, `util`, `fs`, and `proc` (no `toast`, `send_action`, `input`, or `proc.editor`). Any truthy return value passes; `false`, `nil`, or errors fail.
+
 ### Rule syntax
 
 Same matcher as lessfilter rules:
 
-| Rule                        | Matches                                                |
-| --------------------------- | ------------------------------------------------------ |
-| `ext:rs` / `.rs`            | File extension                                         |
-| `glob:*.rs`                 | Full path against the glob                             |
-| `child:src`                 | A child (or sibling, for files) matching the glob      |
-| `mime:image/*`              | MIME type, wildcard type/subtype allowed               |
-| `type:f` `d` `l` `x` `text` | File / dir / symlink / executable / text file          |
-| `have:program`              | Program exists on PATH (use to gate tool dependencies) |
-| `cat:name`                  | Built-in or configured file category                   |
-| `application`               | Platform app bundle / launcher / executable            |
-| `git`                       | Path inside a git work tree                            |
-| `*`                         | Anything                                               |
+| Rule                        | Matches                                                                           |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| `ext:rs` / `.rs`            | File extension                                                                    |
+| `glob:*.rs`                 | Full path against the glob                                                        |
+| `child:src`                 | A child (or sibling, for files) matching the glob                                 |
+| `mime:image/*`              | MIME type, wildcard type/subtype allowed                                          |
+| `type:f` `d` `l` `x` `text` | File / dir / symlink / executable / text file                                     |
+| `have:program`              | Program exists on PATH (use to gate tool dependencies)                            |
+| `cat:name`                  | Built-in or configured file category                                              |
+| `application`               | Platform app bundle / launcher / executable                                       |
+| `git`                       | Path inside a git work tree                                                       |
+| `git:<state>`               | Git path status: `tracked`, `dirty`, `staged`, `unstaged`, `untracked`, `ignored` |
+| `*`                         | Anything                                                                          |
 
 Prefix `!` to invert (`!ext:log`).
 

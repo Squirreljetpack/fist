@@ -98,6 +98,7 @@ trash = "5.2.5"
 anymap = "0.12"
 charset-normalizer-rs = { version = "1.1.0" }
 file-format = { workspace = true, optional = true }
+gix = { version = "0.90", default-features = false, features = ["status", "sha1"], optional = true }
 infer = { version = "0.22.0", optional = true }
 mimalloc = { version = "0.*", features = ["v3"] }
 mime_guess = "2.0.5"
@@ -156,7 +157,9 @@ uninlined_format_args = "allow"
 too_many_arguments = "allow"
 
 [features]
-default = ["image-defaults", "file-format", "file-format-reader", "partial"]
+default = ["image-defaults", "file-format", "file-format-reader", "partial", "git"]
+
+git = ["dep:gix"]
 
 partial = [
     "matchmaker-lib/partial",

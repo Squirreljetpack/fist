@@ -490,6 +490,10 @@ pub struct RepeatCondition {
     pub condition: RuleSet,
     #[serde(default)]
     pub strict: bool,
+    /// Optional Lua predicate evaluated once with all resolved `paths`, only
+    /// after `condition` passes on every target. Truthy return = pass; empty = no gate.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub lua_gate: String,
 }
 
 /// The rule set a [`RepeatCondition`] falls back to when it omits one.
@@ -747,54 +751,75 @@ impl MenuCondition {
                 selected: which,
                 condition,
                 strict,
-            }) => match which {
-                SelectedCondition::Cursor => {
-                    if cursor_disabled {
-                        return false;
-                    }
-                    if *strict && !selected.is_empty() {
-                        return false;
-                    }
-                    cursor.is_some_and(|cursor| passes_rules(cursor, condition))
-                }
-                SelectedCondition::Cwd => {
-                    if *strict {
-                        nav_cwd.is_some_and(|nav| passes_rules(nav, condition))
-                    } else {
-                        cursor_disabled && cwd.is_some_and(|cwd| passes_rules(cwd, condition))
-                    }
-                }
-                SelectedCondition::Selections(n) => {
-                    if *strict {
-                        if selected.len() != *n {
+                lua_gate,
+            }) => {
+                let targets: Vec<&AbsPath> = match which {
+                    SelectedCondition::Cursor => {
+                        if cursor_disabled || (*strict && !selected.is_empty()) {
                             return false;
                         }
-                    } else if selected.len() < *n {
-                        return false;
-                    }
-                    selected.iter().all(|path| passes_rules(path, condition))
-                }
-                SelectedCondition::Active => {
-                    // resolve the target set: selections → cursor → cwd
-                    let targets: Vec<&AbsPath> = if !selected.is_empty() {
-                        selected.iter().collect()
-                    } else if !cursor_disabled {
                         match cursor {
                             Some(cursor) => vec![cursor],
                             None => return false,
                         }
-                    } else {
-                        match cwd {
-                            Some(cwd) => vec![cwd],
-                            None => return false,
-                        }
-                    };
-                    if *strict && targets.len() != 1 {
-                        return false;
                     }
-                    targets.iter().all(|path| passes_rules(path, condition))
+                    SelectedCondition::Cwd => {
+                        if *strict {
+                            match nav_cwd {
+                                Some(nav) => vec![nav],
+                                None => return false,
+                            }
+                        } else if cursor_disabled {
+                            match cwd {
+                                Some(cwd) => vec![cwd],
+                                None => return false,
+                            }
+                        } else {
+                            return false;
+                        }
+                    }
+                    SelectedCondition::Selections(n) => {
+                        if (*strict && selected.len() != *n) || (!*strict && selected.len() < *n) {
+                            return false;
+                        }
+                        selected.iter().collect()
+                    }
+                    SelectedCondition::Active => {
+                        // resolve the target set: selections → cursor → cwd
+                        let targets: Vec<&AbsPath> = if !selected.is_empty() {
+                            selected.iter().collect()
+                        } else if !cursor_disabled {
+                            match cursor {
+                                Some(cursor) => vec![cursor],
+                                None => return false,
+                            }
+                        } else {
+                            match cwd {
+                                Some(cwd) => vec![cwd],
+                                None => return false,
+                            }
+                        };
+                        if *strict && targets.len() != 1 {
+                            return false;
+                        }
+                        targets
+                    }
+                };
+                if !targets.iter().all(|path| passes_rules(path, condition)) {
+                    return false;
                 }
-            },
+                if lua_gate.is_empty() {
+                    true
+                } else {
+                    match crate::lua::eval_gate(lua_gate, &targets) {
+                        Ok(passed) => passed,
+                        Err(e) => {
+                            log::warn!("lua_gate failed: {e}");
+                            false
+                        }
+                    }
+                }
+            }
         }
     }
 }

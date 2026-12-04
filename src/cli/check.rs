@@ -186,6 +186,14 @@ fn check(
         if let Err(e) = check_compiles(&source) {
             r.error(format!("action {key:?}: command does not compile: {e}"));
         }
+        for cond in &action.condition {
+            if let crate::menu::MenuCondition::Repeat(rep) = cond
+                && !rep.lua_gate.is_empty()
+                && let Err(e) = check_compiles(&rep.lua_gate)
+            {
+                r.error(format!("action {key:?}: lua_gate does not compile: {e}"));
+            }
+        }
     }
 
     // 3. key collisions: action keys differing only in case from each other

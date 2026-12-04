@@ -8,6 +8,7 @@ use fist_types::{categories::FileCategory, filetypes::FileType};
 
 use crate::{
     abspath::AbsPath,
+    git::WorktreePath,
     lessfilter::{
         Categories, InferMode, LessfilterSettings, MimeString,
         mime_helpers::{Myme, detect_encoding, is_native},
@@ -77,9 +78,27 @@ pub enum FileRuleKind {
     Application,
     /// Always matches; parsed from the string `"*"`.
     Any,
-    /// True if the path is inside a git work tree; parsed from the string
-    /// `"git"`. Directories are checked as-is, files via their parent.
-    Git,
+    /// Git repository or path-status predicate: bare `"git"` checks whether
+    /// the path is inside a git work tree; `"git:<state>"` checks path status.
+    Git(GitRule),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GitRule {
+    /// Inside a git work tree (`git`).
+    Repo,
+    /// Tracked in the git index (`git:tracked`).
+    Tracked,
+    /// Tracked with staged or unstaged changes (`git:dirty`).
+    Dirty,
+    /// Staged changes in the index vs HEAD (`git:staged`).
+    Staged,
+    /// Unstaged changes in the working tree vs index (`git:unstaged`).
+    Unstaged,
+    /// Untracked and not ignored (`git:untracked`).
+    Untracked,
+    /// Ignored by git (`git:ignored`).
+    Ignored,
 }
 
 /// Overloads FileType to add a Text variant, which is matched on all native text (utf-8/utf-16).
@@ -100,7 +119,7 @@ pub struct FileData<'a> {
     permissions: OnceLock<[bool; 3]>,
     children: OnceLock<Vec<OsString>>,
     is_text: OnceLock<bool>,
-    in_git: OnceLock<bool>,
+    git: OnceLock<Option<WorktreePath>>,
 }
 
 impl<'a> FileData<'a> {
@@ -118,7 +137,7 @@ impl<'a> FileData<'a> {
             permissions: OnceLock::new(),
             children: OnceLock::new(),
             is_text: OnceLock::new(),
-            in_git: OnceLock::new(),
+            git: OnceLock::new(),
         }
     }
 
@@ -170,28 +189,10 @@ impl<'a> FileData<'a> {
         })
     }
 
-    fn in_git(&self) -> bool {
-        *self.in_git.get_or_init(|| {
-            // `git -C` chdirs, so directories are checked as-is and files
-            // via their parent. The exit status alone is not enough: a
-            // `.git` entry prints `false` with exit 0.
-            let dir = if self.path.is_dir() {
-                self.path.as_path()
-            } else {
-                self.path.parent().unwrap_or(&self.path)
-            };
-            std::process::Command::new("git")
-                .arg("-C")
-                .arg(dir)
-                .args(["rev-parse", "--is-inside-work-tree"])
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::null())
-                .output()
-                .ok()
-                .is_some_and(|out| {
-                    out.status.success() && String::from_utf8_lossy(&out.stdout).trim() == "true"
-                })
-        })
+    fn git(&self) -> Option<&WorktreePath> {
+        self.git
+            .get_or_init(|| WorktreePath::discover(&self.path))
+            .as_ref()
     }
 }
 
@@ -260,7 +261,15 @@ impl Test<Path> for FileRule {
 
             FileRuleKind::Any => true,
 
-            FileRuleKind::Git => data.in_git(),
+            FileRuleKind::Git(git_rule) => match git_rule {
+                GitRule::Repo => data.git().is_some(),
+                GitRule::Tracked => data.git().is_some_and(WorktreePath::is_tracked),
+                GitRule::Dirty => data.git().is_some_and(|w| w.status().is_dirty()),
+                GitRule::Staged => data.git().is_some_and(|w| w.status().staged),
+                GitRule::Unstaged => data.git().is_some_and(|w| w.status().unstaged),
+                GitRule::Untracked => data.git().is_some_and(|w| w.status().untracked),
+                GitRule::Ignored => data.git().is_some_and(|w| w.status().ignored),
+            },
         };
         if ok {
             log::trace!("{self:?} passed")
@@ -282,7 +291,7 @@ impl DefaultScore for FileRule {
             FileRuleKind::FileType(_) => Score::Req,
             FileRuleKind::Application => Score::Max(60),
             FileRuleKind::Any => Score::Max(0),
-            FileRuleKind::Git => Score::Req,
+            FileRuleKind::Git(_) => Score::Req,
         }
     }
 }
@@ -327,6 +336,9 @@ pub enum ParseFileRuleError {
     #[error("invalid filetype specifier: {0}")]
     InvalidFileType(#[from] strum::ParseError),
 
+    #[error("invalid git rule specifier: {0}")]
+    InvalidGitRule(String),
+
     #[error(transparent)]
     InvalidGlob(#[from] globset::Error),
 }
@@ -348,7 +360,7 @@ impl FromStr for FileRule {
                 let kind = FileRuleKind::Any;
                 Ok(FileRule { kind, invert })
             } else if s.eq_ignore_ascii_case("git") {
-                let kind = FileRuleKind::Git;
+                let kind = FileRuleKind::Git(GitRule::Repo);
                 Ok(FileRule { kind, invert })
             } else if s.eq_ignore_ascii_case("application") || s.eq_ignore_ascii_case("app") {
                 let kind = FileRuleKind::Application;
@@ -394,6 +406,21 @@ impl FromStr for FileRule {
                     invert,
                 });
             }
+            "git" => {
+                let git_rule = match rest {
+                    "tracked" => GitRule::Tracked,
+                    "dirty" => GitRule::Dirty,
+                    "staged" => GitRule::Staged,
+                    "unstaged" => GitRule::Unstaged,
+                    "untracked" => GitRule::Untracked,
+                    "ignored" => GitRule::Ignored,
+                    _ => return Err(ParseFileRuleError::InvalidGitRule(rest.to_string())),
+                };
+                return Ok(FileRule {
+                    kind: FileRuleKind::Git(git_rule),
+                    invert,
+                });
+            }
             _ => return Err(ParseFileRuleError::InvalidPrefix(kind.to_string())),
         };
 
@@ -417,7 +444,13 @@ impl std::fmt::Display for FileRule {
             FileRuleKind::FileType(ft) => write!(f, "{invert}type:{ft}"),
             FileRuleKind::Application => write!(f, "{invert}application"),
             FileRuleKind::Any => write!(f, "{invert}*"),
-            FileRuleKind::Git => write!(f, "{invert}git"),
+            FileRuleKind::Git(GitRule::Repo) => write!(f, "{invert}git"),
+            FileRuleKind::Git(GitRule::Tracked) => write!(f, "{invert}git:tracked"),
+            FileRuleKind::Git(GitRule::Dirty) => write!(f, "{invert}git:dirty"),
+            FileRuleKind::Git(GitRule::Staged) => write!(f, "{invert}git:staged"),
+            FileRuleKind::Git(GitRule::Unstaged) => write!(f, "{invert}git:unstaged"),
+            FileRuleKind::Git(GitRule::Untracked) => write!(f, "{invert}git:untracked"),
+            FileRuleKind::Git(GitRule::Ignored) => write!(f, "{invert}git:ignored"),
         }
     }
 }
@@ -679,10 +712,13 @@ mod tests {
 
         // the repo root (where these tests run from) is one, when the checkout
         // includes `.git` (the windows harness runs without it)
-        let repo = std::env::current_dir().unwrap();
-        if fist_types::git::in_git_repo(Some(repo.clone())) {
-            let data = file_data(&repo, &categories);
-            assert!(rule("git").passes(&repo, &data));
+        #[cfg(feature = "git")]
+        {
+            let repo = std::env::current_dir().unwrap();
+            if fist_types::git::in_git_repo(Some(repo.clone())) {
+                let data = file_data(&repo, &categories);
+                assert!(rule("git").passes(&repo, &data));
+            }
         }
     }
 }

@@ -7,7 +7,7 @@ mod tests {
         abspath::AbsPath,
         lessfilter::{
             Categories, LessfilterSettings,
-            file_rule::{FileRule, FileRuleKind},
+            file_rule::{FileRule, FileRuleKind, GitRule},
         },
     };
 
@@ -32,9 +32,11 @@ mod tests {
             MenuCondition::Repeat(RepeatCondition {
                 selected: SelectedCondition::Cursor,
                 condition,
-                strict: true
-            }) if matches!(condition.rules(), [rule]
-                if !rule.invert && matches!(rule.kind, FileRuleKind::Git))
+                strict: true,
+                lua_gate,
+            }) if lua_gate.is_empty()
+                && matches!(condition.rules(), [rule]
+                    if !rule.invert && matches!(rule.kind, FileRuleKind::Git(GitRule::Repo)))
         ));
         assert_eq!(actions["my-action"].strategy, MenuStrategy::ExecPaged);
     }
@@ -134,6 +136,7 @@ mod tests {
             ),
             ("diff", include_str!("../../assets/actions/diff.toml")),
             ("docs", include_str!("../../assets/actions/docs.toml")),
+            ("git", include_str!("../../assets/actions/git.toml")),
             (
                 "organize",
                 include_str!("../../assets/actions/organize.toml"),
@@ -146,6 +149,14 @@ mod tests {
             for (key, action) in actions.iter() {
                 crate::lua::check_compiles(&action.command)
                     .unwrap_or_else(|e| panic!("{file}: {key}: {e}"));
+                for cond in &action.condition {
+                    if let MenuCondition::Repeat(rep) = cond
+                        && !rep.lua_gate.is_empty()
+                    {
+                        crate::lua::check_compiles(&rep.lua_gate)
+                            .unwrap_or_else(|e| panic!("{file}: {key} lua_gate: {e}"));
+                    }
+                }
             }
         }
     }
@@ -381,6 +392,7 @@ mod tests {
                 selected,
                 condition: RuleSet::from("*".parse::<FileRule>().unwrap()),
                 strict,
+                lua_gate: String::new(),
             })]
         };
         let eval = |conds: &[MenuCondition],
@@ -588,6 +600,7 @@ mod tests {
             selected: SelectedCondition::Active,
             condition: RuleSet::from("type:f".parse::<FileRule>().unwrap()),
             strict: false,
+            lua_gate: String::new(),
         })];
         assert!(eval(
             &file_rule,
@@ -598,5 +611,62 @@ mod tests {
             None
         ));
         assert!(!eval(&file_rule, &two, None, false, None, None));
+    }
+
+    #[test]
+    fn lua_gate_evaluates_after_rules() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = AbsPath::new(dir.path().join("a.txt"));
+        let b = AbsPath::new(dir.path().join("b.txt"));
+        std::fs::write(&a, "a").unwrap();
+        std::fs::write(&b, "b").unwrap();
+
+        let settings = LessfilterSettings::default();
+        let categories = Categories::default();
+        let eval = |conds: &[MenuCondition], selected: &[AbsPath], cursor: Option<&AbsPath>| {
+            condition_passes(
+                conds,
+                selected,
+                cursor,
+                false,
+                None,
+                None,
+                &std::collections::HashMap::new(),
+                &settings,
+                &categories,
+            )
+        };
+
+        // Receives all resolved targets at once
+        let actions: MenuActions = toml::from_str(
+            r#"
+            [multi]
+            command = "print(1)"
+            [multi.condition]
+            selected = "active"
+            condition = "type:f"
+            lua_gate = "return #paths == 2"
+            "#,
+        )
+        .unwrap();
+        assert!(!eval(&actions["multi"].condition, &[], Some(&a)));
+        assert!(eval(
+            &actions["multi"].condition,
+            &[a.clone(), b.clone()],
+            None
+        ));
+
+        // Declarative rule short-circuits before lua_gate runs
+        let actions: MenuActions = toml::from_str(
+            r#"
+            [gated]
+            command = "print(1)"
+            [gated.condition]
+            condition = "type:d"
+            lua_gate = "return true"
+            "#,
+        )
+        .unwrap();
+        assert!(!eval(&actions["gated"].condition, &[], Some(&a)));
     }
 }

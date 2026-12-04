@@ -6,6 +6,7 @@ pub mod display;
 pub mod errors;
 pub mod find;
 pub mod fs;
+pub mod git;
 pub mod lessfilter;
 pub mod lua;
 pub mod menu;

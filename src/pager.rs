@@ -13,10 +13,10 @@ use std::{
     process::Child,
     sync::{Arc, Mutex},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
-use cba::broc::TTY_HANDLE;
+use cba::broc::{ChildExt, TTY_HANDLE};
 use log::error;
 use minus::{LineNumbers, Pager, hooks::Hook, input::InputEvent};
 
@@ -77,25 +77,6 @@ fn kill_child(slot: &Mutex<Option<Child>>) {
 /// Grace period before killing a paged child that kept running after stdout closed.
 const CHILD_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Wait up to `timeout` for `child` to exit; if it outlives the grace period,
-/// kill and reap it. Returns whether it exited successfully.
-fn wait_with_timeout(
-    mut child: Child,
-    timeout: Duration,
-) -> io::Result<bool> {
-    let start = Instant::now();
-    loop {
-        match child.try_wait()? {
-            Some(status) => return Ok(status.success()),
-            None if start.elapsed() >= timeout => {
-                let _ = child.kill();
-                return Ok(child.wait()?.success());
-            }
-            None => thread::sleep(Duration::from_millis(10)),
-        }
-    }
-}
-
 /// Page a spawned child's stdout, or wait for a child that has none. Returns
 /// once the child has been reaped; quitting the pager early kills it through
 /// the `PostPagerExit` hook, and a child that lingers past stdout EOF is
@@ -108,12 +89,16 @@ pub fn page_child(mut child: Child) -> io::Result<bool> {
     let paged = page_into(stdout, true, Some(Arc::clone(&slot)));
     // The hook killed the child when the pager exited early; otherwise wait
     // briefly for it to exit as its stdout pipe closed, then kill and reap it.
-    let child = slot
+    let mut child = slot
         .lock()
         .unwrap()
         .take()
         .expect("child remains in slot until reaped");
-    let status_ok = wait_with_timeout(child, CHILD_WAIT_TIMEOUT)?;
+    let status_ok = match child.wait_with_timeout(CHILD_WAIT_TIMEOUT) {
+        Ok(status) => status.success(),
+        Err(e) if e.kind() == io::ErrorKind::TimedOut => false,
+        Err(e) => return Err(e),
+    };
     paged.map(|shown| shown && status_ok)
 }
 
