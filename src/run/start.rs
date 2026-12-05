@@ -430,10 +430,6 @@ pub async fn start(
                 if prog.is_some() {
                     crate::spawn::init_spawn_with(Vec::new()); // if opener is set explicitly, ignore spawn_with
                 }
-                // Detach the default opener when stdout is piped (e.g. `$(...)`
-                // in shell wrappers) so it neither blocks the shell nor holds
-                // the command-substitution pipe open.
-                let detach = detach || (prog.is_none() && !atty::is(atty::Stream::Stdout));
 
                 // the default is the same behavior as fs :open, which also called by fs :tool lessfilter open
                 open_wrapped(Some(conn), prog, &files, detach).await?;

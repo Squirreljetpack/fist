@@ -1,5 +1,6 @@
 mod program;
 use std::ffi::OsString;
+use std::process::Stdio;
 use std::sync::Mutex;
 pub mod utils;
 
@@ -12,11 +13,24 @@ use crate::db::{Connection, DbTable};
 use crate::errors::CliError;
 use crate::utils::command::command_log_stderr;
 
+/// Spawn `cmd` detached with null stdin/stdout and stderr routed to the command
+/// log when enabled (falling back to `/dev/null`).
+fn spawn_detached_logged(cmd: &mut Command) -> bool {
+    let stderr = command_log_stderr().unwrap_or_else(Stdio::null);
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(stderr)
+        .detach();
+    cmd._spawn().is_some()
+}
+
 /// Open some files, then record the visit through `conn` when one is given.
 ///
 /// # note
 /// Relative paths are resolved relative to the initial cwd.
-/// detach is usually specified iff fs is not exiting afterward.
+/// The default system opener (`prog` is `None`) is always spawned detached so
+/// launched GUI apps survive the terminal/PTY closing; `detach` controls
+/// explicit `prog` openers.
 /// todo: lowpri: option to silence stdout even when !detach?
 pub async fn open_wrapped(
     conn: Option<Connection>,
@@ -28,9 +42,10 @@ pub async fn open_wrapped(
     if cmds.is_empty() {
         return Err(CliError::Handled);
     }
+    let detach = detach || prog.is_none();
     for mut c in cmds {
         let ok = if detach {
-            c.spawn_detached().is_some()
+            spawn_detached_logged(&mut c)
         } else {
             // `-v` leaves the child's stderr on the terminal for debugging
             if let Some(stderr) = command_log_stderr() {
@@ -160,10 +175,12 @@ pub fn reveal(path: &AbsPath) -> Result<(), CliError> {
         return Err(CliError::Handled);
     };
 
-    spawn(&words)
-        .spawn_detached()
-        .map(|_| ())
-        .ok_or(CliError::Handled)
+    let mut cmd = spawn(&words);
+    if spawn_detached_logged(&mut cmd) {
+        Ok(())
+    } else {
+        Err(CliError::Handled)
+    }
 }
 
 static SPAWN_WITH: Mutex<Vec<String>> = Mutex::new(Vec::new());
