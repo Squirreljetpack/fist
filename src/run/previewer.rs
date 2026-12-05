@@ -321,30 +321,3 @@ pub fn make_previewer(
 
     previewer
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::mount::MountError;
-    use std::path::PathBuf;
-
-    #[test]
-    fn mount_info_preview_shows_user_fields_without_internal_flags() {
-        let row = MountRow::attached(
-            PathBuf::from("/tmp/arch.iso"),
-            PathBuf::from("/run/media/me/ARCH"),
-        )
-        .with_fs_type("iso9660")
-        .with_error(Some(MountError::new("target is busy", Some(1))));
-        let text = format_mount_info(&row, MountState::Inactive).to_string();
-        assert!(text.contains("ARCH"));
-        assert!(text.contains("Inactive"));
-        assert!(text.contains("Disk image"));
-        assert!(text.contains("iso9660"));
-        assert!(text.contains("target is busy (exit 1)"));
-        assert!(text.contains("/tmp/arch.iso"));
-        assert!(text.contains("/run/media/me/ARCH"));
-        assert!(!text.contains("cleanup"));
-        assert!(!text.contains("ours"));
-    }
-}

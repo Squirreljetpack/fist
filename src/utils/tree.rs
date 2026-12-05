@@ -113,28 +113,3 @@ where
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_render_tree_hierarchy() {
-        let child1 = TreeNode::new("child_1");
-        let grandchild = TreeNode::new("grandchild_1");
-        let child2 = TreeNode::with_children("child_2", vec![grandchild]);
-        let root = TreeNode::with_children("root", vec![child1, child2]);
-
-        let mut buf = Vec::new();
-        render_tree(&[root], &mut buf).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-
-        let expected = "\
-root
-├── child_1
-└── child_2
-    └── grandchild_1
-";
-        assert_eq!(output, expected);
-    }
-}

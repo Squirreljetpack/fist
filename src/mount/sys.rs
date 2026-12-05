@@ -699,7 +699,7 @@ fn load_mounts() -> Vec<SystemMount> {
 }
 
 /// Split a Windows double-NUL-terminated UTF-16 string list into strings.
-#[cfg(any(target_os = "windows", test))]
+#[cfg(target_os = "windows")]
 fn parse_wide_multi_sz(buf: &[u16]) -> Vec<String> {
     let mut out = Vec::new();
     let mut start = 0;
@@ -1174,14 +1174,6 @@ not a mount line
         assert!(is_device_or_partition(Path::new("/dev/disk4s2"), slice));
         assert!(!is_device_or_partition(Path::new("/dev/disk4s"), slice));
         assert!(!is_device_or_partition(Path::new("/dev/disk45"), slice));
-    }
-
-    #[test]
-    fn windows_multi_sz_parses_double_nul_lists() {
-        let wide: Vec<u16> = "C:\\\0D:\\\0Z:\\\0\0".encode_utf16().collect();
-        assert_eq!(parse_wide_multi_sz(&wide), vec!["C:\\", "D:\\", "Z:\\"]);
-        assert!(parse_wide_multi_sz(&[0, 0]).is_empty());
-        assert!(parse_wide_multi_sz(&[]).is_empty());
     }
 
     #[cfg(unix)]

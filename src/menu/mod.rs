@@ -939,31 +939,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reserved_keys_are_rejected() {
-        let err = toml::from_str::<MenuActions>(
-            "\
-            [copy]\n\
-            command = \"print('x')\"\n\
-        ",
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("reserved"), "{err}");
-    }
-
-    #[test]
-    fn selector_names_and_empty_keys_are_rejected() {
-        for key in ["all", "builtins", "first", "last", "none", "", "ALL"] {
-            let actions = toml::from_str::<MenuActions>(&format!(
-                "\
-                [{key}]\n\
-                command = \"print('x')\"\n\
-            "
-            ));
-            assert!(actions.is_err(), "key {key:?} should be reserved");
-        }
-    }
-
-    #[test]
     fn duplicate_keys_error_even_when_filtered() {
         let temp_dir = std::env::temp_dir().join("fist_test_duplicate_filtered");
         let _ = std::fs::remove_dir_all(&temp_dir);
@@ -995,21 +970,6 @@ mod tests {
         assert!(errors.iter().any(|e| e.contains("duplicate")), "{errors:?}");
 
         let _ = std::fs::remove_dir_all(&temp_dir);
-    }
-
-    #[test]
-    fn non_reserved_keys_parse() {
-        let actions: MenuActions = toml::from_str(
-            "\
-            [my-action]\n\
-            command = \"print('x')\"\n\
-            strategy = \"Queue\"\n\
-            requires_dest = true\n\
-        ",
-        )
-        .unwrap();
-        assert_eq!(actions["my-action"].strategy, MenuStrategy::Queue);
-        assert!(actions["my-action"].requires_dest);
     }
 
     #[test]

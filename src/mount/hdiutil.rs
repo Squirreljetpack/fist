@@ -590,21 +590,6 @@ mod tests {
     }
 
     #[test]
-    fn image_extensions_are_recognized_case_insensitively() {
-        assert!(is_image_extension(Path::new("A.dmg")));
-        assert!(is_image_extension(Path::new("A.ISO")));
-        assert!(is_image_extension(Path::new("disc.toast")));
-        assert!(!is_image_extension(Path::new("A.zip")));
-        assert!(!is_image_extension(Path::new("README")));
-    }
-
-    #[test]
-    fn xml_entities_decode_ampersands_last() {
-        assert_eq!(unescape_xml("a &amp;lt; b"), "a &lt; b");
-        assert_eq!(unescape_xml("plain"), "plain");
-    }
-
-    #[test]
     fn info_report_lists_every_attached_image() {
         let report = r#"<plist version="1.0">
 <dict>

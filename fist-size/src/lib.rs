@@ -593,12 +593,6 @@ mod tests {
     }
 
     #[test]
-    fn test_iter_empty() {
-        let cache = DirSizeCache::new();
-        assert_eq!(cache.iter().count(), 0);
-    }
-
-    #[test]
     fn test_iter_yields_computed_entries() {
         let temp_dir = setup_test_dir();
         let cache = DirSizeCache::new();

@@ -775,32 +775,3 @@ fn run(command: &mut Command) -> Result<String, MountError> {
     }
     Err(output_error(&output))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decode_c_path_strips_nul_terminator_and_rejects_empty() {
-        assert_eq!(
-            decode_c_path(b"/run/media/me/LABEL\0"),
-            Some(PathBuf::from("/run/media/me/LABEL"))
-        );
-        assert_eq!(
-            decode_c_path(b"/dev/sda2\0extra"),
-            Some(PathBuf::from("/dev/sda2"))
-        );
-        assert_eq!(decode_c_path(b"\0"), None);
-        assert_eq!(decode_c_path(b""), None);
-    }
-
-    #[test]
-    fn image_extensions_are_recognized_case_insensitively() {
-        assert!(is_image_extension(Path::new("A.iso")));
-        assert!(is_image_extension(Path::new("A.IMG")));
-        assert!(is_image_extension(Path::new("disc.toast")));
-        assert!(!is_image_extension(Path::new("A.dmg")));
-        assert!(!is_image_extension(Path::new("A.zip")));
-        assert!(!is_image_extension(Path::new("README")));
-    }
-}

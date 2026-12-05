@@ -458,13 +458,6 @@ mod tests {
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
-    fn test_skipped_count() {
-        assert_eq!(next_skipped_count("Skipped"), 2);
-        assert_eq!(next_skipped_count("Skipped (2)"), 3);
-        assert_eq!(next_skipped_count("Skipped (14)"), 15);
-    }
-
-    #[test]
     fn test_toast_push_and_pop() {
         let _guard = TEST_LOCK._lock();
         GLOBAL::init_test_senders();

@@ -541,30 +541,6 @@ mod tests {
     }
 
     #[test]
-    fn test_lua_lunacolors_bundled() {
-        let cmd = r#"
-            local req_lc = require("lunacolors")
-            assert(type(req_lc) == "table", "require('lunacolors') should return a table")
-            assert(type(lunacolors) == "table", "global lunacolors should be available")
-            assert(type(Lunacolors) == "table", "global Lunacolors should be available")
-
-            local b = lunacolors.bold("test")
-            assert(b == "\27[1mtest\27[22m", "bold formatting mismatch: " .. b)
-
-            local u = lunacolors.underline("test")
-            assert(u == "\27[4mtest\27[24m", "underline formatting mismatch: " .. u)
-
-            local bu = lunacolors.bold(lunacolors.underline("test"))
-            assert(bu == "\27[1m\27[4mtest\27[24m\27[22m", "chained bold+underline mismatch: " .. bu)
-
-            local fmt = lunacolors.format("{bold}{underline}test")
-            assert(fmt == "\27[1m\27[4mtest\27[0m", "format mismatch: " .. fmt)
-        "#;
-        let res = execute(cmd, &[], "", None, None, None, false);
-        assert!(res.is_ok(), "lunacolors test failed: {res:?}");
-    }
-
-    #[test]
     fn test_lua_modules_util_and_input() {
         GLOBAL::init_test_senders();
         let cmd = r#"

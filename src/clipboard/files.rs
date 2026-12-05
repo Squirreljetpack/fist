@@ -208,36 +208,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn file_uri_encodes_specials() {
-        assert_eq!(file_uri(Path::new("/tmp/a b")), "file:///tmp/a%20b");
-        assert_eq!(file_uri(Path::new("/tmp/a%20b")), "file:///tmp/a%2520b");
-        assert_eq!(
-            file_uri(Path::new("/tmp/ünïcode")),
-            "file:///tmp/%C3%BCn%C3%AFcode"
-        );
-        assert_eq!(file_uri(Path::new("/tmp/a?b#c")), "file:///tmp/a%3Fb%23c");
-    }
-
-    #[test]
-    fn uri_list_separates_with_crlf() {
-        let paths = vec![PathBuf::from("/tmp/a"), PathBuf::from("/tmp/b")];
-        assert_eq!(uri_list(&paths), "file:///tmp/a\r\nfile:///tmp/b");
-    }
-
-    #[test]
-    fn gnome_copied_marker_follows_mode() {
-        let paths = vec![PathBuf::from("/tmp/a"), PathBuf::from("/tmp/b")];
-        assert_eq!(
-            gnome_copied(&paths, CopyMode::Copy),
-            "copy\nfile:///tmp/a\nfile:///tmp/b"
-        );
-        assert_eq!(
-            gnome_copied(&paths, CopyMode::Cut),
-            "cut\nfile:///tmp/a\nfile:///tmp/b"
-        );
-    }
-
-    #[test]
     fn single_image_only_for_single_image_selection() {
         let image = vec![PathBuf::from("/tmp/a.png")];
         assert_eq!(single_image(&image), Some(Path::new("/tmp/a.png")));

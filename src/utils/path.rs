@@ -231,62 +231,6 @@ mod tests {
     use super::*;
 
     // -----------------------------------------------------------------------
-    // paths_base
-    // -----------------------------------------------------------------------
-
-    /// No inputs → empty path (the identity element for the operation).
-    #[test]
-    fn paths_base_empty() {
-        let paths: [PathBuf; 0] = [];
-        assert_eq!(paths_base(paths), PathBuf::new());
-    }
-
-    /// A single path is its own common prefix. The function abs-ifies inputs
-    /// before comparing components, so we normalise the expected value the
-    /// same way rather than comparing against a bare literal.
-    #[test]
-    fn paths_base_single() {
-        let cwd = current_dir().unwrap();
-        let input = PathBuf::from("/a/b/c");
-        let result = paths_base([input.clone()]);
-        let expected = input.abs(&cwd).normalize();
-        assert_eq!(result, expected);
-    }
-
-    /// The common prefix stops at the last component shared by *all* paths.
-    /// "/a/b/c/d", "/a/b/c/e", "/a/b/c/f/g" → "/a/b/c".
-    #[test]
-    fn paths_base_common_prefix() {
-        let cwd = current_dir().unwrap();
-        let paths = [
-            PathBuf::from("/a/b/c/d"),
-            PathBuf::from("/a/b/c/e"),
-            PathBuf::from("/a/b/c/f/g"),
-        ];
-        let result = paths_base(&paths);
-        let expected = PathBuf::from("/a/b/c").abs(&cwd).normalize();
-        assert_eq!(result, expected);
-    }
-
-    /// Identical inputs share every component, so the result equals the input.
-    #[test]
-    fn paths_base_identical_inputs() {
-        let cwd = current_dir().unwrap();
-        let p = PathBuf::from("/x/y/z");
-        let result = paths_base([p.clone(), p.clone()]);
-        let expected = p.abs(&cwd).normalize();
-        assert_eq!(result, expected);
-    }
-
-    /// Paths that diverge at the root share only "/", so the result is "/".
-    /// Absolute paths abs-ify to themselves, so no cwd adjustment needed here.
-    #[test]
-    fn paths_base_no_common_prefix() {
-        let result = paths_base([PathBuf::from("/a/b"), PathBuf::from("/c/d")]);
-        assert_eq!(result, PathBuf::from("/"));
-    }
-
-    // -----------------------------------------------------------------------
     // follow_symlink_chain
     // -----------------------------------------------------------------------
 

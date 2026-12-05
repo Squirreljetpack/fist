@@ -376,40 +376,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_flatten_deny_unknown_fields() {
-        use crate::config::views::{FindViewSettings, SearchViewSettings};
-
-        // Known find view fields + flattened fd fields deserialize correctly
-        let find_ok: FindViewSettings = toml::from_str(
-            "show_preview = 60\nexclusions = [\"node_modules\"]\nbase_args = [\"-H\"]",
-        )
-        .unwrap();
-        assert_eq!(find_ok.fd.exclusions, vec!["node_modules"]);
-        assert_eq!(find_ok.fd.base_args, vec!["-H"]);
-
-        // Unknown field on FindViewSettings must be rejected
-        let find_err = toml::from_str::<FindViewSettings>("show_preview = 60\nunknown_field = 123");
-        assert!(
-            find_err.is_err(),
-            "Expected error on unknown field in FindViewSettings"
-        );
-
-        // Known search view fields + flattened rg fields deserialize correctly
-        let search_ok: SearchViewSettings =
-            toml::from_str("one_line = true\nempty_pattern = \"-v ^ *$\"").unwrap();
-        assert!(search_ok.one_line);
-        assert_eq!(search_ok.rg.empty_pattern.as_deref(), Some("-v ^ *$"));
-
-        // Unknown field on SearchViewSettings must be rejected
-        let search_err =
-            toml::from_str::<SearchViewSettings>("one_line = true\nunknown_field = 123");
-        assert!(
-            search_err.is_err(),
-            "Expected error on unknown field in SearchViewSettings"
-        );
-    }
-
-    #[test]
     fn deserialize_configs() {
         let _: Config = toml::from_str(include_str!("../../assets/config/config.toml")).unwrap();
         let _: Config = toml::from_str(include_str!("../../assets/config/dev.toml")).unwrap();

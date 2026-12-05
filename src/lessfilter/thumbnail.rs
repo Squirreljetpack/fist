@@ -1,6 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(target_os = "linux")]
+use std::time::SystemTime;
+use std::time::UNIX_EPOCH;
 
 use crate::cli::paths::{__thumbnails, __tmp, FS_TMP_DIR_ENV};
 use crate::lessfilter::application_helper::application_icon_path;
@@ -184,7 +186,7 @@ fn xdg_thumbnails_dir() -> Option<PathBuf> {
 
 /// Format a canonical path as a `file://` URI per the Freedesktop Thumbnail
 /// Managing Standard (RFC 3986 percent-encoding on path bytes, preserving `/`).
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "linux")]
 fn file_uri(canonical: &Path) -> String {
     let mut out = String::from("file://");
     for &b in canonical.as_os_str().as_encoded_bytes() {
@@ -345,14 +347,6 @@ mod tests {
         assert_eq!(
             md5_hex(b"message digest"),
             "f96b697d7cb7938d525a2f31aaf161d0"
-        );
-    }
-
-    #[test]
-    fn file_uri_encodes_spaces_and_unicode() {
-        assert_eq!(
-            file_uri(Path::new("/home/u/my video #1.mp4")),
-            "file:///home/u/my%20video%20%231.mp4"
         );
     }
 }

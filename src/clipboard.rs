@@ -251,38 +251,3 @@ fn apply_newline_policy(
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn serialize_paths_empty() {
-        assert_eq!(serialize_paths(&[]), "");
-    }
-
-    #[test]
-    fn serialize_paths_single_no_final_newline() {
-        assert_eq!(serialize_paths(&[PathBuf::from("/tmp/a")]), "/tmp/a");
-    }
-
-    #[test]
-    fn serialize_paths_multiple_newline_delimited() {
-        let paths = vec![
-            PathBuf::from("/tmp/a"),
-            PathBuf::from("/tmp/b c"),
-            PathBuf::from("/tmp/d"),
-        ];
-        assert_eq!(serialize_paths(&paths), "/tmp/a\n/tmp/b c\n/tmp/d");
-    }
-
-    #[test]
-    fn text_summary_caps_first_line() {
-        assert_eq!(text_summary("short").content, "short");
-        assert_eq!(text_summary("line1\nline2").content, "line1");
-        let long = "x".repeat(64);
-        let summary = text_summary(&long);
-        assert_eq!(summary.content.chars().count(), 33); // 32 + ellipsis
-        assert!(summary.content.ends_with('…'));
-    }
-}

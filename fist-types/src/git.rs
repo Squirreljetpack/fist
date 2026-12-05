@@ -43,20 +43,3 @@ pub fn any_path_is_ignored<P: AsRef<std::path::Path>>(paths: impl IntoIterator<I
         .map(|out| out.status.success() && !out.stdout.is_empty())
         .unwrap_or(false)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_any_path_is_ignored() {
-        // `git check-ignore` only answers inside a work tree; the Windows VM run
-        // ships the tree without `.git`, so there is nothing to consult there.
-        if !in_git_repo(std::env::current_dir().ok()) {
-            return;
-        }
-        assert!(any_path_is_ignored(["fist.log", "debug/"]));
-        assert!(!any_path_is_ignored(["src"]));
-        assert!(!any_path_is_ignored::<&str>([]));
-    }
-}

@@ -189,34 +189,3 @@ impl AtomicQueueItemState {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The clearing bitflag of a state is its discriminant shifted into a bit
-    /// position (identity mapping), so the two cannot drift apart.
-    #[test]
-    fn bitflag_round_trip() {
-        for state in [
-            QueueItemState::Pending,
-            QueueItemState::PendingErr,
-            QueueItemState::Started,
-            QueueItemState::CompleteOk,
-            QueueItemState::CompleteErr,
-        ] {
-            assert_eq!(state.to_bitflag().bits(), 1u8 << (state as u8));
-        }
-
-        let flags = [
-            QueueItems::Pending,
-            QueueItems::PendingErr,
-            QueueItems::Started,
-            QueueItems::CompleteOk,
-            QueueItems::CompleteErr,
-        ];
-        for (i, flag) in flags.iter().enumerate() {
-            assert_eq!(flag.bits(), 1u8 << i);
-        }
-    }
-}

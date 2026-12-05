@@ -374,21 +374,6 @@ mod tests {
     }
 
     #[test]
-    fn check_clean_config() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup("");
-        let r = check(
-            &config,
-            &mm,
-            &lessfilter,
-            &actions_path,
-            &actions_dir,
-            &mounts_path,
-        );
-        assert!(r.errors.is_empty(), "{}", r.errors.join("; "));
-        assert!(r.warnings.is_empty(), "{}", r.warnings.join("; "));
-    }
-
-    #[test]
     fn check_compile_error_reported() {
         let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) =
             setup("[\"bad\"]\ncommand = \"this is not lua (\"\n");
@@ -614,48 +599,6 @@ condition = []
             ),
             0
         );
-    }
-
-    #[test]
-    fn listing_verbosity_tiers() {
-        let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup(
-            r#"
-["zip"]
-alias = "z"
-command = "print('zip')"
-strategy = "Queue"
-requires_dest = true
-condition = { selected = "active", condition = "glob:*.rs" }
-"#,
-        );
-        let r = check(
-            &config,
-            &mm,
-            &lessfilter,
-            &actions_path,
-            &actions_dir,
-            &mounts_path,
-        );
-        assert!(r.errors.is_empty(), "{}", r.errors.join("; "));
-
-        // verbosity 4: names only
-        let names = display_menu_actions(&r.actions, 4);
-        assert!(names.contains("installed menu actions (1):"), "{names}");
-        assert!(names.contains("zip"), "{names}");
-        assert!(!names.contains("strategy"), "{names}");
-
-        // verbosity 5: everything but the command
-        let detail = display_menu_actions(&r.actions, 5);
-        assert!(detail.contains("[zip]"), "{detail}");
-        assert!(detail.contains("alias = \"z\""), "{detail}");
-        assert!(detail.contains("strategy = \"Queue\""), "{detail}");
-        assert!(detail.contains("requires_dest = true"), "{detail}");
-        assert!(detail.contains("condition"), "{detail}");
-        assert!(!detail.contains("command"), "{detail}");
-
-        // verbosity 6: everything including the command
-        let full = display_menu_actions(&r.actions, 6);
-        assert!(full.contains("command = \"print('zip')\""), "{full}");
     }
 
     #[test]

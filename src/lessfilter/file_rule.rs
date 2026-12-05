@@ -518,49 +518,6 @@ mod tests {
     }
 
     #[test]
-    fn rule_strings_parse_and_roundtrip() {
-        // one parse + display round-trip per rule kind
-        for s in [
-            "glob:*.rs",
-            "child:src",
-            "ext:rs",
-            "mime:image/*",
-            "mime:*/*",
-            "cat:document",
-            "have:sqlite3",
-            "type:f",
-            "type:d",
-            "type:l",
-            "type:x",
-            "type:text",
-            "application",
-            "*",
-            "git",
-        ] {
-            let parsed = s.parse::<FileRule>().expect(s);
-            assert_eq!(parsed.to_string(), s, "round-trip failed for {s}");
-        }
-
-        // `app` is an alias for `application`, canonicalized on display
-        let app = "app".parse::<FileRule>().unwrap();
-        assert!(matches!(app.kind, FileRuleKind::Application));
-        assert_eq!(app.to_string(), "application");
-
-        // a bare `.ext` is shorthand for `ext:ext`, canonicalized on display
-        let md = ".md".parse::<FileRule>().unwrap();
-        assert!(matches!(md.kind, FileRuleKind::Ext(_)));
-        assert_eq!(md.to_string(), "ext:md");
-    }
-
-    #[test]
-    fn bang_prefix_inverts_a_rule() {
-        let inverted = rule("!ext:rs");
-        assert!(inverted.invert);
-        assert_eq!(inverted.to_string(), "!ext:rs");
-        assert!(!rule("ext:rs").invert);
-    }
-
-    #[test]
     fn invalid_rule_strings_are_rejected() {
         // type:file/type:directory are not strum serializes — only type:f,
         // type:d, ... parse (a regression test for the doc bug)

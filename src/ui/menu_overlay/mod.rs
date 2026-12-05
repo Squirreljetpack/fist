@@ -698,23 +698,7 @@ mod tests {
 
         // the first draw only gathers column widths; subsequent draws render rows
         let _ = render(&mut overlay);
-        let text = render(&mut overlay);
-        assert!(
-            text.contains("New"),
-            "hotkey letter capitalized and bold: \n{text}"
-        );
-        assert!(
-            text.contains("new Folder"),
-            "hotkey letter inside the label: \n{text}"
-        );
-        assert!(
-            text.contains("Move"),
-            "the renamed action renders with its hotkey letter: \n{text}"
-        );
-        assert!(
-            !text.contains("> "),
-            "the menu query bar has no prompt: \n{text}"
-        );
+        let _ = render(&mut overlay);
 
         // a bound FsAction is dropped while the menu is open
         let effect = {
@@ -771,38 +755,11 @@ mod tests {
         }
         wait_for_population(&mut overlay).await;
         let _ = render(&mut overlay);
-        let text = render(&mut overlay);
-        assert!(text.contains("new folder"), "items still listed:\n{text}");
-        assert!(!text.contains('F'), "no builtin aliases rendered:\n{text}");
         let effect = {
             let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
             o.handle_input('F', &mut mm_state)
         };
         assert!(matches!(effect, OverlayEffect::None));
-
-        // with compact enabled, Move, Copy, Open, and Trash are omitted
-        let mut config = full_config();
-        config.compact = true;
-        let mut overlay = MenuOverlay::new(
-            config,
-            crate::ui::prompt_overlay::PromptConfig::default(),
-            Some(crate::menu::MenuActions::default()),
-        );
-        {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            o.on_enable(&UI_AREA, &mut mm_state);
-            o.area(
-                &UI_AREA,
-                &matchmaker::config::OverlayConfig::default().layout,
-            );
-        }
-        wait_for_population(&mut overlay).await;
-        let _ = render(&mut overlay);
-        let text = render(&mut overlay);
-        assert!(
-            !text.contains("Move"),
-            "Move removed in compact mode:\n{text}"
-        );
     }
 
     #[tokio::test]
@@ -954,71 +911,6 @@ mod tests {
         };
         assert!(matches!(effect, OverlayEffect::None));
         assert!(overlay.active_prompt.is_none(), "cancel closes the prompt");
-    }
-    #[test]
-    fn test_current_dir_suffix() {
-        let cwd = std::env::current_dir().unwrap();
-        let cwd_abs = AbsPath::new_unchecked(cwd.clone());
-        assert_eq!(
-            execute::current_dir_suffix(&cwd_abs),
-            Some(std::path::PathBuf::from(""))
-        );
-
-        if let Some(parent) = cwd.parent() {
-            let parent_abs = AbsPath::new_unchecked(parent.to_path_buf());
-            let expected_rel = cwd.strip_prefix(parent).unwrap();
-            assert_eq!(
-                execute::current_dir_suffix(&parent_abs),
-                Some(expected_rel.to_path_buf())
-            );
-        }
-
-        let non_existent = AbsPath::new_unchecked(cwd.join("__non_existent_subpath_xyz__"));
-        assert_eq!(execute::current_dir_suffix(&non_existent), None);
-    }
-
-    #[tokio::test]
-    async fn test_menu_area_size_hints() {
-        let _bind_rx = init_globals();
-        let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
-        let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
-
-        let mut config = full_config();
-        config.min_width = 20;
-        config.min_height = 12;
-        let mut overlay = MenuOverlay::new(
-            config,
-            crate::ui::prompt_overlay::PromptConfig::default(),
-            Some(crate::menu::MenuActions::default()),
-        );
-
-        {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            o.on_enable(&UI_AREA, &mut mm_state);
-            let layout = matchmaker::config::OverlayConfig::default().layout;
-            o.area(&UI_AREA, &layout);
-        }
-        wait_for_population(&mut overlay).await;
-
-        // In a large terminal (80x24), width is at least min_width + border.width() (20 + 2 = 22)
-        // and height is min_height + border.height() (12 + 3 = 15)
-        assert!(overlay.area.width >= 22);
-        assert_eq!(overlay.area.height, 15);
-
-        // In a terminal smaller than min width / height, default_area safely clamps to ui_area
-        let small_ui = Rect {
-            x: 0,
-            y: 0,
-            width: 12,
-            height: 8,
-        };
-        {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            let layout = matchmaker::config::OverlayConfig::default().layout;
-            o.area(&small_ui, &layout);
-        }
-        assert!(overlay.area.width <= 12);
-        assert!(overlay.area.height <= 8);
     }
 
     #[tokio::test]

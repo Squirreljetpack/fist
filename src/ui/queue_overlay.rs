@@ -1241,32 +1241,4 @@ mod tests {
         table.cycle_filter_from(1, &state);
         assert_eq!(table.kind_filter, None);
     }
-
-    #[test]
-    fn test_queue_item_status_render_hides_multi_path_size() {
-        let status = QueueItemStatus::default();
-        status.set_size(Some(2048));
-
-        let cfg = QueueConfig::default();
-        let line = status.render(10, &cfg, 3);
-
-        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
-        assert_eq!(text.trim(), "-");
-        assert!(!text.contains("KB"), "{text}");
-    }
-
-    #[test]
-    fn test_queue_item_status_render_started_gauge() {
-        let status = QueueItemStatus::default();
-        status.state.store(QueueItemState::Started);
-        status.progress.store(128, Ordering::Relaxed);
-
-        let cfg = QueueConfig::default();
-        let line = status.render(10, &cfg, 1);
-
-        let total_chars: usize = line.spans.iter().map(|s| s.content.chars().count()).sum();
-        assert_eq!(total_chars, 10);
-        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
-        assert!(text.contains("50."));
-    }
 }

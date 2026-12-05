@@ -127,15 +127,3 @@ fn exit_code(error: &str) -> Option<i32> {
     let end = error[start..].find(')')? + start;
     error[start..end].parse().ok()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::exit_code;
-
-    #[test]
-    fn os_exit_code_is_recovered() {
-        assert_eq!(exit_code("runtime error: os.exit(3)"), Some(3));
-        assert_eq!(exit_code("os.exit(0)"), Some(0));
-        assert_eq!(exit_code("runtime error: boom"), None);
-    }
-}

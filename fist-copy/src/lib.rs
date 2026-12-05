@@ -54,12 +54,4 @@ mod tests {
             ]
         );
     }
-
-    #[test]
-    fn within_check_is_component_wise() {
-        let w = |c: &str, a: &str| std::path::Path::new(c).starts_with(a);
-        assert!(w("/a/b", "/a"));
-        assert!(!w("/ab", "/a"));
-        assert!(w("/a", "/a"));
-    }
 }

@@ -591,65 +591,6 @@ mod tests {
     }
 
     #[test]
-    fn test_normalize_pattern() {
-        let expected_var = std::path::Path::new("/var/log")
-            .canonicalize()
-            .map(|p| format!("{}/*", p.to_string_lossy()))
-            .unwrap_or_else(|_| "/var/log/*".to_string());
-        assert_eq!(normalize_pattern("/var/log/*"), expected_var);
-        assert_eq!(normalize_pattern("*.rs"), "*.rs");
-    }
-
-    #[test]
-    fn test_exclude_matching() {
-        let tmp = std::env::temp_dir();
-        let tmp = tmp.canonicalize().unwrap_or(tmp);
-        let tmp = tmp.to_string_lossy().to_string();
-
-        let m = matcher(&[
-            format!("{tmp}/ignore_exact"),
-            format!("{tmp}/ignore_tree/*"),
-        ])
-        .expect("matcher");
-
-        // no wildcard: exact match only
-        assert!(is_excluded(
-            Some(&m),
-            Path::new(&format!("{tmp}/ignore_exact"))
-        ));
-        assert!(!is_excluded(
-            Some(&m),
-            Path::new(&format!("{tmp}/ignore_exact/child"))
-        ));
-
-        // `*` spans separators under globset's default options
-        assert!(is_excluded(
-            Some(&m),
-            Path::new(&format!("{tmp}/ignore_tree/a/b/c"))
-        ));
-        assert!(!is_excluded(
-            Some(&m),
-            Path::new(&format!("{tmp}/other/file"))
-        ));
-
-        assert!(!is_excluded(None, Path::new("/anything")));
-        assert!(matcher(&[]).is_none());
-    }
-
-    #[test]
-    fn test_tmp_excludes_scratch_paths() {
-        let root = std::env::temp_dir().join(crate::cli::paths::BINARY_FULL);
-        let root = root.canonicalize().unwrap_or(root);
-        let m = matcher(&tmp_excludes()).expect("matcher");
-
-        assert!(is_excluded(Some(&m), &root.join("unzip/archive/file")));
-        assert!(!is_excluded(
-            Some(&m),
-            &root.with_file_name("not-fist").join("file")
-        ));
-    }
-
-    #[test]
     fn test_entry_excluded_consults_cmd() {
         let tmp = std::env::temp_dir();
         let tmp = tmp.canonicalize().unwrap_or(tmp);

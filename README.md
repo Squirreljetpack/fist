@@ -107,6 +107,8 @@ cargo build --release
   - `Ctrl-Enter`: Open in background.
   - `alt-n`: Reveal (in editor).
 
+<!-- -->
+
 - `ctrl-f`/`ctrl-r`: Find files / Search text.
 - `ctrl-g`: History view (Folders and files).
 - `ctrl-z`/`alt-z`: Undo / Redo.
@@ -118,6 +120,8 @@ cargo build --release
 - `alt-e`: Open menu.
 - `alt-u`: Open queue.
 - `alt-p` : Open options.
+
+<!-- -->
 
 - `ctrl-y`: Copy the path.
 - `alt-shift-o`: Choose app to open with
@@ -299,7 +303,14 @@ Custom actions can be added in `actions.toml` and from files in `actions/`. They
 - **Conditions**: The various conditions which must be satisfied to show this action in the menu.
 - **Execution**: Parameters controlling how the action is executed.
 
-You can find a couple official actions [here](https://github.com/Squirreljetpack/fist/tree/main/assets/actions), providing contextual actions for compression and comparison (of files/folders). Just download them into `<FIST_CONFIG_PATH>/actions` to enable them.
+You can find a couple official actions [here](https://github.com/Squirreljetpack/fist/tree/main/assets/actions), providing contextual actions for compression and comparison (of files/folders). Just download them[^download-actions] into `<FIST_CONFIG_PATH>/actions` to enable them.
+
+[^download-actions]: Fetching the whole bundle at once:
+
+    ```sh
+    mkdir -p ~/.config/fist/actions && curl -fsSL https://github.com/Squirreljetpack/fist/archive/refs/heads/main.tar.gz \
+      | tar -xz -C ~/.config/fist/actions --strip-components=3 --wildcards '*/assets/actions/*.toml'
+    ```
 
 For more information, consult the [docs](https://squirreljetpack.github.io/fist-docs/menu-actions).
 
