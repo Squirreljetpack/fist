@@ -416,6 +416,8 @@ mod tests {
         let _: LessfilterConfig =
             toml::from_str(include_str!("../../assets/config/lessfilter.toml")).unwrap();
         let _: LessfilterConfig =
+            toml::from_str(include_str!("../../assets/config/win.lessfilter.toml")).unwrap();
+        let _: LessfilterConfig =
             toml::from_str(include_str!("../../assets/config/lessfilter.dev.toml")).unwrap();
         let _: MMConfig = toml::from_str(include_str!("../../assets/config/mm.toml")).unwrap();
         let _: MMConfig = toml::from_str(include_str!("../../assets/config/mm.dev.toml")).unwrap();

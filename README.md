@@ -15,7 +15,7 @@ For example:
 - **Move files:** Run `x Do` to browse `~/Downloads`, type `.pn` to filter to `png`, `ctrl-a + ctrl-x` to cut all, `ctrl+g` to list [frecent](https://en.wikipedia.org/wiki/Frecency) directories, type `P` and accept the top `~/Pictures` result, then press a final `ctrl-v` to paste.
 - **Find an old note:** Check the [file history](#History) view, or type a word from the note straight into the full-text [search pane](#search).
 
-https://github.com/user-attachments/assets/82e76ee4-42d1-417d-b2ba-3864dfdb7a74
+https://github.com/user-attachments/assets/449f09bf-b3fd-49ad-83ad-e7941f5c399f
 
 [^not-mouse]: & keyboard, obviously
 
@@ -107,7 +107,6 @@ cargo build --release
   - `Ctrl-Enter`: Open in background.
   - `alt-n`: Reveal (in editor).
 
----
 
 - `ctrl-f`/`ctrl-r`: Find files / Search text.
 - `ctrl-g`: History view (Folders and files).
@@ -116,12 +115,14 @@ cargo build --release
 ---
 
 - `ctrl-x`/`ctrl-c`/`ctrl-v`: Move, Copy, Paste.
-- `ctrl-y`: Copy the path.
 - `delete/shift-delete`: Trash/Delete.
 - `alt-e`: Open menu.
-- `alt-shift-o`: Open the app view with the selection staged.
 - `alt-u`: Open queue.
 - `alt-p` : Open options.
+
+
+- `ctrl-y`: Copy the path.
+- `alt-shift-o`: Choose app to open with
 - `ctrl-s`/`alt-h`: Toggle hidden.
 - `ctrl-d`: Cycle filter/sort.
 
@@ -138,7 +139,9 @@ cargo build --release
 - `alt-space`: JumpOrAccept(prompt)
 - `ctrl-space`, `alt-hyphen`: toggle prompt lock
 
-Pressing `alt-h` or `F1` within the app displays your available binds as part of the help.
+> [!NOTE]
+> 
+> You mostly only need the first 1.5 sections. Press `alt-h` or `F1` anytime to show your available binds as part of the help.
 
 ### Configuration
 

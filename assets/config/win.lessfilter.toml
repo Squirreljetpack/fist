@@ -1,0 +1,189 @@
+# ==============================
+#   Rule Matching
+# ==============================
+
+# In event of a tie, first one wins.
+
+# ----------
+#   Syntax
+# ----------
+# Add:           +{value}|{rule}  or  +{rule} (Add(1))
+# Sub:           -{value}|{rule}  or  -{rule} (Sub(1))
+# Max:           >{value}|{rule}, {value}|{rule}  or  >{rule} (Max(1))
+# Min:           <{value}|{rule}  or  <{rule} (Min(1))
+# Req:           ^|{rule}  or  ^{rule}
+# Invert:        !{rule}  (e.g. !have:sqlite3, 1|!cat:document)
+# Escape:        \{rule}  (treats modifier characters literally)
+# Default Score: {rule}   (uses rule's default score)
+
+# ------------------
+#   Default scores
+# ------------------
+# application: Max(60)
+# glob:        Max(50)
+# child:       Max(50)
+# ext:         Max(30)
+# mime:        Max(20)
+# cat:         Max(20)
+# *:           Max(0)
+# have:        Req
+# filetype:    Req
+# git:         Req
+
+# ------------------
+#   File Rules
+# ------------------
+# glob:{pat}        test the full path against a glob pattern.
+# child:{pat}       whether the name of any child matches this glob (for a file, matches siblings).
+# ext:{ext}, .{ext} file extension (e.g. .txt, .rs, .html, .png)
+# mime:{m}, {m}     MIME type (e.g. text/plain, image/*, application/vnd.sqlite3)
+# cat:{cat}         file category (built-in category, or defined in [categories])
+# have:{cmd}        check whether this program exists in PATH.
+# filetype:{type}   file, directory, symlink, blockdevice, chardevice, executable, empty, socket, pipe, text
+# git               path is inside a Git work tree.
+# git:{state}       tracked, dirty, staged, unstaged, untracked, ignored.
+# application, app  platform application bundle, launcher, or executable.
+# *                 match any path.
+
+# ------------------------------------------------------------ #
+
+[rules]
+default = [
+    [["Directory"], ["1|directory/*"]],
+    [["Text"], ["1|type:text"]],
+    [
+        ["Extract", "Metadata"], # try extracting, with fallback to metadata
+        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"],
+    ],
+    [["Image"], ["1|image/*"]],
+    [["Metadata"], ["1|*/*"]],
+]
+
+# f:st's preview
+preview = [
+    # SVG is text, so the default Text rule would otherwise win; the normal
+    # preview renders it as an image, while the Extended preset keeps the
+    # source-text pager.
+    [["Image"], ["1|ext:svg"]],
+    [
+        { kind = ["Image", "video_thumb", "Metadata"], execution = "Until" },
+        ["1|cat:video", "1|video/*", "have:mm"],
+    ],
+    [
+        { kind = ["Image", "Directory"], execution = "Until" },
+        ["application"],
+    ],
+    [["sqlite"], ["application/vnd.sqlite3", "have:sqlite3"]],
+]
+
+# the 'n' alias, and the `Advance` action in the ui
+edit = [
+    [["Text"], ["1|type:text"]],
+    [["Open"], ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"]],
+]
+
+# the 'l' alias
+display = [
+    [
+        ["Metadata"],
+        ["1|cat:compressed"],
+    ],
+]
+
+# the 'la' alias
+extended = [
+    # Keep the SVG source text in the paged extended preset.
+    [["Text"], ["1|ext:svg"]],
+    [["mpv"], ["cat:video", "video/*", "have:mpv"]],
+    # [ [ "rainfrog" ], [ "application/vnd.sqlite3" ] ],
+    # [ ["fx"], [ ".yml", ".json", ".jsonl", ".yaml", ".jsonh" ] ],
+]
+
+# the 'll' alias
+info = [
+    [
+        ["mediainfo"],
+        [
+            "image/*",
+            "cat:image",
+            "cat:video",
+            "cat:audio",
+            "cat:lossless",
+            "cat:diagram",
+            "cat:model",
+            "have:mediainfo",
+        ],
+    ],
+]
+
+# opener
+# Note: Directory, Text, Image, Metadata all defer to a system open in this preset and the next
+open = [
+    [["Open"], ["*"]],
+    [
+        ["Open"],
+        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"],
+    ],
+]
+
+alternate = [
+    [
+        # [ "code" ], [ "*/*" ]
+        ["None"],
+        ["*/*"],
+    ],
+]
+
+[actions]
+sqlite = '''
+$db = {}
+$tables = "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;" | sqlite3 $db
+foreach ($tbl in $tables) {
+    if ([string]::IsNullOrWhiteSpace($tbl)) { continue }
+    $escaped = $tbl.Replace('"', '""')
+    $count = "SELECT COUNT(*) FROM `"$escaped`";" | sqlite3 $db
+    Write-Output "== $tbl ($count) rows =="
+    ".headers on`n.mode column`nSELECT * FROM `"$escaped`" LIMIT 5;" | sqlite3 $db
+    Write-Output ""
+}
+'''
+
+mediainfo = 'mediainfo {}'
+mpv = 'mpv {}'
+video_thumb = '''
+$out = if ($env:FS_THUMB_OUT) {
+    $env:FS_THUMB_OUT
+} else {
+    $base = if ($env:FS_TMP_DIR) { $env:FS_TMP_DIR } else { [System.IO.Path]::GetTempPath() }
+    Join-Path (Join-Path $base 'thumbnails') "thumb-$PID.jpg"
+}
+$dir = Split-Path -Parent $out
+if ($dir) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+$tmp = "$out.tmp.$PID"
+$ok = $false
+if (Get-Command ffmpegthumbnailer -ErrorAction SilentlyContinue) {
+    & ffmpegthumbnailer -i {} -o $tmp -s 512 -c jpeg 2>$null
+    if ($LASTEXITCODE -eq 0 -and (Test-Path $tmp) -and (Get-Item $tmp).Length -gt 0) {
+        $ok = $true
+    } else {
+        Remove-Item -Force -ErrorAction SilentlyContinue $tmp
+    }
+}
+if (-not $ok -and (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+    foreach ($ss in @('1', '0')) {
+        & ffmpeg -nostdin -v error -y -ss $ss -i {} -frames:v 1 -vf "scale='min(512,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 $tmp 2>$null
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $tmp) -and (Get-Item $tmp).Length -gt 0) {
+            $ok = $true
+            break
+        }
+        Remove-Item -Force -ErrorAction SilentlyContinue $tmp
+    }
+}
+if (-not $ok) { exit 1 }
+Move-Item -Force $tmp $out
+& mm image -- $out
+exit $LASTEXITCODE
+'''
+# code = 'code --add {}'
+# rainfrog = 'rainfrog --url "sqlite://{.}?mode=ro"'
+# fx = 'fx {}'

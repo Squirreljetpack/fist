@@ -104,8 +104,11 @@ pub struct LessfilterConfig {
 
 impl Default for LessfilterConfig {
     fn default() -> Self {
-        let ret = toml::from_str(include_str!("../../assets/config/lessfilter.toml"));
-        ret.unwrap()
+        #[cfg(windows)]
+        let raw = include_str!("../../assets/config/win.lessfilter.toml");
+        #[cfg(not(windows))]
+        let raw = include_str!("../../assets/config/lessfilter.toml");
+        toml::from_str(raw).unwrap()
     }
 }
 

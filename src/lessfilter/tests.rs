@@ -234,6 +234,7 @@ fn desktop_files_advance_to_the_editor() {
     // must resolve to Text (editor) rather than Application (launch).
     for config_path in [
         "assets/config/lessfilter.toml",
+        "assets/config/win.lessfilter.toml",
         "assets/config/lessfilter.dev.toml",
     ] {
         let cfg = load_config(config_path);

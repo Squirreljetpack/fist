@@ -244,6 +244,9 @@ fn dump_config(
 
         init_config!(&opts.config, "../assets/config/config.toml");
         init_config!(&opts.mm_config, "../assets/config/mm.toml");
+        #[cfg(windows)]
+        init_config!(&lessfilter_cfg_path, "../assets/config/win.lessfilter.toml");
+        #[cfg(not(windows))]
         init_config!(&lessfilter_cfg_path, "../assets/config/lessfilter.toml");
         init_config!(&actions_path(), "../assets/config/actions.toml");
         init_config!(&mounts_path(), "../assets/config/mounts.toml");

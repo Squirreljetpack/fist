@@ -67,7 +67,7 @@ preview = [
     [["Image"], ["1|ext:svg"]],
     [
         { kind = ["Image", "video_thumb", "Metadata"], execution = "Until" },
-        ["1|cat:video", "1|video/*"],
+        ["1|cat:video", "1|video/*", "have:mm"],
     ],
     [
         { kind = ["Image", "Directory"], execution = "Until" },
@@ -176,11 +176,7 @@ if [ "$ok" -eq 0 ]; then
     exit 1
 fi
 mv -f "$tmp" "$out"
-if [ -t 1 ] && command -v mm >/dev/null 2>&1; then
-    mm image -- "$out"
-else
-    printf '\\036<MM_IMAGE:%d>\\n%s' "$(printf '%s' "$out" | wc -c | tr -d ' ')" "$out"
-fi
+mm image -- "$out"
 '''
 # code = 'code --add {}'
 # rainfrog = 'rainfrog --url "sqlite://{.}?mode=ro"'
