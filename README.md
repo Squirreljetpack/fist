@@ -23,10 +23,10 @@ https://github.com/user-attachments/assets/449f09bf-b3fd-49ad-83ad-e7941f5c399f
 
 Usually, what you want to do with a file is either open it, preview it, edit it or check its metadata[^metadata]. `f:st` provides a [dispatcher](#lessfilter) so the main keybinds do things without you needing to think about *how* to do them. For example, pressing the right arrow key simply steps into things: it enters directly into directories, archives, and volumes, opens files in your editor, and opens images in a viewer.
 
-For everything else, like media conversion, comparisons, sending files, and other odd tools that are occasionally useful to have on hand, `f:st` provides an extensible contextual menu. No need to worry about [downloading too many](#menu): only valid actions are shown, and as elsewhere, help & reminders can be reached through `F1`.
+For everything else, like media conversion, comparisons, sending files, and other odd tools, `f:st` provides an extensible contextual menu. No need to worry about [downloading too many](#menu): only valid actions are shown, and as elsewhere, help & reminders can be reached through `F1`.
 
 > [!NOTE]
-> If you're coming from a GUI, the mouse support, rich/interactive previews and context menu should all be familiar. One difference you might notice however is the speed: indexing, filtering and sorting your entire filesystem are all nearly instantaneous in `f:st` — not only that, but our results are fresh, never frozen!
+> If you're coming from a GUI, the mouse support, rich/interactive previews and context menu should all be familiar. One difference you might notice however is the speed: indexing, filtering and sorting your entire filesystem are all nearly instantaneous in `f:st`.
 
 [^metadata]: image dimensions, media type, encoding
 
@@ -45,7 +45,7 @@ cargo install matchmaker-cli bat eza kreuzberg mediainfo
 Get the binary with the install script (or choose one of the options below)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Squirreljetpack/fist/main/install.sh | sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Squirreljetpack/fist/main/install.sh | sh
 ```
 
 ```powershell
@@ -107,7 +107,6 @@ cargo build --release
   - `Ctrl-Enter`: Open in background.
   - `alt-n`: Reveal (in editor).
 
-
 - `ctrl-f`/`ctrl-r`: Find files / Search text.
 - `ctrl-g`: History view (Folders and files).
 - `ctrl-z`/`alt-z`: Undo / Redo.
@@ -119,7 +118,6 @@ cargo build --release
 - `alt-e`: Open menu.
 - `alt-u`: Open queue.
 - `alt-p` : Open options.
-
 
 - `ctrl-y`: Copy the path.
 - `alt-shift-o`: Choose app to open with
@@ -140,7 +138,7 @@ cargo build --release
 - `ctrl-space`, `alt-hyphen`: toggle prompt lock
 
 > [!NOTE]
-> 
+>
 > You mostly only need the first 1.5 sections. Press `alt-h` or `F1` anytime to show your available binds as part of the help.
 
 ### Configuration
@@ -435,7 +433,7 @@ Images are rendered using the best supported graphics protocol of your terminal 
 
 <img src=".README.assets/image-preview.png" alt="An image preview rendered at pixel resolution with the sixel protocol" width="666" />
 
-Each preset is configured by a rules table in the [config file](https://github.com/Squirreljetpack/fist/blob/main/assets/config/lessfilter.toml). Each rule is a pair (Actions, Patterns), and for a given file, the rule whose patterns score the highest is selected -- its actions are invoked on the target file. A more complete account can be found in the [documentation](https://squirreljetpack.github.io/fist-docs/lessfilter).
+Each preset is configured by a rules table in the [config file](https://github.com/Squirreljetpack/fist/blob/main/assets/config/lessfilter.toml). Each rule is a pair (Actions, Patterns), and for a given file, the rule whose patterns score the highest is selected -- its actions are invoked on the target file. A more account can be found in the [documentation](https://squirreljetpack.github.io/fist-docs/lessfilter).
 
 f:st comes with a sane set of defaults with wide coverage for a variety of filetypes, and declaring overrides is as simple as declaring the desired action together with the conditions which it requires. For example:
 
@@ -452,7 +450,7 @@ preview = [
 
 # When invoking the edit action (in `fist` or through the `n` alias),
 # any file belonging to this category will be opened with the system's default preferred application.
-# Since this rule has minimal priority (at most 1), any subsequent rule will override it.
+# Since this rule has minimal priority (at most 1), any previous rule will override it.
 edit = [
     [
         ["Open"],
