@@ -1,3 +1,30 @@
+## [0.0.9] - 2026-12-05
+
+### 🚀 Features
+
+- *(app)* alt-return to spawn, feed the selection to the App pane bind, bound to alt-shift-o
+- Video thumbnails (+ trim lessfilter strats)
+- Custom menu alias overrides
+- Git (v1) + lua gates
+- Add Windows win.lessfilter.toml and bundle on windows
+
+### 🐛 Bug Fixes
+
+- Vis.follow by default, exclude ~/Library by default
+- Menu action strict ordering
+
+### 📚 Documentation
+
+- Cleanup
+
+### ⚙️ Miscellaneous Tasks
+
+- Change workflow triggers
+
+### 💼 Other
+
+- Target the cwd only while the cursor is disabled
+
 ## [0.0.8] - 2026-11-30
 
 ### 🚀 Features
