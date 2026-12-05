@@ -1524,7 +1524,7 @@ checksum = "09ded33109e99472f809cb7495544506eea45e366725dacf2a383e184f660456"
 
 [[package]]
 name = "fist"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "ahash",
  "ansi-to-tui",
@@ -1596,7 +1596,7 @@ dependencies = [
 
 [[package]]
 name = "fist-copy"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "ar",
  "bzip2",
@@ -1620,7 +1620,7 @@ dependencies = [
 
 [[package]]
 name = "fist-size"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "crossbeam-channel",
  "dashmap",
@@ -1630,7 +1630,7 @@ dependencies = [
 
 [[package]]
 name = "fist-types"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "clap",
  "cli_boilerplate_automation",
@@ -2226,7 +2226,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23347fa4a29a440eebf045d0bc21da465c0dc70434c2a4bcdfcc658f16c9e27e"
 dependencies = [
  "bstr",
- "hashbrown 0.17.2",
+ "hashbrown 0.15.5",
 ]
 
 [[package]]
@@ -3583,7 +3583,7 @@ dependencies = [
 
 [[package]]
 name = "matchmaker-lib"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "ansi-to-tui",
  "anyhow",
@@ -3635,7 +3635,7 @@ dependencies = [
 
 [[package]]
 name = "matchmaker-mlua-bindings"
-version = "0.2.0"
+version = "0.2.3"
 dependencies = [
  "cli_boilerplate_automation",
  "fastrand",
