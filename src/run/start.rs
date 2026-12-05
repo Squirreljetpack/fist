@@ -38,7 +38,7 @@ use crate::{
         },
         view::FsView,
     },
-    spawn::{Program, open_wrapped},
+    spawn::{Opener, Program, open_wrapped},
     ui::{
         OverlayId,
         confirm_overlay::ConfirmOverlay,
@@ -425,18 +425,14 @@ pub async fn start(
                     .map(|p| OsString::from(p.path.inner()))
                     .collect();
                 let conn = db().get_conn(DbTable::apps).await?;
-                let (opener, detach) = output.opener_parts();
-                let prog = opener.and_then(Program::from_os_string);
-                if prog.is_some() {
+                let (raw, detach) = output.opener_parts();
+                let opener = Opener::parse_parts(raw, detach)?;
+                if opener.prog.is_some() {
                     crate::spawn::init_spawn_with(Vec::new()); // if opener is set explicitly, ignore spawn_with
                 }
-                // Detach the default opener when stdout is piped (e.g. `$(...)`
-                // in shell wrappers) so it neither blocks the shell nor holds
-                // the command-substitution pipe open.
-                let detach = detach || (prog.is_none() && !atty::is(atty::Stream::Stdout));
 
                 // the default is the same behavior as fs :open, which also called by fs :tool lessfilter open
-                open_wrapped(Some(conn), prog, &files, detach).await?;
+                open_wrapped(Some(conn), opener, &files).await?;
                 Ok(())
             }
             Err(MatchError::Abort(i)) => std::process::exit(i),
@@ -466,7 +462,7 @@ pub(crate) async fn launch_app(
     let mut conn = db().get_conn(DbTable::apps).await?;
     let cmd = conn.get_cmd(&prog_path).await?;
     let prog = Program::from_scanned_path(prog_path, cmd);
-    open_wrapped(Some(conn), Some(prog), files, true).await
+    open_wrapped(Some(conn), Opener::detached(prog), files).await
 }
 
 fn set_envs(lines: &[PathItem]) {

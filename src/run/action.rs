@@ -54,7 +54,7 @@ use crate::{
         },
         view::FsView,
     },
-    spawn::{open_wrapped, reveal},
+    spawn::{Opener, open_wrapped, reveal},
     ui::{
         OverlayId,
         confirm_overlay::ConfirmPrompt,
@@ -1924,7 +1924,9 @@ pub fn fsaction_handler(
                     let path = p.inner().into();
                     TASKS::spawn("open", async move {
                         let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
-                        open_wrapped(Some(conn), None, &[path], true).await._elog();
+                        open_wrapped(Some(conn), Opener::system_detached(), &[path])
+                            .await
+                            ._elog();
                     });
 
                     // this one is conditional unlike the rest

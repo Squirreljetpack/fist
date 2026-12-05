@@ -142,15 +142,19 @@ pub struct OutputOpts {
 const DETACH_PREFIX: char = '!';
 
 impl OutputOpts {
-    /// Opener program override, with a leading [`DETACH_PREFIX`] stripped off,
-    /// paired with whether the opener should be spawned detached.
-    pub fn opener_parts(&self) -> (Option<&str>, bool) {
-        let Some(opener) = self.opener.as_deref() else {
-            return (None, false);
-        };
+    /// Explicit `--opener` override with a leading [`DETACH_PREFIX`] stripped off,
+    /// paired with whether to spawn detached; `None` when `--opener` was omitted.
+    pub fn explicit_opener_parts(&self) -> Option<(Option<&str>, bool)> {
+        let opener = self.opener.as_deref()?;
         let detach = opener.starts_with(DETACH_PREFIX);
         let opener = opener.strip_prefix(DETACH_PREFIX).unwrap_or(opener);
-        (Some(opener).filter(|o| !o.trim().is_empty()), detach)
+        Some((Some(opener).filter(|o| !o.trim().is_empty()), detach))
+    }
+
+    /// Opener program override and detach flag for open actions, defaulting to
+    /// `"!"` (`(None, true)`) when `--opener` was omitted.
+    pub fn opener_parts(&self) -> (Option<&str>, bool) {
+        self.explicit_opener_parts().unwrap_or((None, true))
     }
 }
 

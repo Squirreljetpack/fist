@@ -47,7 +47,7 @@ use crate::{
         state::{InitialNoRelative, InitialPreserveWhitespaceInSearch, STORE},
     },
     shell::print_shell,
-    spawn::{Program, init_spawn_with, open_wrapped},
+    spawn::{Opener, init_spawn_with, open_wrapped},
     utils::{
         colors::display_ratatui_styles,
         formatter::format_path,
@@ -109,16 +109,16 @@ async fn handle_open(
 
         start(view, cfg, mm_cfg, pool, cli).await
     } else {
-        let (opener, detach) = cli.output.opener_parts();
-        let prog = opener.and_then(Program::from_os_string);
-        if prog.is_none() {
+        let (raw, detach) = cli.output.opener_parts();
+        let opener = Opener::parse_parts(raw, detach)?;
+        if opener.prog.is_none() {
             init_spawn_with(cfg.misc.spawn_with);
         }
 
         let conn = pool.get_conn(DbTable::apps).await?;
 
         // a detached opener survives fs exiting
-        open_wrapped(Some(conn), prog, &cmd.files, detach).await
+        open_wrapped(Some(conn), opener, &cmd.files).await
     }
 }
 
@@ -171,36 +171,42 @@ fn keywords(query: &str) -> Vec<String> {
     query.split_whitespace().map(str::to_owned).collect()
 }
 
-/// Point the view's accept keys at its sink, returning the opener and whether it
-/// is detached. A stdout sink is consumed by the caller, so accepting prints; an
-/// opener consumes the selection directly, so accepting opens.
+/// Point the view's accept keys at its sink, returning the explicit [`Opener`]
+/// when `--opener` was given. Without `--opener`, the caller consumes stdout, so
+/// accepting prints; with `--opener`, the opener consumes the selection directly.
 fn sink_accept(
     cli: &CliOpts,
     cfg: &mut Config,
-) -> (Option<Program>, bool) {
-    let (opener, detach) = cli.output.opener_parts();
-    let prog = opener.and_then(Program::from_os_string);
-    cfg.global.interface.alt_accept = prog.is_none();
-    cfg.global.interface.no_multi_print = prog.is_none();
-    (prog, detach)
+) -> Result<Option<Opener>, CliError> {
+    let opener = cli
+        .output
+        .explicit_opener_parts()
+        .map(|(raw, detach)| Opener::parse_parts(raw, detach))
+        .transpose()?;
+    cfg.global.interface.alt_accept = opener.is_none();
+    cfg.global.interface.no_multi_print = opener.is_none();
+    Ok(opener)
 }
 
 /// Accept the best match for `db_filter` without opening the interface by running
-/// `prog` on it.
+/// `opener` on it.
 ///
 /// Returns false when nothing matched, leaving the caller to open the interface.
 async fn accept_best(
     conn: Connection,
     table: DbTable,
     db_filter: &HistoryConfig,
-    prog: Program,
-    detach: bool,
+    opener: Opener,
+    spawn_with: &[String],
 ) -> Result<bool, CliError> {
     let Some(path) = conn.return_best_by_frecency(db_filter, table).await else {
         return Ok(false);
     };
+    if opener.prog.is_none() {
+        init_spawn_with(spawn_with.to_vec());
+    }
     // the resolve already bumped the entry
-    open_wrapped(None, Some(prog), &[path.to_os_string()], detach).await?;
+    open_wrapped(None, opener, &[path.to_os_string()]).await?;
     Ok(true)
 }
 
@@ -233,15 +239,23 @@ async fn handle_files(
 
     if cmd.cd {
         cfg.history.show_missing = false;
-        let (prog, detach) = sink_accept(&cli, &mut cfg);
+        let opener = sink_accept(&cli, &mut cfg)?;
 
         if !cmd.query.trim().is_empty() {
             let conn = pool.get_conn(DbTable::files).await?;
             let db_filter = cfg.history.clone().with_keywords(keywords(&cmd.query));
 
-            match prog {
-                Some(prog) => {
-                    if accept_best(conn, DbTable::files, &db_filter, prog, detach).await? {
+            match opener {
+                Some(opener) => {
+                    if accept_best(
+                        conn,
+                        DbTable::files,
+                        &db_filter,
+                        opener,
+                        &cfg.misc.spawn_with,
+                    )
+                    .await?
+                    {
                         return Ok(());
                     }
                 }
@@ -380,15 +394,23 @@ async fn handle_dirs(
 
     if cmd.cd {
         cfg.history.show_missing = false;
-        let (prog, detach) = sink_accept(&cli, &mut cfg);
+        let opener = sink_accept(&cli, &mut cfg)?;
 
         if !cmd.query.is_empty() {
             let conn = pool.get_conn(DbTable::dirs).await?;
             let db_filter = cfg.history.clone().with_keywords(cmd.query.clone());
 
-            match prog {
-                Some(prog) => {
-                    if accept_best(conn, DbTable::dirs, &db_filter, prog, detach).await? {
+            match opener {
+                Some(opener) => {
+                    if accept_best(
+                        conn,
+                        DbTable::dirs,
+                        &db_filter,
+                        opener,
+                        &cfg.misc.spawn_with,
+                    )
+                    .await?
+                    {
                         return Ok(());
                     }
                 }

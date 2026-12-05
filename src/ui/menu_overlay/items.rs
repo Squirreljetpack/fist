@@ -18,7 +18,7 @@ use crate::{
         queue::QUEUE,
         state::{GLOBAL, GLOBAL::db, MenuPrompt, PromptKind, TOAST, ToastStyle, lessfilter_cfg},
     },
-    spawn::open_wrapped,
+    spawn::{Opener, open_wrapped},
 };
 
 use super::execute::{extract_prompt_for, rename_prompt_for};
@@ -242,7 +242,12 @@ impl MenuItem {
                 let path_clone = path;
                 tokio::spawn(async move {
                     let conn = db().get_conn(crate::db::DbTable::dirs).await?;
-                    open_wrapped(Some(conn), None, &[path_clone.inner().into()], true).await?;
+                    open_wrapped(
+                        Some(conn),
+                        Opener::system_detached(),
+                        &[path_clone.inner().into()],
+                    )
+                    .await?;
                     anyhow::Ok(())
                 });
                 MenuOutcome::Close
