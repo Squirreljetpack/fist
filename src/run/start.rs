@@ -38,7 +38,7 @@ use crate::{
         },
         view::FsView,
     },
-    spawn::{Program, open_wrapped},
+    spawn::{Opener, Program, open_wrapped},
     ui::{
         OverlayId,
         confirm_overlay::ConfirmOverlay,
@@ -432,7 +432,7 @@ pub async fn start(
                 }
 
                 // the default is the same behavior as fs :open, which also called by fs :tool lessfilter open
-                open_wrapped(Some(conn), prog, &files, detach).await?;
+                open_wrapped(Some(conn), Opener::from_parts(prog, detach), &files).await?;
                 Ok(())
             }
             Err(MatchError::Abort(i)) => std::process::exit(i),
@@ -462,7 +462,7 @@ pub(crate) async fn launch_app(
     let mut conn = db().get_conn(DbTable::apps).await?;
     let cmd = conn.get_cmd(&prog_path).await?;
     let prog = Program::from_scanned_path(prog_path, cmd);
-    open_wrapped(Some(conn), Some(prog), files, true).await
+    open_wrapped(Some(conn), Opener::detached(prog), files).await
 }
 
 fn set_envs(lines: &[PathItem]) {

@@ -13,8 +13,35 @@ use crate::db::{Connection, DbTable};
 use crate::errors::CliError;
 use crate::utils::command::command_log_stderr;
 
+/// How [`open_wrapped`] launches files: either via the default system opener
+/// (always detached) or via an explicit [`Program`].
+pub enum Opener {
+    /// Default system opener (`xdg-open`, `open`, `cmd /C start`), always detached.
+    System,
+    /// Explicit program opener, detached only when `detach` is true.
+    Program { prog: Program, detach: bool },
+}
+
+impl Opener {
+    /// Build an [`Opener`] from an optional program and detach flag.
+    pub fn from_parts(
+        prog: Option<Program>,
+        detach: bool,
+    ) -> Self {
+        match prog {
+            Some(prog) => Self::Program { prog, detach },
+            None => Self::System,
+        }
+    }
+
+    /// Build a detached [`Opener`] for an explicit program.
+    pub fn detached(prog: Program) -> Self {
+        Self::Program { prog, detach: true }
+    }
+}
+
 /// Spawn `cmd` detached with null stdin/stdout and stderr routed to the command
-/// log when enabled (falling back to `/dev/null`).
+/// log (or inherited under `-v`/`-q`), falling back to the null device.
 fn spawn_detached_logged(cmd: &mut Command) -> bool {
     let stderr = command_log_stderr().unwrap_or_else(Stdio::null);
     cmd.stdin(Stdio::null())
@@ -28,21 +55,22 @@ fn spawn_detached_logged(cmd: &mut Command) -> bool {
 ///
 /// # note
 /// Relative paths are resolved relative to the initial cwd.
-/// The default system opener (`prog` is `None`) is always spawned detached so
-/// launched GUI apps survive the terminal/PTY closing; `detach` controls
-/// explicit `prog` openers.
+/// [`Opener::System`] is always spawned detached so launched GUI apps survive
+/// the terminal/PTY closing; [`Opener::Program`] detaches according to its flag.
 /// todo: lowpri: option to silence stdout even when !detach?
 pub async fn open_wrapped(
     conn: Option<Connection>,
-    prog: Option<Program>,
+    opener: Opener,
     files: &[OsString],
-    detach: bool,
 ) -> Result<(), CliError> {
+    let (prog, detach) = match opener {
+        Opener::System => (None, true),
+        Opener::Program { prog, detach } => (Some(prog), detach),
+    };
     let cmds = open(prog.as_ref(), files);
     if cmds.is_empty() {
         return Err(CliError::Handled);
     }
-    let detach = detach || prog.is_none();
     for mut c in cmds {
         let ok = if detach {
             spawn_detached_logged(&mut c)

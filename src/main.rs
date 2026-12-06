@@ -15,7 +15,7 @@ use fist::{
     },
     config::Config,
     errors::CliError,
-    utils::command::{init_command_log, open_log_file},
+    utils::command::{LogOpenMode, init_command_log, init_command_stderr_inherit, open_log_file},
 };
 use matchmaker::MatchError;
 
@@ -144,6 +144,8 @@ fn init_logger(
     // spawned commands log their stderr unless `-v`/`-q` keeps it on the terminal
     if verbosity != DEFAULT_VERBOSITY + 1 && verbosity != DEFAULT_VERBOSITY - 1 {
         init_command_log(command_log_path, max_log_size);
+    } else {
+        init_command_stderr_inherit();
     }
 
     // init levels from `RUST_LOG`
@@ -179,7 +181,14 @@ fn init_logger(
     }
 
     // target log file
-    if let Some(log_file) = open_log_file(&log_path, append, max_log_size)
+    let log_mode = if append {
+        LogOpenMode::Append {
+            max_size: max_log_size,
+        }
+    } else {
+        LogOpenMode::Truncate
+    };
+    if let Some(log_file) = open_log_file(&log_path, log_mode)
         .prefix("Failed to open log file")
         ._wbog()
     {

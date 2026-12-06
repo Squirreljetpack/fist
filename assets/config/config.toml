@@ -76,7 +76,8 @@ prompt = "⏏ > "
 [notify]
 
 [misc]
-# Maximum size in bytes for append-mode log files before starting fresh on open (0 = unlimited).
+# Maximum size in bytes before an appended log file starts fresh on open (0 = unlimited).
+# Also applies to the spawned-command log, which is always appended.
 # max_log_size = 65536
 
 [history]

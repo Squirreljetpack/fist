@@ -38,7 +38,7 @@ use crate::lessfilter::helpers::{
     extract, fs_paged, print_image_metadata, show_header, show_simple_metadata,
 };
 use crate::pager;
-use crate::spawn::{init_spawn_with, open_wrapped};
+use crate::spawn::{Opener, init_spawn_with, open_wrapped};
 use crate::utils::formatter::format_path_shell;
 use crate::{
     abspath::AbsPath,
@@ -353,7 +353,7 @@ impl OpenCtx<'_> {
         files: &[OsString],
     ) -> Result<(), CliError> {
         init_spawn_with(self.cfg.misc.spawn_with.clone());
-        open_wrapped(None, None, files, false).await
+        open_wrapped(None, Opener::System, files).await
     }
 }
 

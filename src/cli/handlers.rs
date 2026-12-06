@@ -47,7 +47,7 @@ use crate::{
         state::{InitialNoRelative, InitialPreserveWhitespaceInSearch, STORE},
     },
     shell::print_shell,
-    spawn::{Program, init_spawn_with, open_wrapped},
+    spawn::{Opener, Program, init_spawn_with, open_wrapped},
     utils::{
         colors::display_ratatui_styles,
         formatter::format_path,
@@ -118,7 +118,7 @@ async fn handle_open(
         let conn = pool.get_conn(DbTable::apps).await?;
 
         // a detached opener survives fs exiting
-        open_wrapped(Some(conn), prog, &cmd.files, detach).await
+        open_wrapped(Some(conn), Opener::from_parts(prog, detach), &cmd.files).await
     }
 }
 
@@ -200,7 +200,12 @@ async fn accept_best(
         return Ok(false);
     };
     // the resolve already bumped the entry
-    open_wrapped(None, Some(prog), &[path.to_os_string()], detach).await?;
+    open_wrapped(
+        None,
+        Opener::Program { prog, detach },
+        &[path.to_os_string()],
+    )
+    .await?;
     Ok(true)
 }
 
