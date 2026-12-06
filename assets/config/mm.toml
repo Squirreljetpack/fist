@@ -110,6 +110,13 @@ frame = { sides = "BOTTOM", fg = "red" }
 # "shift-left" = "Parent"
 # "shift-right" = "Advance"
 
+# Vim-style arrows (commented; ctrl-h/j/k/l need keyboard enhancement, and
+# ctrl-l is already bound to LFPaged(Preview) below)
+# "ctrl-h" = "Parent"
+# "ctrl-j" = "Down"
+# "ctrl-k" = "Up"
+# "ctrl-l" = "Advance"
+
 ### MM
 "tab" = ["ToggleSelection", "Down"]
 "ctrl-a" = "CycleSelections"
@@ -162,9 +169,10 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-v" = "Paste"
 "ctrl-x" = "Move"
 "ctrl-c" = "Copy"
+"alt-c" = "CopyPath"
+"ctrl-shift-c" = "CopyPath" # requires keyboard enhancement
 "ctrl-n" = "New"
 "ctrl-shift-n" = "NewFolder"
-"alt-x" = "CopyPath"
 "alt-d" = "Reveal"
 "delete" = "Trash"
 "shift-delete" = "Delete"
@@ -208,6 +216,8 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-l" = "LFPaged(Preview)"
 # "full" or interactive terminal output
 "alt-l" = "LFPaged(Extended)"
+# open the execute bar: type a shell command to run in the current directory
+"alt-x" = "ExecutePrompt"
 # open a shell in the current directory
 "ctrl-esc" = "Execute($SHELL)" # (requires keyboard enhancement)
 

@@ -120,10 +120,11 @@ cargo build --release
 - `alt-e`: Open menu.
 - `alt-u`: Open queue.
 - `alt-p` : Open options.
+- `alt-x`: Run a shell command.
 
 <!-- -->
 
-- `alt-x`: Copy the path.
+- `alt-c`/`ctrl-shift-c`: Copy the path.
 - `alt-shift-o`: Choose app to open with
 - `ctrl-s`/`alt-h`: Toggle hidden.
 - `ctrl-d`: Cycle filter/sort.

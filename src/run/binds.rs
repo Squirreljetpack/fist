@@ -75,6 +75,7 @@ pub fn app_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
                 FsAction::New
                     | FsAction::NewFolder
                     | FsAction::Rename
+                    | FsAction::ExecutePrompt
                     | FsAction::Move
                     | FsAction::Copy
                     | FsAction::Paste(_)
@@ -187,7 +188,7 @@ fn config_as_code() -> BindMap<FsAction> {
 
         // File actions
         // ----------------------------------
-        key!(alt-x) => FsAction::CopyPath,
+        key!(alt-c), key!(ctrl-shift-'c') => FsAction::CopyPath,
         key!(delete) => FsAction::Trash(true),
         key!(shift-delete) => FsAction::Delete(false),
         key!(ctrl-shift-r) => FsAction::Rename,
@@ -208,6 +209,10 @@ fn config_as_code() -> BindMap<FsAction> {
         // Prompt
         // ----------------------------------
         key!(ctrl-space), key!(alt-hyphen) => FsAction::LockPrompt(None), // None toggles the prompt
+
+        // Execute
+        // ----------------------------------
+        key!(alt-x) => FsAction::ExecutePrompt,
 
         // JumpOrAccept
         // --------------------------------

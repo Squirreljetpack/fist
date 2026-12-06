@@ -52,6 +52,14 @@ max_height = 16
 "prompt^^left" = "BackwardChar"
 "prompt^^right" = "ForwardChar"
 "prompt^^ctrl-backspace" = "DeleteWord"
+
+# Vim-style arrows (commented; ctrl-h/j/k/l need keyboard enhancement, and
+# ctrl-l is already bound to LFPaged(Preview) below)
+# "ctrl-h" = "Parent"
+# "ctrl-j" = "Down"
+# "ctrl-k" = "Up"
+# "ctrl-l" = "Advance"
+
 "ctrl-m" = "Execute(echo hi | mm pager)"
 "ctrl-q" = "ExecPaged(echo hi)"
 
@@ -108,7 +116,8 @@ max_height = 16
 "ctrl-c" = "Copy"
 "ctrl-n" = "New"
 "ctrl-shift-n" = "NewFolder"
-"alt-x" = "CopyPath"
+"alt-c" = "CopyPath"
+"ctrl-shift-c" = "CopyPath"
 "delete" = "Trash"
 "shift-delete" = "Delete"
 "ctrl-backspace" = "Trash"
@@ -144,6 +153,8 @@ max_height = 16
 "ctrl-l" = "LFPaged(Preview)"
 # "full" or interactive terminal output
 "alt-l" = "LFPaged(Extended)"
+# open the execute bar: type a shell command to run in the current directory
+"alt-x" = "ExecutePrompt"
 # open a shell in the current directory
 "ctrl-esc" = "Execute($SHELL)" # (requires keyboard enhancement)
 
