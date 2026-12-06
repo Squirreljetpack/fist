@@ -28,7 +28,7 @@ pub fn default_binds() -> BindMap<FsAction> {
         // Quick Look + a header
         key!(alt - shift - '/') => FsAction::LessfilterPreview(Preset::Display, When::Always),
         // Keybind help
-        key!(alt-h) => FsAction::Help,
+        key!(F1) => FsAction::Help,
         key!(ctrl-shift-backspace), key!(shift-cmd-backspace) => FsAction::Delete(false),
     );
 
@@ -75,6 +75,7 @@ pub fn app_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
                 FsAction::New
                     | FsAction::NewFolder
                     | FsAction::Rename
+                    | FsAction::ExecutePrompt
                     | FsAction::Move
                     | FsAction::Copy
                     | FsAction::Paste(_)
@@ -176,18 +177,18 @@ fn config_as_code() -> BindMap<FsAction> {
 
         // Display
         // ----------------------------------
-        key!(alt-u) => FsAction::ShowQueue,
-        key!(alt-shift-u) => FsAction::ClearQueue(QueueSelector::All, false),
+        key!(ctrl-q), key!(alt-q) => FsAction::ShowQueue,
+        key!(ctrl-shift-'q') => FsAction::ClearQueue(QueueSelector::All, false),
         key!(ctrl-u) => Action::ClearQuery,
         key!(ctrl-e), key!(alt-e) => FsAction::ShowMenu,
         // -- options --
-        key!(ctrl-p), key!(alt-p) => FsAction::ShowOptions,
+        key!(ctrl-o), key!(ctrl-',') => FsAction::ShowOptions,
         key!(ctrl-d) => FsAction::CycleFilter,
         key!(ctrl-s) => FsAction::ToggleFilter,
 
         // File actions
         // ----------------------------------
-        key!(alt-x) => FsAction::CopyPath,
+        key!(alt-c), key!(ctrl-shift-'c') => FsAction::CopyPath,
         key!(delete) => FsAction::Trash(true),
         key!(shift-delete) => FsAction::Delete(false),
         key!(ctrl-shift-r) => FsAction::Rename,
@@ -202,12 +203,16 @@ fn config_as_code() -> BindMap<FsAction> {
         // ----------------------------------
         key!(alt-s) => FsAction::PushStash(String::new()),
         key!(alt-shift-s) => FsAction::OpenStash(String::new()),
-        key!(alt-b) => FsAction::PushStash("bookmark".into()),
-        key!(alt-shift-b) => FsAction::OpenStash("bookmark".into()),
+        key!(alt-b) => FsAction::PushStash("bookmarks".into()),
+        key!(alt-shift-b) => FsAction::OpenStash("bookmarks".into()),
 
         // Prompt
         // ----------------------------------
         key!(ctrl-space), key!(alt-hyphen) => FsAction::LockPrompt(None), // None toggles the prompt
+
+        // Execute
+        // ----------------------------------
+        key!(alt-x) => FsAction::ExecutePrompt,
 
         // JumpOrAccept
         // --------------------------------

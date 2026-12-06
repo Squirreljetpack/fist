@@ -26,7 +26,7 @@ If the request is ambiguous, clarify which preset is meant ("preview" usually me
 | `default`                 | Merged (appended) into every other preset at dispatch time               |
 | `preview`                 | The preview pane (`?`, the default right-hand preview)                   |
 | `display`                 | Terminal display; the `l` shell alias                                    |
-| `extended`                | Verbose/interactive terminal display; `la` alias; `alt-l` maximize       |
+| `extended`                | Verbose/interactive terminal display; `la` alias; `alt-p` maximize       |
 | `info`                    | Metadata/raw info; `ll` alias; the informative preview (`alt-/`)         |
 | `open`                    | System open (in-process); the other presets' standard actions defer here |
 | `edit`                    | The `n` alias and the in-app Advance action on files                     |
@@ -156,7 +156,7 @@ Keep templates single-purpose; multi-step pipelines belong in a script reference
 1. Reproduce first: `fs :tool lessfilter --diagnose <preset> <path>` prints mime/kind/filetype/perms, the winning rule with its score breakdown, and the exact commands. Most bugs are visible here without executing anything.
 2. Add the narrowest rule that fixes the case, in the right preset (or `default` if it should apply everywhere).
 3. Score deliberately: prefer `have:` requirements for tool-dependent actions so systems without the tool fall through cleanly.
-4. Verify with `--diagnose` (resolve and report without running), then run the preset directly, then check inside the TUI (`?` for preview, `alt-/` info, `alt-l` extended).
+4. Verify with `--diagnose` (resolve and report without running), then run the preset directly, then check inside the TUI (`?` for preview, `alt-/` info, `alt-p` extended).
 5. Remember `Text` output delegated to `mm pager` honors `PG_RAW`, `PG_FLAGS`, `PG_LANG`, `PG_FILENAME`, `PG_MARKDOWN`, `PG_IMAGE`, and `HIGHLIGHT_LINE` environment variables when testing rendering.
 
 ## Common failure modes

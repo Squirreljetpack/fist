@@ -20,23 +20,23 @@ Clip shorthand: each scene exists as `<name>.mp4` with a `<name>.png` poster und
 
 Words the prose uses consistently. Where two spellings exist, the right column wins.
 
-| term         | means                                        | not                               |
-| ------------ | -------------------------------------------- | --------------------------------- |
-| f:st         | the product, in prose                        | `fist`, `f:ist`                   |
-| `fist`       | slugs, identifiers, paths, config dir names  | f:st                              |
-| `fs`         | the binary, always in backticks              | fist                              |
-| pane         | a view with its own cwd, listing and query   | window                            |
-| overlay      | drawn over a pane, takes the keys while open | popup, modal                      |
-| prompt       | the query bar; locked or unlocked            | search bar                        |
-| query        | what is typed into the prompt                | filter, pattern                   |
-| row          | a line in any list                           | item, entry                       |
-| tail         | the second column's data                     | metadata, description             |
-| preset       | a lessfilter rule table                      | profile                           |
-| bind action  | a payload a key runs (`FsAction`)            | command                           |
-| context menu | the `alt-e` / `ctrl-e` action list overlay   | action menu, menu overlay         |
-| menu action  | a TOML entry under `actions/`                | plugin, script                    |
-| kind         | a queue row's executor                       | type                              |
-| stash        | a named collection of paths                  | bookmark (except the `alt-b` one) |
+| term         | means                                        | not                       |
+| ------------ | -------------------------------------------- | ------------------------- |
+| f:st         | the product, in prose                        | `fist`, `f:ist`           |
+| `fist`       | slugs, identifiers, paths, config dir names  | f:st                      |
+| `fs`         | the binary, always in backticks              | fist                      |
+| pane         | a view with its own cwd, listing and query   | window                    |
+| overlay      | drawn over a pane, takes the keys while open | popup, modal              |
+| prompt       | the query bar; locked or unlocked            | search bar                |
+| query        | what is typed into the prompt                | filter, pattern           |
+| row          | a line in any list                           | item, entry               |
+| tail         | the second column's data                     | metadata, description     |
+| preset       | a lessfilter rule table                      | profile                   |
+| bind action  | a payload a key runs (`FsAction`)            | command                   |
+| context menu | the `alt-e` / `ctrl-e` action list overlay   | action menu, menu overlay |
+| menu action  | a TOML entry under `actions/`                | plugin, script            |
+| kind         | a queue row's executor                       | type                      |
+| stash        | a named collection of paths                  | -                         |
 
 Naming rule: `f:st` in prose wherever it is a word; fall back to `fist` only where a slug, path or identifier forces it; never `f:ist`.
 

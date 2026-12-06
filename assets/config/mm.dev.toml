@@ -52,8 +52,14 @@ max_height = 16
 "prompt^^left" = "BackwardChar"
 "prompt^^right" = "ForwardChar"
 "prompt^^ctrl-backspace" = "DeleteWord"
+
+# Vim-style arrows (ctrl-h/j/k/l need keyboard enhancement)
+"ctrl-h" = "Parent"
+"ctrl-j" = "Down"
+"ctrl-k" = "Up"
+"ctrl-l" = "Advance"
+
 "ctrl-m" = "Execute(echo hi | mm pager)"
-"ctrl-q" = "ExecPaged(echo hi)"
 
 ### MM
 "shift-right" = "ForwardChar"
@@ -94,11 +100,12 @@ max_height = 16
 "alt-shift-o" = "App"
 
 ### Display
-"alt-u" = "ShowQueue"
-"alt-shift-u" = "ClearQueue"
+"ctrl-q" = "ShowQueue"
+"ctrl-shift-q" = "ClearQueue" # requires keyboard enhancement
 "alt-e" = "ShowMenu"
 "ctrl-u" = "ClearQuery"
-"alt-p" = "ShowOptions"
+"ctrl-o" = "ShowOptions"
+"ctrl-," = "ShowOptions"
 "ctrl-d" = "CycleFilter"
 "ctrl-s" = "ToggleFilter" # if this freezes your terminal, check that you have set stty -ixon
 
@@ -108,7 +115,8 @@ max_height = 16
 "ctrl-c" = "Copy"
 "ctrl-n" = "New"
 "ctrl-shift-n" = "NewFolder"
-"alt-x" = "CopyPath"
+"alt-c" = "CopyPath"
+"ctrl-shift-c" = "CopyPath"
 "delete" = "Trash"
 "shift-delete" = "Delete"
 "ctrl-backspace" = "Trash"
@@ -119,8 +127,8 @@ max_height = 16
 ### Stash
 "alt-s" = "PushStash"
 "alt-shift-s" = "OpenStash"
-"alt-b" = "PushStash(bookmark)"
-"alt-shift-b" = "OpenStash(bookmark)"
+"alt-b" = "PushStash(bookmarks)"
+"alt-shift-b" = "OpenStash(bookmarks)"
 
 ### Preview / Execute
 ### (DEFAULTS) ####
@@ -141,9 +149,11 @@ max_height = 16
 "alt-8" = "LFPaged(Alternate)"
 # Maximize preview
 # Incidentally, this is same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
-"ctrl-l" = "LFPaged(Preview)"
+"ctrl-p" = "LFPaged(Preview)"
 # "full" or interactive terminal output
-"alt-l" = "LFPaged(Extended)"
+"alt-p" = "LFPaged(Extended)"
+# open the execute bar: type a shell command to run in the current directory
+"alt-x" = "ExecutePrompt"
 # open a shell in the current directory
 "ctrl-esc" = "Execute($SHELL)" # (requires keyboard enhancement)
 

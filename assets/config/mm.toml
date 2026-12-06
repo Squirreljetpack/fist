@@ -110,6 +110,12 @@ frame = { sides = "BOTTOM", fg = "red" }
 # "shift-left" = "Parent"
 # "shift-right" = "Advance"
 
+# Vim-style arrows (ctrl-h/j/k/l need keyboard enhancement)
+"ctrl-h" = "Parent"
+"ctrl-j" = "Down"
+"ctrl-k" = "Up"
+"ctrl-l" = "Advance"
+
 ### MM
 "tab" = ["ToggleSelection", "Down"]
 "ctrl-a" = "CycleSelections"
@@ -148,13 +154,13 @@ frame = { sides = "BOTTOM", fg = "red" }
 "alt-shift-o" = "App"
 
 ### Display
-"alt-u" = "ShowQueue"
-"alt-shift-u" = "ClearQueue"
+"ctrl-q" = "ShowQueue"
+"ctrl-shift-q" = "ClearQueue" # requires keyboard enhancement
 "alt-e" = "ShowMenu"
 "ctrl-e" = "ShowMenu"
 "ctrl-u" = "ClearQuery"
-"alt-p" = "ShowOptions"
-"ctrl-p" = "ShowOptions"
+"ctrl-o" = "ShowOptions"
+"ctrl-," = "ShowOptions"
 "ctrl-d" = "CycleFilter"
 "ctrl-s" = "ToggleFilter" # if this freezes your terminal, check that you have set stty -ixon
 
@@ -162,9 +168,10 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-v" = "Paste"
 "ctrl-x" = "Move"
 "ctrl-c" = "Copy"
+"alt-c" = "CopyPath"
+"ctrl-shift-c" = "CopyPath" # requires keyboard enhancement
 "ctrl-n" = "New"
 "ctrl-shift-n" = "NewFolder"
-"alt-x" = "CopyPath"
 "alt-d" = "Reveal"
 "delete" = "Trash"
 "shift-delete" = "Delete"
@@ -180,10 +187,10 @@ frame = { sides = "BOTTOM", fg = "red" }
 ### Stash
 # "alt-s" = "PushStash"
 # "alt-shift-s" = "OpenStash"
-# "alt-b" = "PushStash(bookmark)"
-# "alt-shift-b" = "OpenStash(bookmark)"
+# "alt-b" = "PushStash(bookmarks)"
+# "alt-shift-b" = "OpenStash(bookmarks)"
 "alt-s" = "Stash"
-"alt-b" = "Stash(bookmark)"
+"alt-b" = "Stash(bookmarks)"
 
 ### Preview / Execute
 ### (DEFAULTS) ####
@@ -191,8 +198,8 @@ frame = { sides = "BOTTOM", fg = "red" }
 # "alt-/" = "LFPreview(Info)"
 "alt-i" = "LFPreview(Info)"
 "alt-shift-i" = "LFPreview(Display)"
-# "alt-h" = "Help"
-"f1" = "Help"
+# "F1" = "Help"
+"alt-h" = "Help"
 # "alt-shift-/" = "LFPreview(Display)"
 
 # This one acts on the parent directory if a file is selected.
@@ -205,9 +212,11 @@ frame = { sides = "BOTTOM", fg = "red" }
 "alt-8" = "LFPaged(Alternate)"
 # Maximize preview
 # Incidentally, this is same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
-"ctrl-l" = "LFPaged(Preview)"
+"ctrl-p" = "LFPaged(Preview)"
 # "full" or interactive terminal output
-"alt-l" = "LFPaged(Extended)"
+"alt-p" = "LFPaged(Extended)"
+# open the execute bar: type a shell command to run in the current directory
+"alt-x" = "ExecutePrompt"
 # open a shell in the current directory
 "ctrl-esc" = "Execute($SHELL)" # (requires keyboard enhancement)
 

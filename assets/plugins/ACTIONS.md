@@ -160,7 +160,7 @@ Prefix `!` to invert (`!ext:log`).
 
 ## Interaction with the queue
 
-- `Queue`/`QueueBatch` create rows keyed by the action name; each row's destination is editable in the queue overlay (`alt-u`, `To` column). `Enqueue` does the same and starts the row immediately, so it cannot be combined with `requires_dest`.
+- `Queue`/`QueueBatch` create rows keyed by the action name; each row's destination is editable in the queue overlay (`ctrl-q`, `To` column). `Enqueue` does the same and starts the row immediately, so it cannot be combined with `requires_dest`.
 - On execution the script runs once **per row** with that row's stored `to`; multi-path rows receive all their paths in `paths`.
 - `requires_dest = true`: executing via `All` silently skips rows with empty destinations; exact selectors report an error instead.
 - Binds compose with selectors: `Enqueue(my-action)`, `ExecuteQueue(my-action)`, `ClearQueue(my-action)`, `Paste` (= `ExecuteQueue(builtins)`).

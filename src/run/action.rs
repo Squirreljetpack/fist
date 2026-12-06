@@ -190,6 +190,9 @@ pub enum FsAction {
 
     // Execute
     // ----------------------------------
+    /// Open the execute bar: the input runs the entered command in the
+    /// current directory.
+    ExecutePrompt,
     /// Execute a command template formatted against the current item (or the
     /// cwd while the cursor is disabled), waiting for it to exit.
     Execute(String),
@@ -1960,12 +1963,22 @@ pub fn fsaction_handler(
         // loop, so the current overlay (e.g. the queue's rename editor)
         // gets first crack; when the menu itself is open they are handed
         // back so the menu can trigger the matching item.
-        FsAction::New | FsAction::NewFolder | FsAction::Rename | FsAction::SetAlias(_) => {
+        FsAction::New
+        | FsAction::NewFolder
+        | FsAction::Rename
+        | FsAction::SetAlias(_)
+        | FsAction::ExecutePrompt => {
             if state.overlay_index() == Some(OverlayId::Menu.index()) {
                 GLOBAL::send_action(a.clone());
                 return;
             }
             match a {
+                FsAction::ExecutePrompt => {
+                    // the command runs against the cursor item or the cwd
+                    if state.current_raw().is_some() || STACK::nav_cwd().is_some() {
+                        open_menu_prompt(state, MenuPrompt::new(PromptKind::Execute));
+                    }
+                }
                 FsAction::New => {
                     // no support for creating outside of nav
                     if state.current_raw().is_some() || STACK::nav_cwd().is_some() {
@@ -2244,7 +2257,7 @@ enum_from_str_display! {
     Undo, Redo,
     ShowOptions, Help, ShowQueue, ShowMounts, Remount,
     ShowMenu, CycleFilter, ToggleFilter,
-    Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename;
+    Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename, ExecutePrompt;
 
     tuples:
     JumpOrAccept, SetAlias, Enqueue, SetSort,

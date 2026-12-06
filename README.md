@@ -118,15 +118,16 @@ cargo build --release
 - `ctrl-x`/`ctrl-c`/`ctrl-v`: Move, Copy, Paste.
 - `delete/shift-delete`: Trash/Delete.
 - `alt-e`: Open menu.
-- `alt-u`: Open queue.
-- `alt-p` : Open options.
+- `ctrl-q`: Open queue.
+- `ctrl-o`/`ctrl-,`: Open options.
 
 <!-- -->
 
-- `alt-x`: Copy the path.
+- `alt-c`/`ctrl-shift-c`: Copy the path.
 - `alt-shift-o`: Choose app to open with
 - `ctrl-s`/`alt-h`: Toggle hidden.
 - `ctrl-d`: Cycle filter/sort.
+- `alt-x`: Run a shell command.
 
 ---
 
@@ -134,8 +135,8 @@ cargo build --release
 - `alt-enter`: Print.
 - `?`: toggle preview.
 - `alt-/`: toggle [informative](#lessfilter) preview.
-- `ctrl-l`: Maximize preview.
-- `alt-l`: Maximize [extended](#lessfilter) preview.
+- `ctrl-p`: Maximize preview.
+- `alt-p`: Maximize [extended](#lessfilter) preview.
 - `/` and `~`: Jump to home
 - `ctrl-1`..`ctrl-9`: JumpOrAccept
 - `alt-space`: JumpOrAccept(prompt)
@@ -247,7 +248,7 @@ The *Files* and *Folders* views are most useful when integrated into the ambient
 
 <img src=".README.assets/stash-view.png" alt="Stash view holding three pushed entries, with a directory-tree preview" width="666" />
 
-By default, `alt-s` and `alt-b` are bound to "smart" `Stash(name)` actions for the *default* (transient) and *bookmark* (persistent) stashes:
+By default, `alt-s` and `alt-b` are bound to "smart" `Stash(name)` actions for the *default* (transient) and *bookmarks* (persistent) stashes:
 
 - if items are selected, they are pushed
 - if you are already in the stash, it backs you out
@@ -271,7 +272,7 @@ It can be used to select a launch method for a given set of files.
 
 ### Options
 
-Every view has a **Options overlay** (`alt-p`), with settings for [filtering](https://squirreljetpack.github.io/fist-docs/visibility), [sorting](https://squirreljetpack.github.io/fist-docs/sorting), and other view-specific controls for the displayed results.
+Every view has a **Options overlay** (`ctrl-o`), with settings for [filtering](https://squirreljetpack.github.io/fist-docs/visibility), [sorting](https://squirreljetpack.github.io/fist-docs/sorting), and other view-specific controls for the displayed results.
 
 <img src=".README.assets/options-overlay.png" alt="Options overlay with filter and sort controls" width="666" />
 
@@ -343,7 +344,7 @@ Moreover, f:st uses the same system for bindings as [matchmaker](https://squirre
 
 <img src=".README.assets/queue-overlay.png" alt="Queue overlay with pending copy and move operations" width="666" />
 
-The **Queue** overlay (`alt-u`) lists the pending file operations. Rows can be edited, rearranged, cancelled, filtered, removed and executed from the overlay.
+The **Queue** overlay (`ctrl-q`) lists the pending file operations. Rows can be edited, rearranged, cancelled, filtered, removed and executed from the overlay.
 
 Special operations like `copy` are backed by a scheduler which does useful stuff like pausing and restarting the jobs, as well as optimizing transfer speeds and ensuring file integrity.
 
