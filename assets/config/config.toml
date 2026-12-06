@@ -76,6 +76,8 @@ prompt = "⏏ > "
 [notify]
 
 [misc]
+# Maximum size in bytes for append-mode log files before starting fresh on open (0 = unlimited).
+# max_log_size = 65536
 
 [history]
 refind = "Search"

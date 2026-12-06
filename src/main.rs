@@ -1,9 +1,4 @@
-use std::{
-    fs::OpenOptions,
-    io::Write,
-    path::{Path, PathBuf},
-    process::exit,
-};
+use std::{io::Write, path::PathBuf, process::exit};
 
 use cba::{
     _ibog,
@@ -20,7 +15,7 @@ use fist::{
     },
     config::Config,
     errors::CliError,
-    utils::command::COMMAND_LOG_PATH,
+    utils::command::{init_command_log, open_log_file},
 };
 use matchmaker::MatchError;
 
@@ -107,7 +102,8 @@ async fn async_main() {
         verbosity,
         log_path,
         append,
-        command_log_path(&cli, &cfg).as_deref(),
+        cfg.command_log_path(),
+        cfg.misc.max_log_size,
     );
 
     log::debug!("{cfg:?}");
@@ -134,42 +130,20 @@ async fn async_main() {
     }
 }
 
-/// Spawned commands log their stderr to the command log, except in the
-/// lessfilter tool: it opens apps in-process and would truncate the log while
-/// the live TUI is still writing to it.
-fn command_log_path(
-    cli: &Cli,
-    cfg: &Config,
-) -> Option<PathBuf> {
-    if matches!(
-        cli.subcommand,
-        SubCmd::Tools(ToolsCmd {
-            tool: Some(fist::cli::SubTool::Lessfilter { .. }),
-            ..
-        })
-    ) {
-        return None;
-    }
-
-    Some(cfg.command_log_path())
-}
-
 fn init_logger(
     verbosity: u8,
     log_path: PathBuf,
     append: bool,
-    command_log_path: Option<&Path>,
+    command_log_path: PathBuf,
+    max_log_size: u64,
 ) {
     // init bogger
     bog::init_bogger(true, true);
     bog::init_filter(verbosity);
 
     // spawned commands log their stderr unless `-v`/`-q` keeps it on the terminal
-    if let Some(command_log_path) = command_log_path
-        && verbosity != DEFAULT_VERBOSITY + 1
-        && verbosity != DEFAULT_VERBOSITY - 1
-    {
-        *COMMAND_LOG_PATH.lock().unwrap() = Some(command_log_path.to_path_buf());
+    if verbosity != DEFAULT_VERBOSITY + 1 && verbosity != DEFAULT_VERBOSITY - 1 {
+        init_command_log(command_log_path, max_log_size);
     }
 
     // init levels from `RUST_LOG`
@@ -204,18 +178,8 @@ fn init_logger(
         }
     }
 
-    // open log file in open/append
-    let mut opts = OpenOptions::new();
-    opts.create(true);
-    if append {
-        opts.append(true);
-    } else {
-        opts.truncate(true).write(true);
-    }
-
     // target log file
-    if let Some(log_file) = opts
-        .open(log_path)
+    if let Some(log_file) = open_log_file(&log_path, append, max_log_size)
         .prefix("Failed to open log file")
         ._wbog()
     {
