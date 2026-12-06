@@ -11,7 +11,7 @@ use std::{
 use ansi_to_tui::IntoText;
 use cba::{
     bo::{map_chunks, map_reader_lines, read_to_chunks},
-    bog::BogOkExt,
+    bog::{BogOkExt, BogUnwrapExt},
     broc::{CommandExt, has_any},
     prints,
 };
@@ -85,10 +85,10 @@ pub fn fd_list(
     output: &OutputOpts,
 ) -> Result<(), CliError> {
     // `fdfind` is the name Debian and Ubuntu ship.
-    let (prog, args) = (
-        has_any(&["fdfind", "fd"]).unwrap_or("fd"),
-        build_fd_args(cwd, vis, types, paths, fd_args, &cfg.global.views.find.fd),
-    );
+    let Some(prog) = has_any(&["fdfind", "fd"]).ebog("fd/fdfind not found on PATH") else {
+        return Err(CliError::Handled);
+    };
+    let args = build_fd_args(cwd, vis, types, paths, fd_args, &cfg.global.views.find.fd);
 
     let (_child, stdout) = match Command::new(prog).args(args).spawn_piped()._ebog() {
         Some(s) => s,

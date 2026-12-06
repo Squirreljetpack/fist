@@ -15,7 +15,7 @@ repository = "https://github.com/Squirreljetpack/fist"
 rust-version = "1.94"
 
 [workspace.dependencies]
-cli_boilerplate_automation = { version = "0.8.2", features = ["bring", "serde", "blaim", "dirs"] }
+cli_boilerplate_automation = { version = "0.9.0", features = ["bring", "serde", "blaim", "dirs"] }
 fist-types = { version = "0.*", path = "fist-types" }
 
 phf = { version = "0.14", features = ["macros", "phf_macros"] }
