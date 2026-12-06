@@ -117,6 +117,7 @@ impl Default for LessfilterConfig {
 pub struct LessfilterSettings {
     #[serde(deserialize_with = "camelcase_normalized")]
     pub infer: InferMode,
+    pub extract_mode: ExtractModes,
     /// This has to do with how a single action can sometimes be multiple command-line programs. This stops execution when any fail -- do not set.
     #[serde(skip)]
     pub early_exit: bool,
@@ -130,6 +131,9 @@ pub struct LessfilterSettings {
     /// itself: output is live and the TUI returns as soon as the command exits.
     /// Screen-owning presets stay out of the list.
     pub confirm_errors: Vec<Preset>,
+    /// Require an active desktop session before `SystemOpen` spawns the
+    /// platform opener, so headless/SSH sessions fall through cleanly.
+    pub require_desktop_session_for_open: bool,
     pub run: RunSettings,
 }
 
@@ -147,10 +151,44 @@ pub enum InferMode {
     FileFormat,
 }
 
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq, serde::Deserialize, strum::Display)]
+#[strum(serialize_all = "lowercase")]
+pub enum ExtractMode {
+    #[default]
+    Text,
+    Markdown,
+}
+
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ExtractModes {
+    #[serde(deserialize_with = "camelcase_normalized")]
+    pub preview: ExtractMode,
+    #[serde(deserialize_with = "camelcase_normalized")]
+    pub display: ExtractMode,
+    #[serde(deserialize_with = "camelcase_normalized")]
+    pub extended: ExtractMode,
+}
+
+impl ExtractModes {
+    pub fn for_preset(
+        &self,
+        preset: Preset,
+    ) -> ExtractMode {
+        match preset {
+            Preset::Preview => self.preview,
+            Preset::Display => self.display,
+            Preset::Extended => self.extended,
+            _ => ExtractMode::Text,
+        }
+    }
+}
+
 impl Default for LessfilterSettings {
     fn default() -> Self {
         Self {
             infer: Default::default(),
+            extract_mode: Default::default(),
             early_exit: false,
             tracked_presets: vec![
                 Preset::Edit,
@@ -159,6 +197,7 @@ impl Default for LessfilterSettings {
                 Preset::Open,
             ],
             confirm_errors: Vec::new(),
+            require_desktop_session_for_open: true,
             run: Default::default(),
         }
     }

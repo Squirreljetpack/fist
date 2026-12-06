@@ -32,6 +32,9 @@
 
 # ------------------------------------------------------------ #
 
+# extract_mode = { preview = "Markdown", display = "Text", extended = "Markdown" }
+extract_mode = { extended = "Markdown" }
+
 [rules]
 default = [
     [["Directory"], ["1|directory/*"]],
@@ -39,28 +42,24 @@ default = [
         { kind = ["Image", "Directory"], execution = "Until" },
         ["application"],
     ],
-    [
-        ["Extract", "Metadata"],
-        [
-            "1|.pdf",
-            "1|.docx",
-            "1|.xlsx",
-            "1|.pptx",
-            "1|.doc",
-            "1|.xls",
-            "1|.ppt",
-            "1|application/pdf",
-        ],
-    ], # built-in PDF and Office text extractor
     [["Text"], ["1|type:text"]],
     [["Image"], ["1|image/*"]],
-    [
-        ["kreuzberg", "Metadata"],
-        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic", "have:kreuzberg"],
-    ], # broader document/OCR fallback when installed
     [["Metadata"], ["1|*/*"]],
 ]
 preview = [
+    [
+        { kind = ["Extract", "kreuzberg", "Metadata"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+            "1|application/pdf",
+            "!type:text",
+        ],
+    ],
     [
         { kind = ["Image", "video_thumb", "Metadata"], execution = "Until" },
         ["1|cat:video", "1|video/*", "have:mm"],
@@ -73,12 +72,35 @@ preview = [
 # text-backed applications (.desktop files) open in the editor instead of
 # launching — e.g. `Advance` in the apps view on linux.
 edit = [
-    [["Open"], ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"]],
+    [
+        { kind = ["Open", "Metadata"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+        ],
+    ],
     [["Text"], ["100|type:text"]],
 ]
 
 # the 'l' alias
 display = [
+    [
+        { kind = ["Extract", "kreuzberg"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+            "1|application/pdf",
+            "!type:text",
+        ],
+    ],
     [
         ["Metadata"],
         [
@@ -88,7 +110,21 @@ display = [
 ]
 
 # the 'la' alias
-extended = []
+extended = [
+    [
+        { kind = ["Extract", "kreuzberg", "Metadata"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+            "1|application/pdf",
+            "!type:text",
+        ],
+    ],
+]
 
 # the 'll' alias
 info = []
@@ -102,6 +138,7 @@ alternate = [
 
 [actions]
 kreuzberg = '''
+command -v kreuzberg >/dev/null 2>&1 || exit 1
 if [ -t 1 ] && command -v mm >/dev/null 2>&1; then
     kreuzberg extract --content-format=plain -- {} | mm pager
 else

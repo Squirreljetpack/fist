@@ -35,7 +35,7 @@ use crate::db::{DbTable, Pool};
 use crate::errors::{CliError, DbError};
 use crate::lessfilter::env::line_column;
 use crate::lessfilter::helpers::{
-    extract, fs_paged, print_image_metadata, show_header, show_simple_metadata,
+    extract, fs_paged, has_desktop_session, print_image_metadata, show_header, show_simple_metadata,
 };
 use crate::pager;
 use crate::spawn::{Opener, init_spawn_with, open_wrapped};
@@ -142,8 +142,6 @@ pub async fn handle(
             }
 
             cmd.status()._ebog().is_some_and(|s| s.success())
-        } else if matches!(action, Action::Extract) {
-            extract(path)
         } else {
             let (strategies, perms) = action.to_progs(path, preset);
             let mut progs_success = true;
@@ -186,6 +184,17 @@ pub async fn handle(
                             ok
                         }
                     }
+                    CommandStrategy::Extract {
+                        ref path,
+                        interactive,
+                        framed,
+                    } => extract(
+                        path,
+                        cfg.settings.extract_mode.for_preset(preset),
+                        interactive,
+                        framed && header.is_none(),
+                        framed,
+                    ),
                     CommandStrategy::Image(p, options) => {
                         if fs_paged() {
                             print_image_metadata(&p);
@@ -224,9 +233,13 @@ pub async fn handle(
                         true
                     }
                     CommandStrategy::SystemOpen => {
-                        let files: Vec<OsString> =
-                            paths.iter().map(|p| p.as_path().into()).collect();
-                        ctx.open(&files).await._elog().is_some()
+                        if cfg.settings.require_desktop_session_for_open && !has_desktop_session() {
+                            false
+                        } else {
+                            let files: Vec<OsString> =
+                                paths.iter().map(|p| p.as_path().into()).collect();
+                            ctx.open(&files).await._elog().is_some()
+                        }
                     }
                     // an empty command line renders nothing; not a failure
                     CommandStrategy::None => true,
@@ -416,10 +429,6 @@ fn run_diagnose(
                         ));
                         continue;
                     }
-                    if matches!(action, Action::Extract) {
-                        prints!(format!("    {action} -> <extract {}>", path.display()));
-                        continue;
-                    }
                     for strategy in action.to_progs(path, preset).0 {
                         prints!(format!(
                             "    {action} -> {}",
@@ -457,6 +466,17 @@ fn describe_strategy(
                 format!("{env_prefix} mm pager -- {}", path.display())
             } else {
                 format!("<pager fallback {}>", path.display())
+            }
+        }
+        CommandStrategy::Extract { path, framed, .. } => {
+            if framed {
+                format!(
+                    "<header> + <extract {}> + <metadata {}>",
+                    path.display(),
+                    path.display()
+                )
+            } else {
+                format!("<extract {}>", path.display())
             }
         }
         CommandStrategy::ShowError(msg) => format!("<showerror \"{msg}\">"),

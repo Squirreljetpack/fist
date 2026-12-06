@@ -32,7 +32,6 @@ COPY fist-types fist-types
 # it is generated from the same path the runtime image installs (alpine `fs` is
 # at /usr/local/bin/fs, not this stage's /out/bin/fs).
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/rustup \
     --mount=type=cache,target=/src/target \
     set -eu; \
     case "$CARGO_PROFILE" in \

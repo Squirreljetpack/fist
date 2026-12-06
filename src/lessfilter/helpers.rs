@@ -142,6 +142,23 @@ thread_local! {
     static VISUAL: OnceCell<Vec<String>> = const { OnceCell::new() };
 }
 
+/// Whether a GUI desktop session is available for launching the system opener.
+///
+/// - Unix (non-macOS): requires `DISPLAY` or `WAYLAND_DISPLAY`.
+/// - macOS / Windows: assumes a desktop session unless running over SSH.
+pub fn has_desktop_session() -> bool {
+    let has_env = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        !has_env("SSH_TTY") && !has_env("SSH_CONNECTION")
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        has_env("DISPLAY") || has_env("WAYLAND_DISPLAY")
+    }
+}
+
 /// Whether `FS_PAGED` is set (the command's stdout is captured by `fs`'s
 /// internal pager): swaps image tokens for single-line metadata and hands
 /// `extended` off directly to `mm pager`.
@@ -456,34 +473,262 @@ pub fn infer_editor(path: &Path) -> CommandStrategy {
 
 // ---------------- EXTRACT -----------------
 
-/// Built-in plain-text extraction for PDF (`pdf_oxide`) and Microsoft Office
-/// (`office_oxide`: `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`) files,
-/// streamed into the in-process pager.
-pub fn extract(path: &Path) -> bool {
+#[cfg(feature = "extract")]
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum ExtractDocKind {
+    Pdf,
+    Office,
+}
+
+#[cfg(feature = "extract")]
+fn detect_extract_kind(path: &Path) -> Option<ExtractDocKind> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase());
+    match ext.as_deref() {
+        Some("pdf") => return Some(ExtractDocKind::Pdf),
+        Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt") => {
+            return Some(ExtractDocKind::Office);
+        }
+        _ => {}
+    }
+
+    #[cfg(feature = "file-format-reader")]
+    if let Ok(fmt) = file_format::FileFormat::from_file(path) {
+        return match fmt.media_type() {
+            "application/pdf" => Some(ExtractDocKind::Pdf),
+            "application/msword"
+            | "application/vnd.ms-excel"
+            | "application/vnd.ms-powerpoint"
+            | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            | "application/vnd.openxmlformats-officedocument.presentationml.presentation" => {
+                Some(ExtractDocKind::Office)
+            }
+            _ => None,
+        };
+    }
+
+    None
+}
+
+/// Built-in extraction for PDF (`pdf_oxide`) and Microsoft Office
+/// (`office_oxide`: `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`) files.
+///
+/// Renders Markdown through `PG_MARKDOWN=true mm pager` when `mode` is
+/// [`ExtractMode::Markdown`](super::config::ExtractMode::Markdown) and `mm` is
+/// installed, falling back to paragraph-reflowed plain text otherwise.
+pub fn extract(
+    path: &Path,
+    mode: super::config::ExtractMode,
+    interactive: bool,
+    print_header: bool,
+    print_metadata: bool,
+) -> bool {
     #[cfg(not(feature = "extract"))]
     {
-        let _ = path;
+        let _ = (path, mode, interactive, print_header, print_metadata);
         wbog!("Action::Extract requires the 'extract' Cargo feature.");
         false
     }
 
     #[cfg(feature = "extract")]
     {
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase());
+        let Some(kind) = detect_extract_kind(path) else {
+            return false;
+        };
+        let use_markdown = mode == super::config::ExtractMode::Markdown && has("mm");
 
-        match ext.as_deref() {
-            Some("pdf") => extract_pdf(path),
-            Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt") => extract_office(path),
-            _ => extract_pdf(path) || extract_office(path),
+        let ok = if use_markdown {
+            let md = match kind {
+                ExtractDocKind::Pdf => extract_pdf_markdown(path),
+                ExtractDocKind::Office => extract_office_markdown(path),
+            };
+            md.is_some_and(|md| {
+                if print_header {
+                    show_header(path);
+                }
+                pipe_markdown_to_mm(&md, interactive)
+            })
+        } else {
+            match kind {
+                ExtractDocKind::Pdf => extract_pdf_plain(path, interactive, print_header),
+                ExtractDocKind::Office => extract_office_plain(path, interactive, print_header),
+            }
+        };
+
+        if ok && print_metadata {
+            show_simple_metadata(path, false);
+        }
+        ok
+    }
+}
+
+#[cfg(feature = "extract")]
+type PageRenderer =
+    fn(&pdf_oxide::PdfDocument, usize, &pdf_oxide::converters::ConversionOptions) -> Option<String>;
+
+/// The first page of `doc` that renders to non-empty text, with its index.
+#[cfg(feature = "extract")]
+fn first_rendered_page(
+    doc: &pdf_oxide::PdfDocument,
+    pages: usize,
+    opts: &pdf_oxide::converters::ConversionOptions,
+    render: PageRenderer,
+) -> Option<(usize, String)> {
+    (0..pages).find_map(|idx| render(doc, idx, opts).map(|text| (idx, text)))
+}
+
+/// Hand `first` and every later non-empty page of `doc` to `sink`, joined by
+/// `sep`. `sink` returning false means the reader is gone and ends the walk.
+#[cfg(feature = "extract")]
+fn stream_pages(
+    doc: &pdf_oxide::PdfDocument,
+    pages: usize,
+    opts: &pdf_oxide::converters::ConversionOptions,
+    sep: &str,
+    render: PageRenderer,
+    (start, first): (usize, String),
+    mut sink: impl FnMut(&str) -> bool,
+) {
+    if !sink(&first) {
+        return;
+    }
+    for idx in (start + 1)..pages {
+        let Some(text) = render(doc, idx, opts) else {
+            continue;
+        };
+        if !sink(sep) || !sink(&text) {
+            return;
         }
     }
 }
 
 #[cfg(feature = "extract")]
-fn extract_pdf(path: &Path) -> bool {
+fn pdf_conversion_options() -> pdf_oxide::converters::ConversionOptions {
+    pdf_oxide::converters::ConversionOptions {
+        detect_headings: true,
+        extract_tables: true,
+        include_images: false,
+        expand_ligatures: true,
+        include_artifacts: false,
+        ..Default::default()
+    }
+}
+
+#[cfg(feature = "extract")]
+fn extract_pdf_markdown(path: &Path) -> Option<String> {
+    let doc = pdf_oxide::PdfDocument::open(path).ok()?;
+    let pages = doc.page_count().ok()?;
+    let opts = pdf_conversion_options();
+    let first = first_rendered_page(&doc, pages, &opts, pdf_page_markdown)?;
+
+    let mut out = String::new();
+    stream_pages(
+        &doc,
+        pages,
+        &opts,
+        "\n\n---\n\n",
+        pdf_page_markdown,
+        first,
+        |part| {
+            out.push_str(part);
+            true
+        },
+    );
+    out.push('\n');
+    Some(out)
+}
+
+#[cfg(feature = "extract")]
+fn pdf_page_markdown(
+    doc: &pdf_oxide::PdfDocument,
+    idx: usize,
+    opts: &pdf_oxide::converters::ConversionOptions,
+) -> Option<String> {
+    let md = doc.to_markdown(idx, opts).ok()?;
+    let trimmed = md.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+#[cfg(feature = "extract")]
+fn extract_office_markdown(path: &Path) -> Option<String> {
+    let doc = office_oxide::Document::open(path).ok()?;
+    let mut md = doc.to_markdown();
+    if md.trim().is_empty() {
+        return None;
+    }
+    if !md.ends_with('\n') {
+        md.push('\n');
+    }
+    Some(md)
+}
+
+#[cfg(feature = "extract")]
+fn pipe_markdown_to_mm(
+    markdown: &str,
+    interactive: bool,
+) -> bool {
+    let mut cmd = Command::new("mm");
+    cmd.arg("pager")
+        .env("PG_MARKDOWN", "true")
+        .stdin(Stdio::piped());
+    if interactive {
+        cmd.env("PG_INTERACTIVE", "true");
+    }
+    let Ok(mut child) = cmd.spawn() else {
+        return false;
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = std::io::Write::write_all(&mut stdin, markdown.as_bytes());
+    }
+    child.wait().is_ok_and(|s| s.success())
+}
+
+#[cfg(feature = "extract")]
+fn pdf_page_plain(
+    doc: &pdf_oxide::PdfDocument,
+    idx: usize,
+    opts: &pdf_oxide::converters::ConversionOptions,
+) -> Option<String> {
+    let raw = doc.to_plain_text(idx, opts).ok()?;
+    if raw.trim().is_empty() {
+        return None;
+    }
+    let cleaned = pdf_oxide::converters::TextPostProcessor::rejoin_hyphenated_words(&raw);
+    (!cleaned.trim().is_empty()).then_some(cleaned)
+}
+
+#[cfg(feature = "extract")]
+fn page_plain_reader<R: std::io::Read>(
+    mut reader: R,
+    interactive: bool,
+) -> bool {
+    if interactive && has("mm") {
+        let Ok(mut child) = Command::new("mm")
+            .arg("pager")
+            .env("PG_INTERACTIVE", "true")
+            .env("PG_RAW", "true")
+            .stdin(Stdio::piped())
+            .spawn()
+        else {
+            return false;
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = std::io::copy(&mut reader, &mut stdin);
+        }
+        return child.wait().is_ok_and(|s| s.success());
+    }
+    pager::page_reader(reader, false).is_ok()
+}
+
+#[cfg(feature = "extract")]
+fn extract_pdf_plain(
+    path: &Path,
+    interactive: bool,
+    print_header: bool,
+) -> bool {
     use std::io::{Cursor, Write};
 
     let Ok(doc) = pdf_oxide::PdfDocument::open(path) else {
@@ -496,66 +741,50 @@ fn extract_pdf(path: &Path) -> bool {
         return false;
     }
 
-    let mut first_idx = None;
-    let mut first_text = String::new();
-    for idx in 0..pages {
-        if let Ok(text) = doc.extract_text(idx)
-            && !text.trim().is_empty()
-        {
-            first_idx = Some(idx);
-            first_text = text;
-            break;
-        }
-    }
-    let Some(start_idx) = first_idx else {
+    let opts = pdf_conversion_options();
+    let Some((start, mut first)) = first_rendered_page(&doc, pages, &opts, pdf_page_plain) else {
         return false;
     };
 
-    if start_idx + 1 >= pages {
-        if !first_text.ends_with('\n') {
-            first_text.push('\n');
+    if print_header {
+        show_header(path);
+    }
+
+    if start + 1 >= pages {
+        if !first.ends_with('\n') {
+            first.push('\n');
         }
-        return pager::page_reader(Cursor::new(first_text.into_bytes()), false).is_ok();
+        return page_plain_reader(Cursor::new(first.into_bytes()), interactive);
     }
 
     let Ok((reader, mut writer)) = std::io::pipe() else {
         return false;
     };
     std::thread::spawn(move || {
-        let write_page = |w: &mut std::io::PipeWriter, page_text: &str, sep: bool| -> bool {
-            if sep && w.write_all(b"\n").is_err() {
-                return false;
-            }
-            if w.write_all(page_text.as_bytes()).is_err() {
-                return false;
-            }
-            if !page_text.ends_with('\n') && w.write_all(b"\n").is_err() {
-                return false;
-            }
-            true
+        let mut write = |text: &str| -> bool {
+            writer.write_all(text.as_bytes()).is_ok()
+                && (text.ends_with('\n') || writer.write_all(b"\n").is_ok())
         };
-
-        if !write_page(&mut writer, &first_text, false) {
-            return;
-        }
-        for idx in (start_idx + 1)..pages {
-            let Ok(text) = doc.extract_text(idx) else {
-                continue;
-            };
-            if text.trim().is_empty() {
-                continue;
-            }
-            if !write_page(&mut writer, &text, true) {
-                break;
-            }
-        }
+        stream_pages(
+            &doc,
+            pages,
+            &opts,
+            "\n\n",
+            pdf_page_plain,
+            (start, first),
+            &mut write,
+        );
     });
 
-    pager::page_reader(reader, false).is_ok()
+    page_plain_reader(reader, interactive)
 }
 
 #[cfg(feature = "extract")]
-fn extract_office(path: &Path) -> bool {
+fn extract_office_plain(
+    path: &Path,
+    interactive: bool,
+    print_header: bool,
+) -> bool {
     let Ok(doc) = office_oxide::Document::open(path) else {
         return false;
     };
@@ -563,8 +792,11 @@ fn extract_office(path: &Path) -> bool {
     if text.trim().is_empty() {
         return false;
     }
+    if print_header {
+        show_header(path);
+    }
     if !text.ends_with('\n') {
         text.push('\n');
     }
-    pager::page_reader(std::io::Cursor::new(text.into_bytes()), false).is_ok()
+    page_plain_reader(std::io::Cursor::new(text.into_bytes()), interactive)
 }

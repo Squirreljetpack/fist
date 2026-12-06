@@ -47,27 +47,14 @@
 
 # ------------------------------------------------------------ #
 
+# extract_mode = { preview = "Markdown", display = "Text", extended = "Markdown" }
+extract_mode = { extended = "Markdown" }
+# require_desktop_session_for_open = true
+
 [rules]
 default = [
     [["Directory"], ["1|directory/*"]],
-    [
-        ["Extract", "Metadata"], # built-in PDF and Office text extractor
-        [
-            "1|.pdf",
-            "1|.docx",
-            "1|.xlsx",
-            "1|.pptx",
-            "1|.doc",
-            "1|.xls",
-            "1|.ppt",
-            "1|application/pdf",
-        ],
-    ],
     [["Text"], ["1|type:text"]],
-    [
-        ["kreuzberg", "Metadata"], # broader document/OCR fallback when installed
-        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic", "have:kreuzberg"],
-    ],
     [["Image"], ["1|image/*"]],
     [["Metadata"], ["1|*/*"]],
 ]
@@ -78,6 +65,19 @@ preview = [
     # preview renders it as an image, while the Extended preset keeps the
     # source-text pager.
     [["Image"], ["1|ext:svg"]],
+    [
+        { kind = ["Extract", "kreuzberg", "Metadata"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+            "1|application/pdf",
+            "!type:text",
+        ],
+    ],
     [
         { kind = ["Image", "video_thumb", "Metadata"], execution = "Until" },
         ["1|cat:video", "1|video/*", "have:mm"],
@@ -92,11 +92,34 @@ preview = [
 # the 'n' alias, and the `Advance` action in the ui
 edit = [
     [["Text"], ["1|type:text"]],
-    [["Open"], ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"]],
+    [
+        { kind = ["Open", "Metadata"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+        ],
+    ],
 ]
 
 # the 'l' alias
 display = [
+    [
+        { kind = ["Extract", "kreuzberg"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+            "1|application/pdf",
+            "!type:text",
+        ],
+    ],
     [
         ["Metadata"],
         ["1|cat:compressed"],
@@ -107,6 +130,19 @@ display = [
 extended = [
     # Keep the SVG source text in the paged extended preset.
     [["Text"], ["1|ext:svg"]],
+    [
+        { kind = ["Extract", "kreuzberg", "Metadata"], execution = "Until" },
+        [
+            "1|cat:document",
+            "1|cat:spreadsheet",
+            "1|cat:presentation",
+            "1|cat:ebook",
+            "1|cat:email",
+            "1|cat:academic",
+            "1|application/pdf",
+            "!type:text",
+        ],
+    ],
     [["mpv"], ["cat:video", "video/*", "have:mpv"]],
     # [ [ "rainfrog" ], [ "application/vnd.sqlite3" ] ],
     # [ ["fx"], [ ".yml", ".json", ".jsonl", ".yaml", ".jsonh" ] ],
@@ -130,14 +166,8 @@ info = [
 ]
 
 # opener
-# Note: Directory, Text, Image, Metadata all defer to a system open in this preset and the next
-open = [
-    [["Open"], ["*"]],
-    [
-        ["Open"],
-        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"],
-    ],
-]
+# Note: Directory, Text, Image, Extract, Metadata all defer to a system open in this preset and the next
+open = []
 
 alternate = [
     [
@@ -149,6 +179,7 @@ alternate = [
 
 [actions]
 kreuzberg = '''
+if (-not (Get-Command kreuzberg -ErrorAction SilentlyContinue)) { exit 1 }
 if (-not [Console]::IsOutputRedirected -and (Get-Command mm -ErrorAction SilentlyContinue)) {
     & kreuzberg extract --content-format=plain -- {} | mm pager
 } else {

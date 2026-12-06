@@ -60,6 +60,16 @@ pub enum CommandStrategy {
     /// `interactive = false` sets `PG_IMAGE=false`; `interactive = true` sets
     /// `PG_INTERACTIVE=true` so `mm pager` renders images and markdown natively.
     Pager { path: PathBuf, interactive: bool },
+    /// Extract document content from [PathBuf] according to the preset's
+    /// configured [`ExtractMode`](super::config::ExtractMode).
+    ///
+    /// When `framed` is true, prints the path `Header` before extracted
+    /// content and `Metadata` after — only if extraction succeeds.
+    Extract {
+        path: PathBuf,
+        interactive: bool,
+        framed: bool,
+    },
     /// Display [PathBuf] as an image (or resolve a native thumbnail if it is not
     /// directly decodable), or print single-line metadata when `FS_PAGED=true`.
     Image(PathBuf, Option<String>),
@@ -127,10 +137,14 @@ impl Action {
         match preset {
             Preset::Default => return Default::default(), // do nothing, should be unreachable
             Preset::Open | Preset::Alternate | Preset::Alternate2 => {
-                // standard actions in these 2 presets are just open
+                // standard actions in these presets are just open
                 if matches!(
                     self,
-                    Action::Directory | Action::Text | Action::Image | Action::Metadata
+                    Action::Directory
+                        | Action::Text
+                        | Action::Image
+                        | Action::Extract
+                        | Action::Metadata
                 ) {
                     return (arr![SystemOpen], [true, false, false]);
                 }
@@ -266,7 +280,51 @@ impl Action {
             Action::Open => (arr![SystemOpen], [false, false, false]),
             Action::Header => (arr![Header], [true, false, false]),
             Action::Custom(_) => unreachable!(),
-            Action::Extract => unreachable!(),
+            Action::Extract => match preset {
+                Preset::Preview | Preset::Display => (
+                    arr![CommandStrategy::Extract {
+                        path: path.to_path_buf(),
+                        interactive: false,
+                        framed: false,
+                    }],
+                    [true, false, false],
+                ),
+                Preset::Extended => {
+                    if paged && has_mm {
+                        (
+                            arr![CommandStrategy::Extract {
+                                path: path.to_path_buf(),
+                                interactive: true,
+                                framed: false,
+                            }],
+                            [true, false, false],
+                        )
+                    } else {
+                        (
+                            arr![CommandStrategy::Extract {
+                                path: path.to_path_buf(),
+                                interactive: false,
+                                framed: true,
+                            }],
+                            [true, false, false],
+                        )
+                    }
+                }
+                Preset::Info => (
+                    arr![
+                        Prog(
+                            current_exe().into(),
+                            vec_![: ":tool", "liza", ":l", "--", path]
+                        ),
+                        Metadata(path.into())
+                    ],
+                    [true, false, false],
+                ),
+                Preset::Edit => (arr![SystemOpen], [true, false, false]),
+                Preset::Default | Preset::Open | Preset::Alternate | Preset::Alternate2 => {
+                    unreachable!()
+                }
+            },
             Action::None => (arr![], [false, false, false]),
         }
     }
