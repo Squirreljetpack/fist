@@ -122,8 +122,8 @@ Because `default` rules are appended **after** the preset's own rules, a plain `
 - `Directory` — directory listing per preset (eza-backed via `fs :tool liza`).
 - `Text` — delegates to `PG_IMAGE=false mm pager` when `mm` is on `PATH` (handling `bat`, markdown, and `PG_*` env vars), falling back to f:st's uncolored built-in `minus` pager otherwise; `edit` infers `$VISUAL`.
 - `Image` — `<MM_IMAGE>` header when piped, or `mm image` when stdout is a terminal; for non-image files (applications, videos, etc.), resolves a native icon/thumbnail and fails silently on miss so `Until` can fall through.
-- `Metadata` — metadata dump (mediainfo/kreuzberg class tools), stats for directories.
-- `Extract` — extract readable content from documents/archives into the pager (requires `kreuzberg`); commonly paired as `["Extract", "Metadata"]`.
+- `Metadata` — metadata dump (`file -bL`), stats for directories.
+- `Extract` — built-in plain-text extraction for PDF and Microsoft Office documents into the pager; commonly paired as `["Extract", "Metadata"]` ahead of an optional `have:kreuzberg` fallback for broader document formats.
 - `Open` — system open.
 - `Header` — prints the dim italic path header before the rest of the rule's output.
 - `None` — renders nothing.

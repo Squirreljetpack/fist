@@ -20,7 +20,7 @@ use cba::{
     bo::{map_chunks, map_reader_lines, read_to_chunks},
     bog::BogOkExt,
     bring::StrExt,
-    broc::{CommandExt, display_sh_prog_and_args},
+    broc::{CommandExt, display_sh_prog_and_args, has_any},
     unwrap,
 };
 use matchmaker::{SSS, message::RenderCommand, nucleo::injector::Injector};
@@ -198,8 +198,9 @@ impl FsView {
                 let threshold = cfg.views.find.max_refresh_items_threshold;
                 let time_threshold = cfg.views.find.max_refresh_execution_time_threshold;
                 let start_time = std::time::Instant::now();
+                // `fdfind` is the name Debian and Ubuntu ship.
                 let (prog, args) = (
-                    "fd",
+                    has_any(&["fdfind", "fd"]).unwrap_or("fd"),
                     build_fd_args(&cwd, vis, types, paths, fd_args, &cfg.views.find.fd),
                 );
 

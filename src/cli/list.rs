@@ -12,7 +12,7 @@ use ansi_to_tui::IntoText;
 use cba::{
     bo::{map_chunks, map_reader_lines, read_to_chunks},
     bog::BogOkExt,
-    broc::CommandExt,
+    broc::{CommandExt, has_any},
     prints,
 };
 use fist_types::{
@@ -84,8 +84,9 @@ pub fn fd_list(
     cfg: &Config,
     output: &OutputOpts,
 ) -> Result<(), CliError> {
+    // `fdfind` is the name Debian and Ubuntu ship.
     let (prog, args) = (
-        "fd",
+        has_any(&["fdfind", "fd"]).unwrap_or("fd"),
         build_fd_args(cwd, vis, types, paths, fd_args, &cfg.global.views.find.fd),
     );
 

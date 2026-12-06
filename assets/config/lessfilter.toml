@@ -50,10 +50,23 @@
 [rules]
 default = [
     [["Directory"], ["1|directory/*"]],
+    [
+        ["Extract", "Metadata"], # built-in PDF and Office text extractor
+        [
+            "1|.pdf",
+            "1|.docx",
+            "1|.xlsx",
+            "1|.pptx",
+            "1|.doc",
+            "1|.xls",
+            "1|.ppt",
+            "1|application/pdf",
+        ],
+    ],
     [["Text"], ["1|type:text"]],
     [
-        ["Extract", "Metadata"], # try extracting, with fallback to metadata
-        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"],
+        ["kreuzberg", "Metadata"], # broader document/OCR fallback when installed
+        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic", "have:kreuzberg"],
     ],
     [["Image"], ["1|image/*"]],
     [["Metadata"], ["1|*/*"]],
@@ -135,10 +148,18 @@ alternate = [
 ]
 
 [actions]
+kreuzberg = '''
+if [ -t 1 ] && command -v mm >/dev/null 2>&1; then
+    kreuzberg extract --content-format=plain -- {} | mm pager
+else
+    kreuzberg extract --content-format=plain -- {}
+fi
+'''
+
 sqlite = '''
 sqlite3 {} "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;" |
 while read -r tbl; do
-    [[ -n $tbl ]] || continue;
+    [ -n "$tbl" ] || continue
     echo "== $tbl ($(sqlite3 {} "SELECT COUNT(*) FROM \"$tbl\";")) rows =="
     sqlite3 {} <<EOF
 .headers on

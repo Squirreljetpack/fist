@@ -37,7 +37,7 @@ Install the required dependencies (descriptions [here](#dependencies)):
 ```shell
 cargo install fd-find ripgrep
 # (optional)
-cargo install matchmaker-cli bat eza kreuzberg mediainfo
+cargo install matchmaker-cli bat eza mediainfo
 
 # If you don't have cargo, all of these are available on almost any package manager of your choice
 ```
@@ -95,6 +95,22 @@ cargo build --release
 ```
 
 [^cargo]: f:st depends on the patches in `.cargo/config.toml` crates, so you must either clone the repository, or export the variables in there before running `cargo install fist`.
+
+##### Container
+
+Try f:st in a container[^podman] so that it doesn't touch your system:
+
+```sh
+# isolated sandbox
+docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
+```
+
+```
+# sandbox with your current directory mounted with write permissions
+docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/squirreljetpack/fist:latest /work
+```
+
+[^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`.
 
 # Commands
 
