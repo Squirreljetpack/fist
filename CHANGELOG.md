@@ -1,3 +1,25 @@
+## [0.0.10] - 2026-12-06
+
+### 🚀 Features
+
+- *(log)* Append the spawned-command log and rotate it at `misc.max_log_size`
+- *(execute)* `ExecutePrompt` on `alt-x` runs a shell command in the current directory; queue, options, preview and copy-path keys are reassigned
+- Container image with preview tools, demo tree and shell integration
+- *(lessfilter)* `extract_mode` and preset-aware `Extract` for PDF and Office documents
+
+### 🐛 Bug Fixes
+
+- *(spawn)* Always detach the default opener and log detached stderr
+- *(spawn,log)* Truncate append-mode logs in place and inherit stderr under `-v`
+
+### 🚜 Refactor
+
+- Rename the persistent stash from `bookmark` to `bookmarks`
+
+### 🧪 Testing
+
+- Trim tests
+
 ## [0.0.9] - 2026-12-05
 
 ### 🚀 Features
