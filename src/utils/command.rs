@@ -1,5 +1,5 @@
 use std::fs::{File, OpenOptions};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{
     Arc, Mutex, OnceLock,
@@ -23,25 +23,53 @@ pub fn tokio_from_script(script: &str) -> tokio::process::Command {
     cmd
 }
 
-/// Path of the stderr log for spawned commands, stored by `init_logger`.
-/// Unset when spawned commands keep the terminal's stderr (`-v`).
-pub static COMMAND_LOG_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+/// Open a log file for writing.
+///
+/// In append mode, the file is opened with `O_APPEND` so concurrent writers do
+/// not overwrite each other; if `max_size > 0` and the existing file exceeds
+/// `max_size`, it is unlinked first so existing open handles keep their inode
+/// while this process starts a fresh file.
+pub fn open_log_file(
+    path: &Path,
+    append: bool,
+    max_size: u64,
+) -> std::io::Result<File> {
+    if append {
+        if max_size > 0 && std::fs::metadata(path).is_ok_and(|m| m.len() > max_size) {
+            let _ = std::fs::remove_file(path);
+        }
+        OpenOptions::new().create(true).append(true).open(path)
+    } else {
+        OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(path)
+    }
+}
+
+/// Path and max size of the stderr log for spawned commands, stored by
+/// `init_logger`. Unset when spawned commands keep the terminal's stderr (`-v`).
+static COMMAND_LOG_CONFIG: Mutex<Option<(PathBuf, u64)>> = Mutex::new(None);
 
 static COMMAND_LOG: OnceLock<Option<File>> = OnceLock::new();
 
-/// Returns a cloned handle to the command log file, opened (truncating the
-/// file once per process) from [`COMMAND_LOG_PATH`], or `None` when the log is
+/// Configure the path and byte limit for the spawned-command stderr log.
+pub fn init_command_log(
+    path: PathBuf,
+    max_size: u64,
+) {
+    *COMMAND_LOG_CONFIG.lock().unwrap() = Some((path, max_size));
+}
+
+/// Returns a cloned handle to the command log file, opened once per process
+/// in append mode (rotating when over `max_size`), or `None` when the log is
 /// not in use.
 pub fn command_log_file() -> Option<File> {
     let file = COMMAND_LOG.get_or_init(|| {
-        let path = COMMAND_LOG_PATH.lock().unwrap();
-        let path = path.as_ref()?;
-        match OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(path)
-        {
+        let cfg = COMMAND_LOG_CONFIG.lock().unwrap();
+        let (path, max_size) = cfg.as_ref()?;
+        match open_log_file(path, true, *max_size) {
             Ok(file) => Some(file),
             Err(e) => {
                 log::error!("Failed to open command log {}: {e}", path.display());
