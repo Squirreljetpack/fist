@@ -105,7 +105,7 @@ Try f:st in a container[^podman] so that it doesn't touch your system:
 docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 ```
 
-```
+```sh
 # sandbox with your current directory mounted with write permissions
 docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/squirreljetpack/fist:latest /work
 ```

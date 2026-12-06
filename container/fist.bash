@@ -9,6 +9,11 @@ if [ -z "${HOME:-}" ] || [ ! -w "${HOME}" ]; then
     chmod 700 "$HOME"
 fi
 
+if [ ! -d "$HOME/.config/fist" ] && [ -d /opt/fist/config ]; then
+    mkdir -p "$HOME/.config"
+    cp -RP /opt/fist/config "$HOME/.config/fist"
+fi
+
 if [ ! -d "$HOME/demo" ] && [ -d /opt/fist/demo ]; then
     cp -RP /opt/fist/demo "$HOME/demo"
 fi

@@ -42,6 +42,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --profile "$CARGO_PROFILE" -p fist; \
     install -Dm755 "target/$CARGO_PROFILE/fs" /out/bin/fs; \
     install -Dm644 assets/completions/fs.bash /out/completions/fs; \
+    install -Dm644 assets/config/actions.toml /out/config/actions.toml; \
+    install -Dm644 assets/actions/diff.toml /out/config/actions/diff.toml; \
     mkdir -p /out/share; \
     install -Dm755 "target/$CARGO_PROFILE/fs" /usr/local/bin/fs; \
     /usr/local/bin/fs :tool shell --shell bash --aliases > /out/share/shell.bash
@@ -143,6 +145,7 @@ RUN set -eu; \
 COPY --from=fist-builder /out/bin/fs /usr/local/bin/fs
 COPY --from=fist-builder /out/completions/fs /usr/share/bash-completion/completions/fs
 COPY --from=fist-builder /out/share/shell.bash /usr/local/share/fist/shell.bash
+COPY --from=fist-builder /out/config /opt/fist/config
 COPY --from=tools /dist/bin/ /usr/local/bin/
 COPY --from=tools /dist/licenses/ /usr/local/share/licenses/
 COPY --from=tools /opt/fist/demo /opt/fist/demo

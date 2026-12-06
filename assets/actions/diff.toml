@@ -4,18 +4,12 @@
 prefix = ""
 
 strategy = "ExecPaged"
-condition = ["type:f", "type:f"]
+condition = { selected = 2, strict = true, condition = ["type:f", "have:git"] }
 command = """
-local p1 = util.shq(paths[1])
-local p2 = util.shq(paths[2])
-local ok, how, code = os.execute("diff -u --color=always " .. p1 .. " " .. p2 .. " 2>/dev/null")
-if not ok and code ~= 1 then
-  local g_ok = os.execute("git diff --no-index --color=always " .. p1 .. " " .. p2)
-  if g_ok then
-    print(lunacolors.bold("Files are identical:") .. "\\n  " .. paths[1] .. "\\n  " .. paths[2])
-  end
-elseif ok then
-  print(lunacolors.bold("Files are identical:") .. "\\n  " .. paths[1] .. "\\n  " .. paths[2])
+local p1, p2 = paths[1], paths[2]
+local res = proc.run("git", { "--no-pager", "diff", "--no-index", "--no-ext-diff", "--color=always", "--", p1, p2 }, { stdio = "inherit" })
+if res.ok then
+  print(lunacolors.bold("Files are identical:") .. "\\n  " .. p1 .. "\\n  " .. p2)
 end
 """
 

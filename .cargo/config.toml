@@ -12,3 +12,8 @@ CXXFLAGS_x86_64_apple_darwin = "-isysroot /Library/Developer/CommandLineTools/SD
     "-s",
     "./%%CLIPS/tools/film.sh $1 && python ../fist-docs/scripts/sync-clips.py",
 ] # provide a clip name, 'all' to refilm all
+"@container" = [
+    "exec",
+    "-rs=sh",
+    'if command -v podman >/dev/null 2>&1; then eng=podman; else eng=docker; fi; if [ "${1:-}" = "full" ]; then shift; "$eng" build --build-arg WITH_FFMPEG=1 -t fist-full:latest . && "$eng" run --rm -it fist-full:latest "$@"; else "$eng" build -t fist:latest . && "$eng" run --rm -it fist:latest "$@"; fi',
+] # build and run local container (pass 'full' for WITH_FFMPEG=1)

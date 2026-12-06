@@ -14,6 +14,12 @@ if [ -z "${HOME:-}" ] || [ ! -w "${HOME}" ]; then
     chmod 700 "$HOME"
 fi
 
+config="$HOME/.config/fist"
+if [ ! -d "$config" ] && [ -d /opt/fist/config ]; then
+    mkdir -p "$HOME/.config"
+    cp -RP /opt/fist/config "$config"
+fi
+
 # The pristine tree stays in /opt; every run gets its own copy so writes,
 # moves and deletes never affect the image or the next run.
 demo="$HOME/demo"
