@@ -64,6 +64,14 @@ fn push_exclusion(
     }
 }
 
+/// The fd binary to spawn: the `fdfind` name Debian and Ubuntu ship, else `fd`.
+pub fn prog() -> &'static str {
+    ["fdfind", "fd"]
+        .into_iter()
+        .find(|prog| cba::broc::has(prog))
+        .unwrap_or("fd")
+}
+
 pub fn build_fd_args(
     cwd: &Path,
     mut vis: Visibility,

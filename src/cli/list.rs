@@ -27,7 +27,12 @@ use crate::{
     config::Config,
     db::{Connection, DbTable, zoxide::HistoryConfig},
     errors::CliError,
-    find::{fd::build_fd_args, metadata, rg::build_rg_args, walker::list_dir},
+    find::{
+        fd::{build_fd_args, prog as fd_prog},
+        metadata,
+        rg::build_rg_args,
+        walker::list_dir,
+    },
 };
 
 /// Resolve `cli.output` into (template, separator).
@@ -85,7 +90,7 @@ pub fn fd_list(
     output: &OutputOpts,
 ) -> Result<(), CliError> {
     let (prog, args) = (
-        "fd",
+        fd_prog(),
         build_fd_args(cwd, vis, types, paths, fd_args, &cfg.global.views.find.fd),
     );
 

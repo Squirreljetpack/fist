@@ -416,6 +416,10 @@ fn run_diagnose(
                         ));
                         continue;
                     }
+                    if matches!(action, Action::Extract) {
+                        prints!(format!("    {action} -> <extract {}>", path.display()));
+                        continue;
+                    }
                     for strategy in action.to_progs(path, preset).0 {
                         prints!(format!(
                             "    {action} -> {}",

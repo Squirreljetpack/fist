@@ -50,10 +50,23 @@
 [rules]
 default = [
     [["Directory"], ["1|directory/*"]],
+    [
+        ["Extract", "Metadata"], # built-in PDF and Office text extractor
+        [
+            "1|.pdf",
+            "1|.docx",
+            "1|.xlsx",
+            "1|.pptx",
+            "1|.doc",
+            "1|.xls",
+            "1|.ppt",
+            "1|application/pdf",
+        ],
+    ],
     [["Text"], ["1|type:text"]],
     [
-        ["Extract", "Metadata"], # try extracting, with fallback to metadata
-        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic"],
+        ["kreuzberg", "Metadata"], # broader document/OCR fallback when installed
+        ["1|cat:document", "1|cat:spreadsheet", "1|cat:email", "1|cat:academic", "have:kreuzberg"],
     ],
     [["Image"], ["1|image/*"]],
     [["Metadata"], ["1|*/*"]],
@@ -135,6 +148,15 @@ alternate = [
 ]
 
 [actions]
+kreuzberg = '''
+if (-not [Console]::IsOutputRedirected -and (Get-Command mm -ErrorAction SilentlyContinue)) {
+    & kreuzberg extract --content-format=plain -- {} | mm pager
+} else {
+    & kreuzberg extract --content-format=plain -- {}
+}
+exit $LASTEXITCODE
+'''
+
 sqlite = '''
 $db = {}
 $tables = "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;" | sqlite3 $db

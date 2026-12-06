@@ -6,11 +6,12 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::{cell::OnceCell, fs::File};
 
+use cba::StringError;
 use cba::bait::ResultExt;
 use cba::bo::map_reader_lines;
 use cba::bring::TableBuilder;
-use cba::broc::CommandExt;
-use cba::{StringError, wbog};
+#[cfg(not(feature = "extract"))]
+use cba::wbog;
 use cba::{bo::MapReaderError, bog::BogOkExt, broc::has};
 use crossterm::style::Stylize;
 
@@ -455,24 +456,115 @@ pub fn infer_editor(path: &Path) -> CommandStrategy {
 
 // ---------------- EXTRACT -----------------
 
-// todo: maybe we inhouse this with some kind of extractor library
-// although kreuzberg seems a bit overweight if using as a lib
+/// Built-in plain-text extraction for PDF (`pdf_oxide`) and Microsoft Office
+/// (`office_oxide`: `.docx`, `.xlsx`, `.pptx`, `.doc`, `.xls`, `.ppt`) files,
+/// streamed into the in-process pager.
 pub fn extract(path: &Path) -> bool {
-    if !has("kreuzberg") {
-        wbog!("Action::Extract requires the 'kreuzberg' command.");
+    #[cfg(not(feature = "extract"))]
+    {
+        let _ = path;
+        wbog!("Action::Extract requires the 'extract' Cargo feature.");
+        false
+    }
+
+    #[cfg(feature = "extract")]
+    {
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase());
+
+        match ext.as_deref() {
+            Some("pdf") => extract_pdf(path),
+            Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt") => extract_office(path),
+            _ => extract_pdf(path) || extract_office(path),
+        }
+    }
+}
+
+#[cfg(feature = "extract")]
+fn extract_pdf(path: &Path) -> bool {
+    use std::io::{Cursor, Write};
+
+    let Ok(doc) = pdf_oxide::PdfDocument::open(path) else {
+        return false;
+    };
+    let Ok(pages) = doc.page_count() else {
+        return false;
+    };
+    if pages == 0 {
         return false;
     }
 
-    let Some((_child, kreuzberg)) = Command::new("kreuzberg")
-        .args(["extract", "--output-format=plain"])
-        .arg(path)
-        .stdout(Stdio::piped())
-        .spawn_piped()
-        ._elog()
-    else {
+    let mut first_idx = None;
+    let mut first_text = String::new();
+    for idx in 0..pages {
+        if let Ok(text) = doc.extract_text(idx)
+            && !text.trim().is_empty()
+        {
+            first_idx = Some(idx);
+            first_text = text;
+            break;
+        }
+    }
+    let Some(start_idx) = first_idx else {
         return false;
     };
 
-    // pipe kreuzberg's plain text straight into the in-process pager
-    pager::page_reader(kreuzberg, false).is_ok()
+    if start_idx + 1 >= pages {
+        if !first_text.ends_with('\n') {
+            first_text.push('\n');
+        }
+        return pager::page_reader(Cursor::new(first_text.into_bytes()), false).is_ok();
+    }
+
+    let Ok((reader, mut writer)) = std::io::pipe() else {
+        return false;
+    };
+    std::thread::spawn(move || {
+        let write_page = |w: &mut std::io::PipeWriter, page_text: &str, sep: bool| -> bool {
+            if sep && w.write_all(b"\n").is_err() {
+                return false;
+            }
+            if w.write_all(page_text.as_bytes()).is_err() {
+                return false;
+            }
+            if !page_text.ends_with('\n') && w.write_all(b"\n").is_err() {
+                return false;
+            }
+            true
+        };
+
+        if !write_page(&mut writer, &first_text, false) {
+            return;
+        }
+        for idx in (start_idx + 1)..pages {
+            let Ok(text) = doc.extract_text(idx) else {
+                continue;
+            };
+            if text.trim().is_empty() {
+                continue;
+            }
+            if !write_page(&mut writer, &text, true) {
+                break;
+            }
+        }
+    });
+
+    pager::page_reader(reader, false).is_ok()
+}
+
+#[cfg(feature = "extract")]
+fn extract_office(path: &Path) -> bool {
+    let Ok(doc) = office_oxide::Document::open(path) else {
+        return false;
+    };
+    let mut text = doc.plain_text();
+    if text.trim().is_empty() {
+        return false;
+    }
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    pager::page_reader(std::io::Cursor::new(text.into_bytes()), false).is_ok()
 }

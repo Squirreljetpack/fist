@@ -1,0 +1,8 @@
+#!/bin/sh
+# The demo container has no desktop session, and `fs` spawns xdg-open detached
+# for "open in the system viewer". Say so in the spawn log instead of failing
+# with "command not found".
+printf '%s\n' \
+    'f:st demo container: there is no desktop here to open files with.' \
+    'Use the preview pane, alt-i for metadata, or copy the path out.' >&2
+exit 1

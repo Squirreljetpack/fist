@@ -31,7 +31,11 @@ use crate::{
     abspath::AbsPath,
     db::{DbTable, Entry},
     errors::DbError,
-    find::{apps::collect_apps, fd::build_fd_args, walker::list_dir_entries},
+    find::{
+        apps::collect_apps,
+        fd::{build_fd_args, prog as fd_prog},
+        walker::list_dir_entries,
+    },
     lua::call_transform,
     mount::{MountRegistry, MountStrategy},
     run::{
@@ -199,7 +203,7 @@ impl FsView {
                 let time_threshold = cfg.views.find.max_refresh_execution_time_threshold;
                 let start_time = std::time::Instant::now();
                 let (prog, args) = (
-                    "fd",
+                    fd_prog(),
                     build_fd_args(&cwd, vis, types, paths, fd_args, &cfg.views.find.fd),
                 );
 
