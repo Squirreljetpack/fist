@@ -123,7 +123,7 @@ cargo build --release
 
 <!-- -->
 
-- `ctrl-y`: Copy the path.
+- `alt-x`: Copy the path.
 - `alt-shift-o`: Choose app to open with
 - `ctrl-s`/`alt-h`: Toggle hidden.
 - `ctrl-d`: Cycle filter/sort.

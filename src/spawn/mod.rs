@@ -52,7 +52,7 @@ impl Opener {
 }
 
 /// Spawn `cmd` detached with null stdin/stdout and stderr routed to the command
-/// log when enabled (falling back to `/dev/null`).
+/// log (or inherited under `-v`/`-q`), falling back to the null device.
 fn spawn_detached_logged(cmd: &mut Command) -> bool {
     let stderr = command_log_stderr().unwrap_or_else(Stdio::null);
     cmd.stdin(Stdio::null())

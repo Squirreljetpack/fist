@@ -2,7 +2,7 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{
-    Arc, Mutex, OnceLock,
+    Arc, OnceLock,
     atomic::{AtomicBool, Ordering},
 };
 
@@ -23,67 +23,85 @@ pub fn tokio_from_script(script: &str) -> tokio::process::Command {
     cmd
 }
 
+/// How [`open_log_file`] opens its target file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogOpenMode {
+    /// Truncate the file on open.
+    Truncate,
+    /// Open with `O_APPEND`; if `max_size > 0` and the file exceeds `max_size`,
+    /// truncate it in place via `set_len(0)` before returning.
+    Append { max_size: u64 },
+}
+
 /// Open a log file for writing.
 ///
-/// In append mode, the file is opened with `O_APPEND` so concurrent writers do
-/// not overwrite each other; if `max_size > 0` and the existing file exceeds
-/// `max_size`, it is unlinked first so existing open handles keep their inode
-/// while this process starts a fresh file.
+/// In [`LogOpenMode::Append`], the file is opened with `O_APPEND` first so
+/// concurrent writers do not overwrite each other and the inode stays intact
+/// across platforms (including Windows where unlinking an open file enters
+/// delete-pending). When `max_size > 0` and the file exceeds `max_size`, it is
+/// truncated in place with `set_len(0)`.
 pub fn open_log_file(
     path: &Path,
-    append: bool,
-    max_size: u64,
+    mode: LogOpenMode,
 ) -> std::io::Result<File> {
-    if append {
-        if max_size > 0 && std::fs::metadata(path).is_ok_and(|m| m.len() > max_size) {
-            let _ = std::fs::remove_file(path);
+    match mode {
+        LogOpenMode::Append { max_size } => {
+            let file = OpenOptions::new().create(true).append(true).open(path)?;
+            if max_size > 0 && file.metadata().is_ok_and(|m| m.len() > max_size) {
+                let _ = file.set_len(0);
+            }
+            Ok(file)
         }
-        OpenOptions::new().create(true).append(true).open(path)
-    } else {
-        OpenOptions::new()
+        LogOpenMode::Truncate => OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(true)
-            .open(path)
+            .open(path),
     }
 }
 
-/// Path and max size of the stderr log for spawned commands, stored by
-/// `init_logger`. Unset when spawned commands keep the terminal's stderr (`-v`).
-static COMMAND_LOG_CONFIG: Mutex<Option<(PathBuf, u64)>> = Mutex::new(None);
+enum CommandStderr {
+    Log { path: PathBuf, max_size: u64 },
+    Inherit,
+}
 
-static COMMAND_LOG: OnceLock<Option<File>> = OnceLock::new();
+static COMMAND_STDERR: OnceLock<CommandStderr> = OnceLock::new();
 
-/// Configure the path and byte limit for the spawned-command stderr log.
+/// Configure spawned commands to log stderr to `path` (truncated in place on
+/// open when over `max_size`).
 pub fn init_command_log(
     path: PathBuf,
     max_size: u64,
 ) {
-    *COMMAND_LOG_CONFIG.lock().unwrap() = Some((path, max_size));
+    let _ = COMMAND_STDERR.set(CommandStderr::Log { path, max_size });
 }
 
-/// Returns a cloned handle to the command log file, opened once per process
-/// in append mode (rotating when over `max_size`), or `None` when the log is
-/// not in use.
-pub fn command_log_file() -> Option<File> {
-    let file = COMMAND_LOG.get_or_init(|| {
-        let cfg = COMMAND_LOG_CONFIG.lock().unwrap();
-        let (path, max_size) = cfg.as_ref()?;
-        match open_log_file(path, true, *max_size) {
-            Ok(file) => Some(file),
-            Err(e) => {
-                log::error!("Failed to open command log {}: {e}", path.display());
-                None
+/// Configure spawned commands to inherit stderr (e.g. under `-v` / `-q`).
+pub fn init_command_stderr_inherit() {
+    let _ = COMMAND_STDERR.set(CommandStderr::Inherit);
+}
+
+/// Stderr sink for a spawned command: the command log file, inherited stderr
+/// when explicitly configured, or `None` when unconfigured or the log cannot be
+/// opened.
+pub fn command_log_stderr() -> Option<Stdio> {
+    match COMMAND_STDERR.get()? {
+        CommandStderr::Inherit => Some(Stdio::inherit()),
+        CommandStderr::Log { path, max_size } => {
+            match open_log_file(
+                path,
+                LogOpenMode::Append {
+                    max_size: *max_size,
+                },
+            ) {
+                Ok(file) => Some(Stdio::from(file)),
+                Err(e) => {
+                    log::error!("Failed to open command log {}: {e}", path.display());
+                    None
+                }
             }
         }
-    });
-    file.as_ref().and_then(|f| f.try_clone().ok())
-}
-
-/// Stderr sink for a spawned command: the command log, or `None` when the log
-/// is not in use.
-pub fn command_log_stderr() -> Option<Stdio> {
-    command_log_file().map(Stdio::from)
+    }
 }
 
 /// Forwards a child's stderr to this process's stderr in a background thread,

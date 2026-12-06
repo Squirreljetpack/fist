@@ -148,7 +148,7 @@ pub struct QueueConfig {
 }
 
 /// Default byte limit before append-mode log files are rotated on open (64 KiB).
-pub const DEFAULT_MAX_LOG_SIZE: u64 = 64 * 1024;
+pub(crate) const DEFAULT_MAX_LOG_SIZE: u64 = 64 * 1024;
 
 /// Miscellaneous and Tool specific options.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -159,7 +159,8 @@ pub struct MiscConfig {
     /// Overwrite or append tool logs on application start.
     pub tools_append_mode_logging: bool,
     /// Maximum size in bytes for append-mode log files before starting fresh on
-    /// open. `0` disables the limit.
+    /// open. `0` disables the limit. The spawned-command log is always
+    /// appended, so this applies to it too.
     pub max_log_size: u64,
     /// Pass the spawning command to this instead of invoking it directly.
     pub spawn_with: Vec<String>,
