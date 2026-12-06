@@ -1,3 +1,17 @@
+## [0.0.11] - 2026-12-06
+
+### 🚀 Features
+
+- *(container)* Bundle `GETTING_STARTED.md` and starter actions in the image
+
+### 🐛 Bug Fixes
+
+- *(lessfilter)* Detect text with the pager's `is_text_file`, and match PDF after `!type:text`
+
+### 🚜 Refactoring
+
+- *(fd)* Resolve `fdfind` and `fd` through `has_any`
+
 ## [0.0.10] - 2026-12-06
 
 ### 🚀 Features
