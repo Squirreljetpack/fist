@@ -96,7 +96,6 @@ trash = "5.2.5"
 
 # lessfilter
 anymap = "0.12"
-charset-normalizer-rs = { version = "1.1.0" }
 file-format = { workspace = true, optional = true }
 gix = { version = "0.90", default-features = false, features = ["status", "sha1"], optional = true }
 infer = { version = "0.22.0", optional = true }

@@ -58,26 +58,39 @@ impl Myme {
     }
 }
 
-pub fn detect_encoding(path: &Path) -> Option<String> {
-    let file = File::open(path).ok()?;
+/// Whether `path` is displayable plain text: UTF-16/UTF-32 BOM, or valid UTF-8
+/// without NUL bytes.
+///
+/// Keep this aligned with what `bat` (`content_inspector`) and the pager accept
+/// as text — accepting legacy 8-bit encodings causes binary files without NUL
+/// bytes (e.g. uncompressed PDFs) to match `type:text` and fall through to
+/// `bat`, which then rejects them as binary.
+pub fn is_text_file(path: &Path) -> bool {
+    let Ok(file) = File::open(path) else {
+        return false;
+    };
 
-    // Read at most 64 KB
     let mut buf = Vec::new();
-    file.take(64 * 1024).read_to_end(&mut buf).ok()?;
+    if file.take(64 * 1024).read_to_end(&mut buf).is_err() {
+        return false;
+    }
 
-    let result = charset_normalizer_rs::from_bytes(&buf, None).ok()?;
-    let best = result.get_best()?;
+    // UTF-32 and UTF-16 BOMs legitimately contain NUL bytes.
+    if buf.starts_with(b"\xFF\xFE\x00\x00")
+        || buf.starts_with(b"\x00\x00\xFE\xFF")
+        || buf.starts_with(b"\xFF\xFE")
+        || buf.starts_with(b"\xFE\xFF")
+    {
+        return true;
+    }
 
-    let enc = best.encoding().to_ascii_lowercase();
+    if buf.contains(&0) {
+        return false;
+    }
 
-    Some(enc)
-}
-
-pub fn is_native(enc: &str) -> bool {
-    enc.contains("utf-8")
-        || enc.contains("unicode")
-        || enc.contains("ascii")
-        || enc.contains("iso-8859")
-        || enc.contains("windows-125")
-        || enc.contains("mac")
+    match std::str::from_utf8(&buf) {
+        Ok(_) => true,
+        // Allow an incomplete multi-byte sequence cut off at the 64 KB cap.
+        Err(e) => e.error_len().is_none(),
+    }
 }

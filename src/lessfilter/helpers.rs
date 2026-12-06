@@ -19,7 +19,7 @@ pub use super::application_helper::application_has_icon;
 use super::env::line_column;
 use crate::cli::paths::current_exe;
 use crate::lessfilter::action::CommandStrategy;
-use crate::lessfilter::mime_helpers::{detect_encoding, is_native};
+use crate::lessfilter::mime_helpers::is_text_file;
 use crate::pager;
 
 pub fn show_header(path: &Path) {
@@ -42,10 +42,7 @@ pub fn show_simple_metadata(
             // custom extra info
             let _path = path.to_path_buf();
 
-            let join = detect_encoding(path)
-                .as_deref()
-                .is_some_and(is_native)
-                .then_some(std::thread::spawn(move || count_file(_path)));
+            let join = is_text_file(path).then_some(std::thread::spawn(move || count_file(_path)));
 
             let ret = cmd
                 .arg("-bL")

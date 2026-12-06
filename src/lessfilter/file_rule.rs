@@ -11,7 +11,7 @@ use crate::{
     git::WorktreePath,
     lessfilter::{
         Categories, InferMode, LessfilterSettings, MimeString,
-        mime_helpers::{Myme, detect_encoding, is_native},
+        mime_helpers::{Myme, is_text_file},
         rule_matcher::{DefaultScore, Score, Test},
     },
 };
@@ -182,10 +182,7 @@ impl<'a> FileData<'a> {
 
     fn is_text(&self) -> bool {
         *self.is_text.get_or_init(|| {
-            self.mime().kind.as_ref().is_some_and(|x| x.is_text())
-                || detect_encoding(&self.path)
-                    .as_deref()
-                    .is_some_and(is_native)
+            self.mime().kind.as_ref().is_some_and(|x| x.is_text()) || is_text_file(&self.path)
         })
     }
 
