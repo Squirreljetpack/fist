@@ -223,9 +223,26 @@ fn color_mount_markers(doc: &str) -> String {
     out
 }
 
+/// Collapse actions that share a description into one entry: the names in
+/// menu order, and the description they share.
+fn group_by_help(actions: Vec<(String, String)>) -> Vec<(Vec<String>, String)> {
+    let mut groups: Vec<(Vec<String>, String)> = Vec::new();
+    for (name, help) in actions {
+        match groups
+            .iter_mut()
+            .find(|(_, shared)| shared.trim() == help.trim())
+        {
+            Some((names, _)) => names.push(name),
+            None => groups.push((vec![name], help)),
+        }
+    }
+    groups
+}
+
 /// Append the visible custom menu actions' guidance to the authored menu
-/// document. Each entry is an action name followed by its indented help and a
-/// blank line.
+/// document. Each entry is an action name (or the comma-separated names of the
+/// actions sharing a description) followed by its indented help and a blank
+/// line.
 fn append_menu_action_help(
     mut doc: String,
     actions: Vec<(String, String)>,
@@ -239,8 +256,8 @@ fn append_menu_action_help(
     if !doc.ends_with("\n\n") {
         doc.push('\n');
     }
-    for (name, help) in actions {
-        doc.push_str(&name);
+    for (names, help) in group_by_help(actions) {
+        doc.push_str(&names.join(", "));
         doc.push('\n');
         for line in help.lines() {
             doc.push_str("  ");
@@ -297,9 +314,6 @@ fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
          prompt then shows that directory and actions apply to it instead of \
          the highlighted item.",
     );
-    if !lock.is_empty() {
-        out.push_str(&format!(" Toggle the prompt lock with {lock}."));
-    }
 
     out.push_str("\n\n");
     out.push_str(&format!(
@@ -308,6 +322,11 @@ fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
          bound to BackwardChar / ForwardChar (move within the query). The two \
          pairs are easy to confuse."
     ));
+    if !lock.is_empty() {
+        out.push_str(&format!(
+            " Locking the prompt ({lock}) prevents the keys from moving between directories."
+        ));
+    }
     out
 }
 

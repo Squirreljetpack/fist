@@ -77,10 +77,10 @@ docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 
 ```sh
 # sandbox with your current directory mounted with write permissions
-docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/squirreljetpack/fist:latest /work
+docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "${PWD}:/work" ghcr.io/squirreljetpack/fist:latest /work
 ```
 
-[^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`.
+[^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`. If without docker on macos, `brew install container && container system start && container run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest`. On Windows, use Docker Desktop and drop `--user`.
 
 ##### Homebrew
 
