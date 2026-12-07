@@ -29,7 +29,7 @@ use std::{
 #[cfg(target_os = "linux")]
 use cba::broc::has;
 #[cfg(target_os = "linux")]
-use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
+use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 
 use super::MountError;
 #[cfg(target_os = "linux")]
@@ -153,8 +153,8 @@ pub fn mount(source: &Path) -> Result<Vec<PathBuf>, MountError> {
     block_on(async move {
         let conn = system_connection().await?;
         let mut options = auth_options();
-        options.insert("read-only", Value::from(true));
-        let fd = zbus::zvariant::Fd::from(&file);
+        options.insert("read-only", Variant::from(true));
+        let fd = zbus::Fd::from(&file);
         let loop_path: OwnedObjectPath = call_udisks(
             &conn,
             UDISKS_MANAGER,
@@ -387,8 +387,8 @@ pub fn unmount_remote(
 }
 
 #[cfg(target_os = "linux")]
-fn auth_options<'a>() -> HashMap<&'a str, Value<'a>> {
-    HashMap::from([("auth.no_user_interaction", Value::from(false))])
+fn auth_options<'a>() -> HashMap<&'a str, Variant<'a>> {
+    HashMap::from([("auth.no_user_interaction", Variant::from(false))])
 }
 
 #[cfg(target_os = "linux")]
@@ -458,7 +458,7 @@ async fn unmount_object(
 ) -> Result<(), MountError> {
     let mut options = auth_options();
     if force {
-        options.insert("force", Value::from(true));
+        options.insert("force", Variant::from(true));
     }
     call_udisks_void(
         conn,
@@ -543,7 +543,7 @@ fn iface_props<'a>(
     objects: &'a zbus::fdo::ManagedObjects,
     path: &OwnedObjectPath,
     iface_name: &str,
-) -> Option<&'a HashMap<String, OwnedValue>> {
+) -> Option<&'a HashMap<String, OwnedVariant>> {
     let ifaces = objects.get(path)?;
     ifaces
         .iter()
@@ -553,7 +553,7 @@ fn iface_props<'a>(
 
 #[cfg(target_os = "linux")]
 fn prop_c_path(
-    props: &HashMap<String, OwnedValue>,
+    props: &HashMap<String, OwnedVariant>,
     key: &str,
 ) -> Option<PathBuf> {
     let val = props.get(key)?;
@@ -563,7 +563,7 @@ fn prop_c_path(
 
 #[cfg(target_os = "linux")]
 fn prop_c_paths(
-    props: &HashMap<String, OwnedValue>,
+    props: &HashMap<String, OwnedVariant>,
     key: &str,
 ) -> Vec<PathBuf> {
     let Some(val) = props.get(key) else {
@@ -581,7 +581,7 @@ fn prop_c_paths(
 
 #[cfg(target_os = "linux")]
 fn prop_object_path(
-    props: &HashMap<String, OwnedValue>,
+    props: &HashMap<String, OwnedVariant>,
     key: &str,
 ) -> Option<OwnedObjectPath> {
     let val = props.get(key)?;
@@ -590,7 +590,7 @@ fn prop_object_path(
 
 #[cfg(target_os = "linux")]
 fn prop_object_paths(
-    props: &HashMap<String, OwnedValue>,
+    props: &HashMap<String, OwnedVariant>,
     key: &str,
 ) -> Vec<OwnedObjectPath> {
     let Some(val) = props.get(key) else {

@@ -11,8 +11,8 @@ description = "Data structure for computing file size trees"
 
 [dependencies]
 crossbeam-channel = "0.5"
-dashmap = "6.2"
-rayon = "1.8"
+dashmap = "6"
+rayon = "1"
 
 [dev-dependencies]
-tempfile = "3.8"
+tempfile = "3"
