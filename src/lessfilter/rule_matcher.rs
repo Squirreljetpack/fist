@@ -44,7 +44,6 @@ impl Score {
         format_rule_part(self, r)
     }
 
-    // todo: lowpri: should we have invert field on score or filerule
     fn modify(
         &self,
         score: u8,

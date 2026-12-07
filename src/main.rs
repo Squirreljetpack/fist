@@ -11,7 +11,7 @@ use fist::{
     cli::{
         Cli, DEFAULT_VERBOSITY, SubCmd, ToolsCmd,
         handlers::handle_subcommand,
-        paths::{BINARY_FULL, actions_path, lessfilter_cfg_path, mounts_path},
+        paths::{BINARY_FULL, actions_path, lessfilter_cfg_path, mounts_path, pager_cfg_path},
     },
     config::Config,
     errors::CliError,
@@ -217,6 +217,7 @@ fn dump_config(
 
         init_config!(&opts.config, "../assets/config/config.toml");
         init_config!(&opts.mm_config, "../assets/config/mm.toml");
+        init_config!(&pager_cfg_path(), "../assets/config/pager.toml");
         #[cfg(windows)]
         init_config!(&lessfilter_cfg_path, "../assets/config/win.lessfilter.toml");
         #[cfg(not(windows))]

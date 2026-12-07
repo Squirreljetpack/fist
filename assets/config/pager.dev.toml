@@ -1,0 +1,15 @@
+# Dev pager configuration (debug builds). See pager.toml for the full schema.
+
+line_numbers = false
+
+follow = false
+
+# prompt = "alt-h for help, q to quit"
+
+wrap = true
+
+mouse_horizontal_scroll = true
+
+smart_case = true
+
+copy_on_select = false

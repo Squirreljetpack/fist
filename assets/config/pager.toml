@@ -1,0 +1,24 @@
+# Pager configuration. Reference: https://squirreljetpack.github.io/fist-docs/pager
+
+# Show line numbers.
+line_numbers = false
+
+# Start in follow mode: auto-scroll as new output arrives.
+follow = false
+
+# Footer prompt text. Unset shows "alt-h for help, q to quit"; "" leaves the
+# footer row blank.
+# prompt = "alt-h for help, q to quit"
+
+# Wrap long lines. When false, long lines scroll horizontally.
+wrap = true
+
+# Enable horizontal mouse wheel scrolling.
+mouse_horizontal_scroll = true
+
+# Queries with no uppercase characters match case-insensitively; queries with
+# an uppercase character stay case-sensitive.
+smart_case = true
+
+# Copy the mouse selection on release instead of waiting for `y`.
+copy_on_select = false

@@ -127,6 +127,11 @@ expr_as_path_fn!(mm_cfg_path, config_dir().join("mm.dev.toml"));
 expr_as_path_fn!(mm_cfg_path, config_dir().join("mm.toml"));
 
 #[cfg(debug_assertions)]
+expr_as_path_fn!(pager_cfg_path, config_dir().join("pager.dev.toml"));
+#[cfg(not(debug_assertions))]
+expr_as_path_fn!(pager_cfg_path, config_dir().join("pager.toml"));
+
+#[cfg(debug_assertions)]
 expr_as_path_fn!(config_path, config_dir().join("dev.toml"));
 #[cfg(not(debug_assertions))]
 expr_as_path_fn!(config_path, config_dir().join("config.toml"));

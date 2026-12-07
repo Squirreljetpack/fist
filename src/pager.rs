@@ -16,33 +16,65 @@ use std::{
     time::Duration,
 };
 
+use crate::config::pager_cfg;
 use cba::broc::{ChildExt, TTY_HANDLE};
 use log::error;
 use minus::{LineNumbers, Pager, hooks::Hook, input::InputEvent};
 
-/// Footer prompt shown by the pager.
-const PROMPT: &str = "alt-h for help, q to quit";
+/// Prompt shown when `prompt` is unset.
+const DEFAULT_PROMPT: &str = "alt-h for help, q to quit";
 
-/// Apply the pager defaults: no line numbers, smart-case search, the footer
-/// prompt, and `y` to copy the selection to the clipboard.
+/// Hint shown while text is selected, when copying needs `y`.
+const SELECTION_HINT: &str = "y to copy, Esc to clear";
+
+/// Apply the pager config: line numbers, follow mode, line wrap, smart-case
+/// search, the footer prompt, and the copy binding.
 fn configure_pager(pager: &Pager) {
-    let _ = pager.set_line_numbers(LineNumbers::Disabled);
-    let _ = pager.set_smart_case(true);
-    let _ = pager.set_prompt(PROMPT);
+    let cfg = pager_cfg();
 
-    // Default bindings plus Alt-h help, Alt-w wrap toggle, horizontal mouse scroll, and `y` to copy.
+    let _ = pager.set_line_numbers(if cfg.line_numbers {
+        LineNumbers::Enabled
+    } else {
+        LineNumbers::Disabled
+    });
+    if cfg.follow {
+        let _ = pager.follow_output(true);
+    }
+    if !cfg.wrap {
+        let _ = pager.horizontal_scroll(true);
+    }
+    let _ = pager.set_prompt(cfg.prompt.clone().unwrap_or_else(|| DEFAULT_PROMPT.into()));
+    let _ = pager.set_smart_case(cfg.smart_case);
+
+    // Default bindings plus Alt-h help, Alt-w wrap toggle, horizontal mouse
+    // scroll, and copy-to-clipboard.
     let mut input_register = minus::input::HashedEventRegister::default();
     input_register.add_help_key(&[]);
     input_register.add_described_key_events(&["m-w"], "toggle line wrap", |_, ps| {
         InputEvent::HorizontalScroll(!ps.screen.line_wrapping())
     });
-    input_register.add_horizontal_mouse_scroll();
+    if cfg.mouse_horizontal_scroll {
+        input_register.add_horizontal_mouse_scroll();
+    }
     let toast_pager = pager.clone();
-    input_register.add_copy_key(&["y"], move |text| {
-        crate::clipboard::copy_from_pager(text.to_string());
-        let _ = toast_pager.send_toast("Copied!");
-    });
-    let _ = pager.set_selection_hint("y to copy, Esc to clear");
+    if cfg.copy_on_select {
+        input_register.add_mouse_events(&["left:up"], move |_, ps| {
+            if ps.selection.is_some()
+                && ps.selection != ps.selection_anchor
+                && let Some(text) = ps.extract_selection()
+            {
+                crate::clipboard::copy_from_pager(text);
+                let _ = toast_pager.send_toast("Copied!");
+            }
+            InputEvent::ClearSelection
+        });
+    } else {
+        input_register.add_copy_key(&["y"], move |text| {
+            crate::clipboard::copy_from_pager(text.to_string());
+            let _ = toast_pager.send_toast("Copied!");
+        });
+        let _ = pager.set_selection_hint(SELECTION_HINT);
+    }
     let _ = pager.set_input_classifier(Box::new(input_register));
 }
 

@@ -9,7 +9,7 @@ Sidebar grouping:
   `history-database`, `stash-panes`, `custom-pane`, `app`, `visibility`,
   `sorting` (plus `mount-pane` once complete)
 - Menu: `menu-actions`, `queue`, `lua`
-- Configuration: `configuration`, `mm.toml`, `lessfilter`
+- Configuration: `configuration`, `mm.toml`, `pager`, `lessfilter`
 - Mechanics: `shell-integration`, `command-line`, `tools`, `output-templates`
 
 Clip shorthand: each scene exists as `<name>.mp4` with a `<name>.png` poster under `docs/images/`; `splash` and `cwd-prompt` are poster-only.
@@ -48,6 +48,7 @@ Naming rule: `f:st` in prose wherever it is a word; fall back to `fist` only whe
 | ------------------- | ------------------------------------------------------------------------------------------ |
 | `config.toml`       | `src/config/mod.rs`, `panes.rs`, `styles.rs`, `ui.rs`, `src/db/zoxide.rs`                  |
 | `mm.toml`           | `src/run/mm_config.rs`, `assets/config/mm.toml`                                            |
+| pager               | `src/pager.rs`, `src/config/pager.rs`, `assets/config/pager.toml`                          |
 | actions             | `src/run/action.rs`, `src/run/binds.rs`, `src/run/pane.rs`, `src/run/reload.rs`            |
 | lessfilter          | `src/lessfilter/config.rs`, `assets/config/lessfilter.toml`                                |
 | lua                 | `src/lua/`, `assets/plugins/*.md`                                                          |

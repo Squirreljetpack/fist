@@ -19,9 +19,11 @@ fn cache_dir() -> PathBuf {
 }
 
 mod mounts;
+mod pager;
 mod styles;
 mod views;
 pub use mounts::*;
+pub use pager::*;
 pub use views::*;
 pub mod ui;
 use ui::StyleConfig;
@@ -398,6 +400,10 @@ mod tests {
     fn deserialize_configs() {
         let _: Config = toml::from_str(include_str!("../../assets/config/config.toml")).unwrap();
         let _: Config = toml::from_str(include_str!("../../assets/config/dev.toml")).unwrap();
+        let _: PagerConfig =
+            toml::from_str(include_str!("../../assets/config/pager.toml")).unwrap();
+        let _: PagerConfig =
+            toml::from_str(include_str!("../../assets/config/pager.dev.toml")).unwrap();
         let _: LessfilterConfig =
             toml::from_str(include_str!("../../assets/config/lessfilter.toml")).unwrap();
         let _: LessfilterConfig =
