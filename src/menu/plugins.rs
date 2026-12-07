@@ -6,6 +6,7 @@ mod tests {
     use crate::{
         abspath::AbsPath,
         lessfilter::{Categories, LessfilterSettings, file_rule::FileRule},
+        menu::load::ActionFile,
     };
 
     #[test]
@@ -48,6 +49,10 @@ mod tests {
     fn shipped_plugins_compile() {
         for (file, src) in [
             (
+                "clipboard",
+                include_str!("../../assets/actions/clipboard.toml"),
+            ),
+            (
                 "compress",
                 include_str!("../../assets/actions/compress.toml"),
             ),
@@ -65,8 +70,7 @@ mod tests {
             ("share", include_str!("../../assets/actions/share.toml")),
             ("test", include_str!("../../assets/actions/test.toml")),
         ] {
-            let actions: MenuActions =
-                toml::from_str(src).unwrap_or_else(|e| panic!("{file}: {e}"));
+            let actions: ActionFile = toml::from_str(src).unwrap_or_else(|e| panic!("{file}: {e}"));
             for (key, action) in actions.iter() {
                 crate::lua::check_compiles(&action.command)
                     .unwrap_or_else(|e| panic!("{file}: {key}: {e}"));
