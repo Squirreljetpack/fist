@@ -169,15 +169,15 @@ impl MenuAction {
         }
     }
 
-    /// Remove the alternatives that require a program that is not installed,
-    /// since they can never pass. Returns whether anything is left to show:
-    /// an action whose every alternative is gone is invisible for good.
+    /// Remove the alternatives whose host rules fail on this host, since they
+    /// can never pass. Returns whether anything is left to show: an action
+    /// whose every alternative is gone is invisible for good.
     fn retain_possible_alternatives(&mut self) -> bool {
         // no conditions at all means always visible
         if self.condition.is_empty() {
             return true;
         }
-        self.condition.retain(|condition| !condition.fails_has());
+        self.condition.retain(|condition| !condition.fails_here());
         !self.condition.is_empty()
     }
 

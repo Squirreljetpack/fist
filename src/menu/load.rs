@@ -80,8 +80,8 @@ impl MenuActions {
     /// `*.toml` in the actions folder and subfolders, merged with innermost
     /// subfolders resolved first, then sorted path order (numeric prefixes order them).
     /// The primary file's entries come first. A key defined twice by actions
-    /// that can both run on this host is an error; a definition whose `have:`
-    /// gates rule it out here yields the key to one that can run, so platform
+    /// that can both run on this host is an error; a definition whose host
+    /// rules rule it out here yields the key to one that can run, so platform
     /// variants may share a name. A missing primary file or folder yields the
     /// empty set.
     ///
@@ -90,7 +90,7 @@ impl MenuActions {
     /// hides the rest.
     ///
     /// With `filter`, actions that can never fire because every alternative
-    /// requires a program that is not installed are dropped; pass `false` to
+    /// fails a host rule are dropped; pass `false` to
     /// keep them so tooling can inspect them. Unfiltered sets still resolve
     /// duplicates: the definition that can run wins, and a later unusable one
     /// is ignored instead of shadowing it.
@@ -303,6 +303,11 @@ mod tests {
             prefix = \"\"\n\
             condition = { condition = [\"*\", \"have:no-such-program-fist\"] }\n\
             command = \"print('gated')\"\n\
+            \n\
+            [[dup]]\n\
+            prefix = \"\"\n\
+            condition = { condition = [\"*\", \"!env:PATH\"] }\n\
+            command = \"print('inverted')\"\n\
             \n\
             [[dup]]\n\
             prefix = \"\"\n\

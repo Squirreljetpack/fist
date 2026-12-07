@@ -320,7 +320,7 @@ Custom actions can be added in `actions.toml` and from files in `actions/`. They
 - **Conditions**: The various conditions which must be satisfied to show this action in the menu.
 - **Execution**: Parameters controlling how the action is executed.
 
-You can find a couple official actions [here](https://github.com/Squirreljetpack/fist/tree/main/assets/actions), providing contextual actions for compression and comparison (of files/folders). Just download them[^download-actions] into `<FIST_CONFIG_PATH>/actions` to enable them.
+You can find a couple official actions [here](https://github.com/Squirreljetpack/fist/tree/main/assets/actions), providing contextual actions for compression, comparison (of files/folders). Just download them[^download-actions] into `<FIST_CONFIG_PATH>/actions` to enable them.
 
 [^download-actions]: Fetching the whole bundle at once:
 

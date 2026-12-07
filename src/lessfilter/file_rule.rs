@@ -70,6 +70,13 @@ pub enum FileRuleKind {
     /// Score modifiers should not be set on this rule!
     Have(String), // The default score has the effect: have:x -> NotHave -> Min(0). !have:x -> has x -> Min(0).
 
+    /// Graphical session of the process: `session` (any), `session:wayland`
+    /// or `session:x11`.
+    Session(Session),
+    /// A variable of the process environment: `env:NAME` requires a non-empty
+    /// value, `env:NAME=value` an exact one.
+    Env(EnvRule),
+
     /// Check if the file matches a known [`FileType`]
     /// A few additional broad file types are supported:
     /// - Text
@@ -99,6 +106,55 @@ pub enum GitRule {
     Untracked,
     /// Ignored by git (`git:ignored`).
     Ignored,
+}
+
+/// The graphical session the process runs in, read from the environment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Session {
+    /// A graphical session of any kind: Wayland, X11, or the desktop of
+    /// macOS and Windows.
+    Any,
+    /// A Wayland compositor (`WAYLAND_DISPLAY`).
+    Wayland,
+    /// A plain X11 server (`DISPLAY` without a Wayland compositor).
+    X11,
+}
+
+impl Session {
+    fn active(self) -> bool {
+        match self {
+            Session::Wayland => env_nonempty("WAYLAND_DISPLAY"),
+            Session::X11 => !env_nonempty("WAYLAND_DISPLAY") && env_nonempty("DISPLAY"),
+            // macOS and Windows desktops are always reachable; XWayland alone
+            // does not make a Wayland session an X11 one.
+            Session::Any => {
+                cfg!(any(target_os = "macos", target_os = "windows"))
+                    || Self::Wayland.active()
+                    || Self::X11.active()
+            }
+        }
+    }
+}
+
+/// An environment variable predicate, see [`FileRuleKind::Env`].
+#[derive(Debug, Clone)]
+pub struct EnvRule {
+    pub name: String,
+    /// Required value; `None` accepts any non-empty one.
+    pub value: Option<String>,
+}
+
+impl EnvRule {
+    fn passes(&self) -> bool {
+        match &self.value {
+            None => env_nonempty(&self.name),
+            Some(required) => std::env::var(&self.name).is_ok_and(|v| v == *required),
+        }
+    }
+}
+
+fn env_nonempty(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| !value.is_empty())
 }
 
 /// Overloads FileType to add a Text variant, which is matched on all native text (utf-8/utf-16).
@@ -256,6 +312,10 @@ impl Test<Path> for FileRule {
 
             FileRuleKind::Have(cmd) => has(cmd),
 
+            FileRuleKind::Session(session) => session.active(),
+
+            FileRuleKind::Env(env) => env.passes(),
+
             FileRuleKind::Any => true,
 
             FileRuleKind::Git(git_rule) => match git_rule {
@@ -285,11 +345,34 @@ impl DefaultScore for FileRule {
             FileRuleKind::Mime(_) => Score::Max(20),
             FileRuleKind::Cat(_) => Score::Max(20),
             FileRuleKind::Have(_) => Score::Req,
+            FileRuleKind::Session(_) => Score::Req,
+            FileRuleKind::Env(_) => Score::Req,
             FileRuleKind::FileType(_) => Score::Req,
             FileRuleKind::Application => Score::Max(60),
             FileRuleKind::Any => Score::Max(0),
             FileRuleKind::Git(_) => Score::Req,
         }
+    }
+}
+
+impl FileRule {
+    /// Whether the rule is decided by the host rather than the path and fails
+    /// there, so no target can ever pass it in this process.
+    pub(crate) fn fails_here(&self) -> bool {
+        self.kind.host_verdict().is_some_and(|ok| ok == self.invert)
+    }
+}
+
+impl FileRuleKind {
+    /// The verdict of a rule that depends on the host, independent of the
+    /// path; `None` for path rules.
+    fn host_verdict(&self) -> Option<bool> {
+        Some(match self {
+            FileRuleKind::Have(cmd) => has(cmd),
+            FileRuleKind::Session(session) => session.active(),
+            FileRuleKind::Env(env) => env.passes(),
+            _ => return None,
+        })
     }
 }
 
@@ -336,6 +419,12 @@ pub enum ParseFileRuleError {
     #[error("invalid git rule specifier: {0}")]
     InvalidGitRule(String),
 
+    #[error("invalid session specifier: {0}")]
+    InvalidSession(String),
+
+    #[error("an env rule needs a variable name")]
+    InvalidEnv,
+
     #[error(transparent)]
     InvalidGlob(#[from] globset::Error),
 }
@@ -362,6 +451,9 @@ impl FromStr for FileRule {
             } else if s.eq_ignore_ascii_case("application") || s.eq_ignore_ascii_case("app") {
                 let kind = FileRuleKind::Application;
                 Ok(FileRule { kind, invert })
+            } else if s.eq_ignore_ascii_case("session") {
+                let kind = FileRuleKind::Session(Session::Any);
+                Ok(FileRule { kind, invert })
             } else if let Ok(mime) = s.parse() {
                 let kind = FileRuleKind::Mime(mime);
                 Ok(FileRule { kind, invert })
@@ -384,6 +476,34 @@ impl FromStr for FileRule {
             "have" => {
                 return Ok(FileRule {
                     kind: FileRuleKind::Have(rest.to_string()),
+                    invert,
+                });
+            }
+            "session" => {
+                let session = match rest {
+                    "any" => Session::Any,
+                    "wayland" => Session::Wayland,
+                    "x11" => Session::X11,
+                    _ => return Err(ParseFileRuleError::InvalidSession(rest.to_string())),
+                };
+                return Ok(FileRule {
+                    kind: FileRuleKind::Session(session),
+                    invert,
+                });
+            }
+            "env" => {
+                let (name, value) = match rest.split_once('=') {
+                    Some((name, value)) => (name, Some(value.to_string())),
+                    None => (rest, None),
+                };
+                if name.is_empty() {
+                    return Err(ParseFileRuleError::InvalidEnv);
+                }
+                return Ok(FileRule {
+                    kind: FileRuleKind::Env(EnvRule {
+                        name: name.to_string(),
+                        value,
+                    }),
                     invert,
                 });
             }
@@ -438,6 +558,14 @@ impl std::fmt::Display for FileRule {
             FileRuleKind::Mime(m) => write!(f, "{invert}mime:{m}"),
             FileRuleKind::Cat(c) => write!(f, "{invert}cat:{c}"),
             FileRuleKind::Have(h) => write!(f, "{invert}have:{h}"),
+            FileRuleKind::Session(Session::Any) => write!(f, "{invert}session"),
+            FileRuleKind::Session(Session::Wayland) => write!(f, "{invert}session:wayland"),
+            FileRuleKind::Session(Session::X11) => write!(f, "{invert}session:x11"),
+            FileRuleKind::Env(EnvRule { name, value: None }) => write!(f, "{invert}env:{name}"),
+            FileRuleKind::Env(EnvRule {
+                name,
+                value: Some(value),
+            }) => write!(f, "{invert}env:{name}={value}"),
             FileRuleKind::FileType(ft) => write!(f, "{invert}type:{ft}"),
             FileRuleKind::Application => write!(f, "{invert}application"),
             FileRuleKind::Any => write!(f, "{invert}*"),
@@ -525,6 +653,9 @@ mod tests {
             "bogus:x",
             "type:",
             "not-a-rule",
+            "session:bogus",
+            "env:",
+            "env:=value",
         ] {
             assert!(s.parse::<FileRule>().is_err(), "{s} should be rejected");
         }
@@ -634,6 +765,29 @@ mod tests {
         let data = file_data(&txt, &categories);
         assert!(!rule("mime:image/*").passes(&txt, &data));
         assert!(rule("mime:text/*").passes(&txt, &data));
+    }
+
+    #[test]
+    fn env_rule_matches_the_environment_and_roundtrips() {
+        let dir = tempdir().unwrap();
+        let categories = Categories::default();
+        let path = dir.path();
+        let data = file_data(path, &categories);
+
+        // `PATH` is always set, and its value is not the literal below
+        assert!(rule("env:PATH").passes(path, &data));
+        assert!(!rule("!env:PATH").passes(path, &data));
+        assert!(!rule("env:PATH=/fist/no-such-path").passes(path, &data));
+        assert!(!rule("env:FIST_DEFINITELY_UNSET_XYZ").passes(path, &data));
+
+        for s in [
+            "env:PATH",
+            "env:NAME=some=value",
+            "session",
+            "session:wayland",
+        ] {
+            assert_eq!(rule(s).to_string(), s);
+        }
     }
 
     #[test]

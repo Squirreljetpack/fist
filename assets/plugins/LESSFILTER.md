@@ -98,7 +98,7 @@ An entry may carry an execution policy instead of a bare action list:
 | `!{rule}` | invert the test                     |
 | `\{rule}` | treat modifier characters literally |
 
-Default scores: `application` Max(60), `glob` Max(50), `child` Max(50), `ext` Max(30), `mime` Max(20), `cat` Max(20), `*` Max(0); `have`, `filetype`, `git` are Req.
+Default scores: `application` Max(60), `glob` Max(50), `child` Max(50), `ext` Max(30), `mime` Max(20), `cat` Max(20), `*` Max(0); `have`, `session`, `env`, `filetype`, `git` are Req.
 
 Because `default` rules are appended **after** the preset's own rules, a plain `ext:` match in `default` (Max 30) beats a plain `mime:` override in a preset (Max 20). Use explicit prefixes (`40|mime:image/*`, `>50|...`) when combining.
 
@@ -112,6 +112,8 @@ Because `default` rules are appended **after** the preset's own rules, a plain `
 | `mime:{m}`, `{m}`    | MIME type (`text/plain`, `image/*`, `*/*`)                                               |
 | `cat:{name}`         | Built-in or configured category                                                          |
 | `have:{cmd}`         | Executable exists on PATH (a requirement, not a score)                                   |
+| `session`            | A graphical session is attached; `session:wayland` / `session:x11` narrow it             |
+| `env:{var}`          | Variable is set and non-empty; `env:{var}={value}` requires that exact value             |
 | `filetype:{t}`       | file, directory, symlink, blockdevice, chardevice, executable, empty, socket, pipe, text |
 | `git`                | Path inside a git work tree                                                              |
 | `application`, `app` | Platform application bundle/launcher/executable                                          |

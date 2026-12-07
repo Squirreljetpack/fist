@@ -8,7 +8,7 @@ use crate::{
     abspath::AbsPath,
     lessfilter::{
         Categories, LessfilterSettings,
-        file_rule::{FileData, FileRule, FileRuleKind},
+        file_rule::{FileData, FileRule},
         rule_matcher::Test,
     },
 };
@@ -105,10 +105,10 @@ impl RuleSet {
         self.0.iter().all(rule_passes)
     }
 
-    /// Whether one of the rules requires a program that is not installed, so
+    /// Whether a rule of the set is decided by the host and fails there, so
     /// the set can never pass.
-    fn fails_has(&self) -> bool {
-        self.0.iter().any(rule_fails_has)
+    fn fails_here(&self) -> bool {
+        self.0.iter().any(FileRule::fails_here)
     }
 }
 
@@ -139,11 +139,6 @@ impl serde::Serialize for RuleSet {
     }
 }
 
-/// Whether a single rule requires a program that is not on `PATH`.
-fn rule_fails_has(rule: &FileRule) -> bool {
-    !rule.invert && matches!(&rule.kind, FileRuleKind::Have(program) if !cba::broc::has(program))
-}
-
 /// A criterion evaluated against the picker state at menu open.
 /// The action is visible iff at least one of the conditions is satisfied;
 /// none of them = always visible.
@@ -158,14 +153,14 @@ pub enum MenuCondition {
 }
 
 impl MenuCondition {
-    /// Whether the condition can never pass because it requires a program that
-    /// is not installed.
-    pub(super) fn fails_has(&self) -> bool {
+    /// Whether the condition is decided by the host and fails there, so no
+    /// target can ever satisfy it.
+    pub(super) fn fails_here(&self) -> bool {
         match self {
             // every position must pass, so one bad position kills the seq
-            MenuCondition::Seq(sets) => sets.iter().any(RuleSet::fails_has),
+            MenuCondition::Seq(sets) => sets.iter().any(RuleSet::fails_here),
             // the rules of one repeat are all required at once
-            MenuCondition::Repeat(repeat) => repeat.condition.fails_has(),
+            MenuCondition::Repeat(repeat) => repeat.condition.fails_here(),
         }
     }
 }

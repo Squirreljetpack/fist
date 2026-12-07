@@ -27,11 +27,13 @@
 #                                rule must match every target.
 
 # Rule syntax: ext:rs, glob:*.rs, child:src, mime:image/*, type:f/type:d
-# have:program, cat:name, application, git... see lessfilter.toml.
+# have:program, session[:wayland|:x11], env:VAR[=value], cat:name,
+# application, git... see lessfilter.toml.
 # A condition is a single object or a positional array. Alternative
 # conditions are written { any = [ <condition>, ... ] }: the action is
-# visible when any of them passes. Alternatives that need a missing program
-# are removed while loading, and an action left with none is dropped.
+# visible when any of them passes. Alternatives whose host rules can never
+# hold (`have:`, `session:`, `env:`, or their negation) are removed while
+# loading, and an action left with none is dropped.
 # `condition` inside a scoped table defaults to `*` (any target), and may be
 # an array: every rule in the set must pass.
 

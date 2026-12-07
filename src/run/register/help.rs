@@ -331,16 +331,11 @@ fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
 }
 
 fn search_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
-    let toggle = bind_keys(&FsAction::Search.into(), binds);
-    let toggle = if toggle.is_empty() {
-        "The Search binding".to_string()
-    } else {
-        toggle
-    };
+    let toggle = keys_or_unbound(FsAction::Search.into(), binds);
+
     format!(
         "{toggle} toggles between searching for a new pattern and filtering \
-         the matches already found. Filtering narrows the existing results \
-         without rerunning rg."
+         the (filenames of the) matches already found."
     )
 }
 

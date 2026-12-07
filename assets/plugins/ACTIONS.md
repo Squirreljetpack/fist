@@ -26,7 +26,7 @@ If the request is ambiguous, clarify which targets the action should operate on 
 
 - `actions.toml` next to `config.toml` (default: `~/.config/fist/actions.toml`) is the primary file.
 - Every `*.toml` in the `actions/` folder next to it is merged recursively: innermost subfolders first, then sorted path order, so numeric prefixes order them.
-- Duplicate keys across files are an error. The primary file's entries come first.
+- A name is declared once per file, or as an array of tables (`[[name]]` repeated) when the definitions are alternatives. During loading a definition whose host rules rule it out here yields the name to one that can run, which is how platform-specific scripts share a key; two definitions that can both run under one name are an error. The primary file's entries come first.
 
 The action key has two roles:
 
@@ -101,7 +101,21 @@ An action is visible iff **at least one** alternative passes; an empty list mean
 condition = { any = ["type:f", { selected = "cwd", condition = "git" }] }
 ```
 
-Alternatives that can never pass because they need a missing program (e.g. `have:qpdf`) are removed while loading; an action whose alternatives are all removed never reaches the menu. Leave `condition` out for an unconditional row — a written list always keeps at least one alternative.
+Alternatives whose host rules (`have:`, `session`, `env:`, or their `!` negations) fail on this host are removed while loading. An action whose alternatives are all removed never reaches the menu. Leave `condition` out for an unconditional row — a written list always keeps at least one alternative.
+
+Repeating the table instead of writing `any` declares alternatives for one **name**, which is how a single `clipboard.toml` ships one `clipboard: dump` row for every platform:
+
+```toml
+[[dump]]
+condition = { selected = "cwd", condition = "have:osascript" }
+command = "…"
+
+[[dump]]
+condition = { any = [{ selected = "cwd", condition = "session:wayland" }, { selected = "cwd", condition = "session:x11" }] }
+command = "…"
+```
+
+Load resolves the copies like the same definitions split across files: at most one viable copy claims the name on this host, and two that can both run under one name are a config error.
 
 ### Rule sets
 
@@ -150,6 +164,9 @@ Same matcher as lessfilter rules:
 | `mime:image/*`              | MIME type, wildcard type/subtype allowed                                          |
 | `type:f` `d` `l` `x` `text` | File / dir / symlink / executable / text file                                     |
 | `have:program`              | Program exists on PATH (use to gate tool dependencies)                            |
+| `session`                   | A graphical session is attached                                                   |
+| `session:wayland` / `:x11`  | That session kind; `x11` excludes XWayland under Wayland                          |
+| `env:VAR` / `env:VAR=value` | Variable is set and non-empty / equals `value`                                    |
 | `cat:name`                  | Built-in or configured file category                                              |
 | `application`               | Platform app bundle / launcher / executable                                       |
 | `git`                       | Path inside a git work tree                                                       |

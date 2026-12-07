@@ -32,7 +32,6 @@
 
 # ------------------------------------------------------------ #
 
-# extract_mode = { preview = "Markdown", display = "Text", extended = "Markdown" }
 extract_mode = { extended = "Markdown" }
 
 [rules]

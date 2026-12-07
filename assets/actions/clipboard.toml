@@ -1,0 +1,311 @@
+# Clipboard menu actions: dump the system clipboard into the nav directory, and
+# open the clipboard history when supported viewers (mmcc) are installed.
+
+[[dump]]
+condition = { selected = "cwd", condition = "have:osascript" }
+help = "Save the clipboard image or text into the current directory"
+command = """
+-- Read the pasteboard through AppleScript, which is the only stock CLI that
+-- can see non-text flavours; `pbpaste` would ignore images entirely.
+local dir = paths[1]
+local png = path.unique(path.join(dir, "image.png"))
+local tiff = path.unique(path.join(dir, "image.tiff"))
+local txt = path.unique(path.join(dir, "text.txt"))
+
+local script = [[
+on run argv
+	set pngPath to item 1 of argv
+	set tiffPath to item 2 of argv
+	set textPath to item 3 of argv
+	set hasFile to false
+	set hasPNG to false
+	set hasTIFF to false
+	set hasText to false
+	repeat with i in (clipboard info)
+		set c to item 1 of i
+		if c is «class furl» then set hasFile to true
+		if c is «class PNGf» then set hasPNG to true
+		if c is «class TIFF» then set hasTIFF to true
+		if c is «class utf8» then set hasText to true
+	end repeat
+
+	if hasFile then
+		set a to the clipboard as «class furl»
+		return "file:" & (POSIX path of a)
+	end if
+	if hasPNG then
+		writeData(the clipboard as «class PNGf», pngPath)
+		return "png"
+	end if
+	if hasTIFF then
+		writeData(the clipboard as «class TIFF», tiffPath)
+		return "tiff"
+	end if
+	if hasText then
+		set t to the clipboard as text
+		if t is not "" then
+			writeText(t, textPath)
+			return "text"
+		end if
+	end if
+	return "none"
+end run
+
+on writeData(d, p)
+	set f to open for access (POSIX file p) with write permission
+	set eof of f to 0
+	write d to f
+	close access f
+end writeData
+
+on writeText(t, p)
+	set f to open for access (POSIX file p) with write permission
+	set eof of f to 0
+	write t to f as «class utf8»
+	close access f
+end writeText
+]]
+
+local res = proc.run("osascript", { "-e", script, png, tiff, txt })
+local kind = res.ok and res.stdout:gsub("%s+$", "") or ""
+
+local function dumped(p)
+  toast_push("success", "Dumped", path.base(p))
+end
+
+if kind == "png" then
+  dumped(png)
+elseif kind == "tiff" then
+  dumped(tiff)
+elseif kind == "text" then
+  -- AppleScript normalizes newlines to carriage returns on write.
+  local text = fs.read(txt):gsub("\\r\\n", "\\n"):gsub("\\r", "\\n")
+  if fs.write(txt, text) then dumped(txt) else toast("error", "Dump", "write failed: " .. txt) end
+elseif kind:match("^file:") then
+  local src = kind:sub(6)
+  if path.is_file(src) and path.mime(src):match("^image/") then
+    local dest = path.unique(path.join(dir, path.base(src)))
+    if fs.copy(src, dest) then dumped(dest) else toast("error", "Dump", "copy failed: " .. dest) end
+  else
+    toast("warning", "Dump", "clipboard file is not an image")
+  end
+elseif res.ok then
+  toast("warning", "Dump", "nothing to dump")
+else
+  toast("error", "Dump", res.stderr)
+end
+"""
+
+[[dump]]
+# The session, not the installed tools, decides whether this one is live: a
+# headless box can carry xclip on PATH, and a Wayland session may have all
+# three. Which reader to run is picked below, wl-paste first.
+condition = { any = [{ selected = "cwd", condition = "session:wayland" }, { selected = "cwd", condition = "session:x11" }] }
+help = "Save the clipboard files, image, or text into the current directory"
+command = """
+local dir = paths[1]
+
+-- Every reader answers the same three questions with its own flags. A reader
+-- that cannot answer one leaves it out: xsel neither lists flavours nor saves
+-- bytes, so it can only dump text.
+local readers = {
+  ["wl-paste"] = {
+    list = { "--list-types" },
+    read = function(flavour)
+      return flavour and { "--type", flavour } or { "--no-newline" }
+    end,
+    save = "wl-paste --type %s",
+  },
+  xclip = {
+    list = { "-selection", "clipboard", "-t", "TARGETS", "-o" },
+    read = function(flavour)
+      return flavour
+        and { "-selection", "clipboard", "-t", flavour, "-o" }
+        or { "-selection", "clipboard", "-o" }
+    end,
+    save = "xclip -selection clipboard -t %s -o",
+  },
+  xsel = {
+    read = function() return { "--clipboard", "--output" } end,
+  },
+}
+
+-- wl-paste is the only reader that speaks wl-clipboard, so it goes first under
+-- Wayland; xclip and xsel still work there through XWayland.
+local wayland = os.getenv("WAYLAND_DISPLAY")
+local candidates = wayland and wayland ~= ""
+  and { "wl-paste", "xclip", "xsel" }
+  or { "xclip", "xsel" }
+local tool, reader
+for _, name in ipairs(candidates) do
+  if proc.has(name) then
+    tool, reader = name, readers[name]
+    break
+  end
+end
+if not reader then error("no clipboard tool: install wl-clipboard, xclip, or xsel") end
+
+-- the flavours the selection offers, empty for a reader that cannot list them
+local offered = {}
+if reader.list then
+  for flavour in proc.run(tool, reader.list).stdout:gmatch("%S+") do
+    offered[#offered + 1] = flavour
+  end
+end
+
+-- the first offered flavour matching `pattern`
+local function find(pattern)
+  for _, flavour in ipairs(offered) do
+    if flavour:match(pattern) then return flavour end
+  end
+end
+
+-- stdout of one flavour, nil when the selection cannot serve it. Text only:
+-- proc.run decodes stdout as UTF-8, which corrupts any image payload.
+local function read(flavour)
+  local res = proc.run(tool, reader.read(flavour))
+  return res.ok and res.stdout or nil
+end
+
+-- save one binary flavour: the shell redirect keeps the bytes out of lua
+local function save(flavour, dest)
+  if not reader.save then return false end
+  return os.execute(reader.save:format(util.shq(flavour)) .. " > " .. util.shq(dest)) == true
+end
+
+local function unique(name) return path.unique(path.join(dir, name)) end
+local function dumped(p) toast_push("success", "Dumped", path.base(p)) end
+
+-- a file selection pastes as `file://` URIs, and only images can be dumped
+local function copy_files(payload)
+  local copied = 0
+  for line in payload:gmatch("[^\\r\\n]+") do
+    local src = line:match("^file://(.*)$")
+    if src then
+      src = src:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
+      if path.is_file(src) and path.mime(src):match("^image/") then
+        local dest = unique(path.base(src))
+        if fs.copy(src, dest) then
+          dumped(dest)
+          copied = copied + 1
+        end
+      end
+    end
+  end
+  if copied == 0 then toast("warning", "Dump", "clipboard files are not images") end
+end
+
+-- GNOME/KDE paste a file selection as text/uri-list, GTK also offers the
+-- copy/cut header of x-special/gnome-copied-files; both carry `file://` lines
+local uris = find("^text/uri%-list$") or find("^x%-special/gnome%-copied%-files$")
+local image = find("^image/")
+local text = find("^text/plain") or find("^UTF8_STRING$") or find("^STRING$")
+
+if uris then
+  copy_files(read(uris) or "")
+elseif image then
+  -- the offered flavour names the format, the file name has to agree
+  local ext = image:match("^image/(.+)$"):gsub("%+.*$", "")
+  local names = { png = "png", jpeg = "jpg", tiff = "tiff", bmp = "bmp", gif = "gif", webp = "webp", ["x-icon"] = "ico" }
+  local dest = unique("image." .. (names[ext] or ext))
+  if save(image, dest) then
+    dumped(dest)
+  else
+    toast("error", "Dump", "could not read " .. image)
+  end
+else
+  local payload = read(text)
+  if payload and payload ~= "" then
+    local dest = unique("text.txt")
+    if fs.write(dest, payload) then dumped(dest) else toast("error", "Dump", "write failed: " .. dest) end
+  else
+    toast("warning", "Dump", "nothing to dump")
+  end
+end
+"""
+
+[[dump]]
+condition = { selected = "cwd", condition = ["have:powershell", "!session:wayland", "!session:x11"] }
+help = "Save the clipboard files, image, or text into the current directory"
+command = """
+local dir = paths[1]
+local png = path.unique(path.join(dir, "image.png"))
+local txt = path.unique(path.join(dir, "text.txt"))
+
+-- PowerShell single-quoted strings are literal, so a path only has to double
+-- its own quotes
+local function psq(s) return "'" .. s:gsub("'", "''") .. "'" end
+
+-- `Get-Clipboard` sees text only, so the clipboard is read through
+-- System.Windows.Forms, which covers the file drop list and the bitmap too.
+-- Clipboard access throws outside an STA thread, hence -STA. -NoProfile keeps
+-- profile startup off a menu action, and the output encoding is pinned to
+-- UTF-8 so a non-ASCII path survives the trip back. Each dumped flavour is
+-- reported as one stdout line, with the payload itself written by PowerShell:
+-- binary data cannot come back through a piped stdout.
+local script = ([[
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$files = [System.Windows.Forms.Clipboard]::GetFileDropList()
+if ($files.Count -gt 0) {
+  foreach ($f in $files) { Write-Output "file:$f" }
+  exit
+}
+$img = [System.Windows.Forms.Clipboard]::GetImage()
+if ($img -ne $null) {
+  $img.Save(%s, [System.Drawing.Imaging.ImageFormat]::Png)
+  Write-Output "png"
+} elseif ([System.Windows.Forms.Clipboard]::ContainsText()) {
+  [System.IO.File]::WriteAllText(%s, [System.Windows.Forms.Clipboard]::GetText(), (New-Object System.Text.UTF8Encoding $false))
+  Write-Output "text"
+} else {
+  Write-Output "none"
+}
+]]):format(psq(png), psq(txt))
+
+local res = proc.run("powershell", { "-NoProfile", "-STA", "-Command", script })
+if not res.ok then
+  toast("error", "Dump", res.stderr:gsub("%s+$", ""))
+  return
+end
+
+local function dumped(p) toast_push("success", "Dumped", path.base(p)) end
+local files, copied = 0, 0
+
+for line in res.stdout:gmatch("[^\\r\\n]+") do
+  if line == "png" then
+    dumped(png)
+  elseif line == "text" then
+    -- PowerShell writes native newlines; a dump should read the same everywhere
+    local body = fs.read(txt):gsub("\\r\\n", "\\n")
+    if fs.write(txt, body) then dumped(txt) else toast("error", "Dump", "write failed: " .. txt) end
+  elseif line == "none" then
+    toast("warning", "Dump", "nothing to dump")
+  else
+    local src = line:match("^file:(.*)$")
+    if src then
+      files = files + 1
+      if path.is_file(src) and path.mime(src):match("^image/") then
+        local dest = path.unique(path.join(dir, path.base(src)))
+        if fs.copy(src, dest) then
+          dumped(dest)
+          copied = copied + 1
+        end
+      end
+    end
+  end
+end
+
+if files > 0 and copied == 0 then toast("warning", "Dump", "clipboard files are not images") end
+"""
+
+["show"]
+# mmcc owns the clipboard store that `dump` feeds; hand it the terminal and
+# let it run full screen until it exits.
+condition = { selected = "cwd", condition = "have:mmcc" }
+strategy = "Exec"
+help = "Open the clipboard history in mmcc"
+command = """
+proc.run("mmcc", {}, { stdio = "tty" })
+"""

@@ -47,7 +47,6 @@
 
 # ------------------------------------------------------------ #
 
-# extract_mode = { preview = "Markdown", display = "Text", extended = "Markdown" }
 extract_mode = { extended = "Markdown" }
 # require_desktop_session_for_open = true
 

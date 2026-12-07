@@ -17,6 +17,7 @@ use crossterm::style::Stylize;
 
 pub use super::application_helper::application_has_icon;
 use super::env::line_column;
+use crate::abspath::AbsPath;
 use crate::cli::paths::current_exe;
 use crate::lessfilter::action::CommandStrategy;
 use crate::lessfilter::mime_helpers::is_text_file;
@@ -25,6 +26,7 @@ use crate::pager;
 pub fn show_header(path: &Path) {
     // the tty gate is disabled: the header prints on every stdout
     // if !atty::is(atty::Stream::Stdout) {
+    let path = AbsPath::new(path);
     println!("{}", path.to_string_lossy().italic().dim());
     println!();
     // }
