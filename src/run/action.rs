@@ -1741,6 +1741,29 @@ pub fn fsaction_handler(
                     _ => {}
                 };
                 GLOBAL::send_action(FsAction::Refilter);
+            } else if STACK::with_current(|p| matches!(p, FsView::Find { .. })) {
+                let all = STACK::with_current_mut(|p| {
+                    p.vis_mut().map(|vis| {
+                        // normalize to default before offering `all`
+                        if vis.hidden() || vis.ignore {
+                            vis.set_default();
+                            false
+                        } else {
+                            vis.set_all(true);
+                            true
+                        }
+                    })
+                });
+                if let Some(all) = all {
+                    let style = Style::new().fg(Color::Yellow);
+                    TOAST::remove("ordering");
+                    TOAST::replace(
+                        style,
+                        "showing",
+                        Span::raw(if all { "all" } else { "default" }).italic(),
+                    );
+                    fs_reload(state, false, false);
+                }
             } else {
                 let changed = STACK::with_current_mut(|p| {
                     if let Some(vis) = p.vis_mut() {
