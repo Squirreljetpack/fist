@@ -72,6 +72,22 @@ use std::{
 
 use crate::abspath::AbsPath;
 
+/// Whether `path` names a disk image the platform's [`MountStrategy::Dmg`]
+/// backend accepts. `hdiutil` also mounts `.dmg`; UDisks on Linux does not.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn is_image_extension(path: &Path) -> bool {
+    #[cfg(target_os = "macos")]
+    const EXTENSIONS: [&str; 6] = ["dmg", "iso", "img", "image", "cdr", "toast"];
+    #[cfg(target_os = "linux")]
+    const EXTENSIONS: [&str; 5] = ["iso", "img", "image", "cdr", "toast"];
+
+    path.extension().is_some_and(|ext| {
+        EXTENSIONS
+            .iter()
+            .any(|known| ext.eq_ignore_ascii_case(known))
+    })
+}
+
 /// How a file is made navigable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MountStrategy {

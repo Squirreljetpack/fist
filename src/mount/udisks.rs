@@ -35,19 +35,6 @@ use super::MountError;
 #[cfg(target_os = "linux")]
 use super::output_error;
 
-/// Extensions [`supported`] accepts.
-#[cfg(any(target_os = "linux", test))]
-const EXTENSIONS: [&str; 5] = ["iso", "img", "image", "cdr", "toast"];
-
-#[cfg(any(target_os = "linux", test))]
-pub(super) fn is_image_extension(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| {
-        EXTENSIONS
-            .iter()
-            .any(|known| ext.eq_ignore_ascii_case(known))
-    })
-}
-
 #[cfg(target_os = "linux")]
 const UDISKS_DEST: &str = "org.freedesktop.UDisks2";
 #[cfg(target_os = "linux")]
@@ -135,7 +122,7 @@ fn udisks_available() -> bool {
 /// `org.freedesktop.UDisks2` available on the system D-Bus.
 #[cfg(target_os = "linux")]
 pub fn supported(path: &Path) -> bool {
-    is_image_extension(path) && udisks_available()
+    super::is_image_extension(path) && udisks_available()
 }
 
 #[cfg(not(target_os = "linux"))]

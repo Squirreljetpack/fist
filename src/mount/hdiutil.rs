@@ -24,24 +24,11 @@ use cba::broc::has;
 #[cfg(target_os = "macos")]
 use super::{MountError, output_error};
 
-/// Extensions [`supported`] accepts; `hdiutil` treats all of them as disk
-/// images and mounts them if the filesystem inside is one macOS knows.
-#[cfg(any(target_os = "macos", test))]
-pub(super) fn is_image_extension(path: &Path) -> bool {
-    const EXTENSIONS: [&str; 6] = ["dmg", "iso", "img", "image", "cdr", "toast"];
-
-    path.extension().is_some_and(|ext| {
-        EXTENSIONS
-            .iter()
-            .any(|known| ext.eq_ignore_ascii_case(known))
-    })
-}
-
 /// Whether `path` is a disk image this backend can mount: a known extension and
 /// `hdiutil` on `PATH`.
 #[cfg(target_os = "macos")]
 pub fn supported(path: &Path) -> bool {
-    is_image_extension(path) && has("hdiutil")
+    super::is_image_extension(path) && has("hdiutil")
 }
 
 /// Attaches `source` read-only and returns the mount points `hdiutil` chose,

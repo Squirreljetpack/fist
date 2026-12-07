@@ -223,7 +223,7 @@ pub fn discover_all(table: &MountTable) -> Vec<DiscoveredMount> {
     let mut image_destinations = Vec::new();
 
     for (source, mount_points) in super::backend::all_attached_images() {
-        if !source.exists() || !super::backend::is_image_extension(&source) {
+        if !source.exists() || !super::is_image_extension(&source) {
             continue;
         }
         for dest in mount_points {
@@ -353,7 +353,7 @@ fn loop_image(dir: &Path) -> Option<PathBuf> {
         return None;
     }
     let path = Path::new(backing);
-    if !path.exists() || !super::backend::is_image_extension(path) {
+    if !path.exists() || !super::is_image_extension(path) {
         return None;
     }
     Some(path.canonicalize().unwrap_or_else(|_| path.to_path_buf()))
