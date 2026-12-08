@@ -107,14 +107,17 @@ frame = { sides = "BOTTOM", fg = "red" }
 "alt-hyphen" = "LockPrompt"
 
 # Consistent scheme (disable above and uncomment below): Arrow keys always move the cursor
+# You will also want to also set prompt_lock = "never" in your config.toml
 # "shift-left" = "Parent"
 # "shift-right" = "Advance"
 
-# Vim-style arrows (ctrl-h/j/k/l need keyboard enhancement)
+# Vim-style arrows (needs keyboard enhancement)
 "ctrl-h" = "Parent"
 "ctrl-j" = "Down"
 "ctrl-k" = "Up"
 "ctrl-l" = "Advance"
+"ctrl-shift-h" = "BackwardChar"
+"ctrl-shift-l" = "ForwardChar"
 
 ### MM
 "tab" = ["ToggleSelection", "Down"]

@@ -45,7 +45,7 @@ prompt = "⏏ > "
 #
 [interface]
 # Lock the prompt onto the view's cwd when the query bar is clicked.
-lock_prompt_on_click = true
+focus_cwd_on_click = true
 
 # Milliseconds within which a second click on the same results row advances
 # into it (enters a directory or runs the advance command on a file), and

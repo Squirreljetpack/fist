@@ -292,7 +292,7 @@ Every view has a **Options overlay** (`ctrl-o`), with settings for [filtering](h
 
 <img src=".README.assets/options-overlay.png" alt="Options overlay with filter and sort controls" width="666" />
 
-Selecting a sort does not interrupt the current results; items are resorted on the fly. The active sort key is displayed on the right.
+Selecting a sort resorts without interrupting the current results. The active sort key is displayed on the right.
 
 Views can also configure a default sort. This applies a soft sort to the results: the ordering reflects a combination of query relevance and the sort order. The sort key is not displayed when soft sorting is active. In the `Files/Folders/Apps/Search` views, sorting is always soft: the initial ordering is still faithful to the sort key.
 
@@ -566,9 +566,9 @@ fist integrates into [CommandSpace](https://github.com/Squirreljetpack/command-s
 - [`matchmaker-cli`](https://github.com/Squirreljetpack/matchmaker) (`mm`): Pager for viewing previews and command output.
 - [`bat`](https://github.com/sharkdp/bat): Syntax-highlighted text previews and display.
 - [`eza`](https://github.com/eza-community/eza): Enriched directory listings in previews and `liza`.
-- [`kreuzberg`](https://github.com/kreuzberg-dev/kreuzberg): Text extraction for documents, spreadsheets, emails, and academic files.
 - [`mediainfo`](https://mediaarea.net/en/MediaInfo): Media metadata in the `info` [lessfilter](#lessfilter) preset (images, audio, video, etc.).
 - `sqlite3`: Table and row previews for SQLite databases in the default [lessfilter](#lessfilter) config.
+- [`kreuzberg`](https://github.com/kreuzberg-dev/kreuzberg): Wide-net extraction for additional documents types beyond pdf and office documents.
 
 ### Full uninstallation
 

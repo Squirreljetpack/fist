@@ -212,7 +212,7 @@ pub struct InterfaceConfig {
     pub always_paste: bool,
     /// Lock the prompt onto the view's cwd when the query bar is clicked:
     /// the results cursor is disabled and actions apply to the cwd.
-    pub lock_prompt_on_click: bool,
+    pub focus_cwd_on_click: bool,
     /// Milliseconds within a which a second click needs to occur to count as a double click.
     /// Set to 0 to disable double clicks.
     pub double_click_interval_ms: u64,
@@ -275,7 +275,7 @@ impl Default for InterfaceConfig {
             alt_accept: false,
             no_multi_print: false,
             always_paste: false,
-            lock_prompt_on_click: false,
+            focus_cwd_on_click: false,
             double_click_interval_ms: 0,
             process_right_clicks: false,
             advance_command: Preset::Edit.to_command_string(When::Auto, false),

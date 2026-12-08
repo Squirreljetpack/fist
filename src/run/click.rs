@@ -47,10 +47,10 @@ pub fn click_handler(state: &mut MMState<'_>) {
         // the offset only places the query cursor; lock and unlock ignore it
         (MouseButton::Left, ClickTarget::Query { .. }) => {
             if double {
-                if GLOBAL::cfg().interface.lock_prompt_on_click {
+                if GLOBAL::cfg().interface.focus_cwd_on_click {
                     leave_prompt(state);
                 }
-            } else if GLOBAL::cfg().interface.lock_prompt_on_click {
+            } else if GLOBAL::cfg().interface.focus_cwd_on_click {
                 query_prompt::enter_prompt(state);
             }
         }

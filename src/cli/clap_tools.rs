@@ -44,10 +44,10 @@ pub struct ShellCommand {
     #[arg(long)]
     pub rg_open_cmd: Option<String>,
     /// Arguments passed to `fs ::` when dir widget is invoked
-    #[arg(long, default_value_t = String::from("-F --style=colors --lock-prompt=never -u"))]
+    #[arg(long, default_value_t = String::from("-F --style=colors -u"))]
     pub dir_widget_args: String,
     /// Arguments passed to `fs ::` when file widget is invoked
-    #[arg(long, default_value_t = String::from("--alt-accept -f --style=icon-colors --lock-prompt=never -- ."))]
+    #[arg(long, default_value_t = String::from("--alt-accept -f --style=icon-colors -- ."))]
     pub file_widget_args: String,
     /// Arguments passed to `fs :` when rg widget is invoked
     #[arg(long, default_value_t = String::from("-1 --fullscreen --style=colors --preserve-whitespace"))]
