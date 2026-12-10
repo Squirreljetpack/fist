@@ -1,152 +1,21 @@
 #!/bin/sh
 # Builds the disposable sandbox shown by `podman run --rm -it fist`.
-# Everything is generated at build time; nothing is downloaded.
+# Everything is generated at build time; nothing is downloaded. Static
+# content comes from `demo/` next to this script.
 set -eu
 
 root=${1:-/opt/fist/demo}
 rm -rf "$root"
 mkdir -p \
     "$root/empty" \
-    "$root/notes/archive" \
-    "$root/code" \
-    "$root/data" \
     "$root/docs" \
     "$root/media" \
     "$root/archives" \
     "$root/projects"
 
-cat > "$root/README.md" <<'EOF'
-# f:st demo sandbox
-
-This tree is temporary. See `GETTING_STARTED.md`.
-
-Things worth trying:
-
-- type into the query bar: `pdf`, `png`, `video`, `sql`, `readme`
-- the preview pane: `alt-i` shows file metadata
-- `F1` or `alt-h` for in-app help, `alt-e` for the context menu (select two files with `Tab` to try `diff`, `compare`, or `swap`. `F1` in the menu describes the actions.)
-- `ctrl-q` for the queue, `ctrl-o` for options, `alt-x` to run a shell command.
-- `ctrl-esc` opens an interactive bash shell preconfigured with `z`, `x`, `Z`, `l`, `la`, `ll`, and Shift+Arrow widgets. Type `exit` or `fs` to return / re-enter `f:st`.
-
-## Container limitations
-
-- **Menu actions:** Only a minimal set is preinstalled (`chmod +x`, `swap`, `diff`, `compare` in `~/.config/fist/`). More official actions (compression, git, organization, conversion, sharing) live in [`assets/actions/`](https://github.com/Squirreljetpack/fist/tree/main/assets/actions).
-- **Video thumbnails:** Omitted from the default image to stay small (`media/clip.mp4` falls back to metadata; build with `--build-arg WITH_FFMPEG=1` or pull `:full` to enable them).
-- **No desktop session:** System open (`Enter` / `xdg-open`) has no GUI environment here; step into text files with `Right` or `alt-n` (`nano`), and inspect other files via the preview pane or `alt-i`.
-- **Archive formats:** You can step into `zip`, `7z`, `tar.gz`, `tar.xz` with `Right` as well.
-EOF
-
-cat > "$root/GETTING_STARTED.md" <<'EOF'
-# Getting started with f:st
-
-`f:st` displays the filesystem through different view types such as directories, recursive search, full-text search, history, and stashes. Press `ctrl-p` to read this file in the pager, or `F1` / `alt-h` anytime for context-aware keybind help.
-
-## Keybindings
-
-### Navigation & opening
-
-- `Up` / `Down`: Move cursor (`Up` at the first row enters the prompt).
-- `Left` / `Right`: Parent / Advance (enter directories and archives, edit text files, open images).
-- `Enter`: Default system open (`Alt-Enter`: print path; `Ctrl-Enter` / `alt-o`: lessfilter open; `alt-n`: edit).
-- `Tab`: Toggle selection (`ctrl-a`: cycle select all; `ctrl-shift-a`: clear selections).
-
-### Panes & history
-
-- `ctrl-f` / `ctrl-r`: Recursive file find / Full-text search (`ctrl-r` toggles query vs filter mode).
-- `ctrl-g`: History pane (visited folders and files).
-- `alt-s` / `alt-b`: Transient stash / Bookmarks stash.
-- `ctrl-z` / `alt-z`: Undo / Redo pane history.
-
-### File actions & overlays
-
-- `ctrl-x` / `ctrl-c` / `ctrl-v`: Queue move, queue copy, paste.
-- `f2` (`ctrl-shift-r`): Rename · `ctrl-n` / `ctrl-shift-n`: New file / folder.
-- `delete` (`ctrl-backspace`) / `shift-delete`: Trash / Delete permanently.
-- `alt-e` (`ctrl-e`): Context menu · `ctrl-q`: Queue · `ctrl-o` (`ctrl-,`): Pane options.
-- `alt-c` (`ctrl-shift-c`): Copy path · `alt-shift-o`: Choose app to open with.
-- `ctrl-s`: Toggle hidden/ignored · `ctrl-d`: Cycle filter.
-- `alt-x`: Run a shell command · `ctrl-esc`: Drop into `$SHELL` at the current directory.
-
-### Previews & prompt
-
-- `?`: Toggle preview · `alt-i` (`alt-/`): Toggle metadata/info preview.
-- `ctrl-p` / `alt-p`: Maximize preview / extended preview (`shift-up` / `shift-down`: scroll preview).
-- `ctrl-space` (`alt-hyphen`): Toggle prompt lock.
-- `ctrl-1`..`ctrl-9` / `alt-space`: Jump or accept.
-
-> You mostly only need the first two sections to get moving; every overlay also has its own `alt-h` help screen.
-
-## Core concepts
-
-- **Panes:** `Nav` (directory), `Find` (`ctrl-f`), `Search` (`ctrl-r`), `History` (`ctrl-g`), `Stash` (`alt-s`), and `:custom` streams all share the same selection, preview, menu, and queue mechanics.
-- **Prompt locking:** In `Nav`, `Left`/`Right` step out of and into directories while `Shift+Left`/`Right` moves the text caret. Entering query-driven panes (`Find`, `Search`) or pressing `Up` into the prompt locks the query bar (red underline) so `Left`/`Right` move the caret instead (`ctrl-space` toggles manually).
-- **Dispatcher (`lessfilter`):** Previews, `Right` (`Advance`), `alt-i` (`Info`), and `alt-p` (`Extended`) score file rules in `lessfilter.toml` (MIME type, category, extension, git state, installed tools) so one key does the right thing per filetype.
-- **Context menu & queue:** `alt-e` shows only actions whose conditions match your current selection (`actions.toml` and `actions/*.toml`, scripted in Lua). Transfers (`ctrl-c`, `ctrl-x`) and queued actions stage into `ctrl-q` where destinations and options can be edited before execution (`ctrl-v` runs queued copies/moves immediately).
-- **Shell integration:** `eval "$(fs :tool shell)"` adds frecency directory jump (`z`), interactive nav (`x`), recent-file open (`Z`), preview aliases (`l`, `la`, `ll`), and `Shift+Arrow` command-line widgets.
-
-## Links
-
-- **README & repository:** https://github.com/Squirreljetpack/fist
-- **Documentation:** https://squirreljetpack.github.io/fist-docs/
-  - Getting started: https://squirreljetpack.github.io/fist-docs/getting-started
-  - Navigation & prompt locking: https://squirreljetpack.github.io/fist-docs/navigation-in-depth
-  - Menu actions & Lua API: https://squirreljetpack.github.io/fist-docs/menu-actions
-  - Queue: https://squirreljetpack.github.io/fist-docs/queue
-  - Lessfilter & previews: https://squirreljetpack.github.io/fist-docs/lessfilter
-  - Configuration (`config.toml`, `mm.toml`): https://squirreljetpack.github.io/fist-docs/configuration
-  - Shell integration: https://squirreljetpack.github.io/fist-docs/shell-integration
-EOF
-
-# ---- notes: awkward names, hidden files, symlinks -------------------------
-printf 'Spaces, unicode and a hidden sibling all live in this folder.\n' \
-    > "$root/notes/with space.txt"
-printf '日本語のメモ。検索バーで「日本語」と入力してみてください。\n' \
-    > "$root/notes/日本語 メモ.txt"
-printf 'Hidden files only show up with a leading-dot query or by toggling.\n' \
-    > "$root/notes/.hidden"
-printf 'An older note, nested one level deeper.\n' \
-    > "$root/notes/archive/old.txt"
-ln -s ../README.md "$root/notes/readme-link.md"
-
-# ---- code: text previews, syntax highlighting -----------------------------
-cat > "$root/code/main.rs" <<'EOF'
-fn main() {
-    println!("hello from the f:st demo");
-}
-EOF
-
-cat > "$root/code/app.py" <<'EOF'
-from dataclasses import dataclass
-
-
-@dataclass
-class File:
-    name: str
-    size: int
-
-
-def biggest(files: list[File]) -> File:
-    return max(files, key=lambda f: f.size)
-EOF
-
-cat > "$root/code/notes.md" <<'EOF'
-# Notes
-
-Markdown renders in the preview pane when `mm` is installed.
-EOF
-
-cat > "$root/code/index.html" <<'EOF'
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>f:st demo</title>
-  </head>
-  <body>
-    <h1>Syntax-highlighted HTML in the preview pane</h1>
-  </body>
-</html>
-EOF
+# Static content lives as real files in `demo/` next to this script.
+srcdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cp -R "$srcdir/demo/." "$root/"
 
 # ---- docs: built-in PDF and DOCX text extraction --------------------------
 awk 'BEGIN {
@@ -198,22 +67,7 @@ EOF
 ( cd "$docx_tmp" && zip -qr "$root/docs/notes.docx" . )
 rm -rf "$docx_tmp"
 
-# ---- data: csv, json and a sqlite database --------------------------------
-cat > "$root/data/people.csv" <<'EOF'
-id,name,role
-1,Ada Lovelace,mathematician
-2,Grace Hopper,rear admiral
-3,Margaret Hamilton,software engineer
-EOF
-
-cat > "$root/data/config.json" <<'EOF'
-{
-  "prompt": "◷ > ",
-  "preview": { "width": 60, "syntax": true },
-  "views": ["find", "search", "files"]
-}
-EOF
-
+# ---- data: a sqlite database ----------------------------------------------
 sqlite3 "$root/data/demo.sqlite" <<'SQL'
 CREATE TABLE people (
     id INTEGER PRIMARY KEY,

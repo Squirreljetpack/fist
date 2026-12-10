@@ -20,6 +20,7 @@ WORKDIR /src
 
 RUN apk add --no-cache build-base pkgconf
 
+COPY .cargo .cargo
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY build build
 COPY src src
@@ -111,6 +112,7 @@ RUN set -eu; \
     cp COPYING.LGPLv2.1 /dist/licenses/ffmpeg/
 
 COPY container/demo.sh /tmp/demo.sh
+COPY container/demo /tmp/demo
 RUN sh /tmp/demo.sh /opt/fist/demo \
  && chmod -R a+rX /opt/fist/demo
 
@@ -154,6 +156,7 @@ COPY container/entrypoint.sh /usr/local/bin/fist-entrypoint
 COPY container/mm-pager /usr/local/bin/mm-pager
 COPY container/xdg-open /usr/local/bin/xdg-open
 COPY container/demo.sh /usr/local/share/fist/demo.sh
+COPY container/demo /usr/local/share/fist/demo
 COPY container/fist.bash /etc/bash/fist.sh
 
 RUN chmod 755 /usr/local/bin/fist-entrypoint /usr/local/bin/mm-pager /usr/local/bin/xdg-open /usr/local/share/fist/demo.sh \
