@@ -8,10 +8,7 @@
 use std::time::{Duration, Instant};
 
 use crossterm::event::MouseButton;
-use matchmaker::{
-    action::Action,
-    render::{Click, ClickTarget},
-};
+use matchmaker::render::{Click, ClickTarget};
 
 use crate::{
     aliases::MMState,
@@ -20,6 +17,7 @@ use crate::{
         query_prompt,
         state::{GLOBAL, STORE, TOAST},
     },
+    ui::OverlayId,
 };
 
 /// Dispatch the click resolved by matchmaker, available on the state while the
@@ -28,8 +26,12 @@ pub fn click_handler(state: &mut MMState<'_>) {
     let Some(click) = state.click().cloned() else {
         return;
     };
-    // an overlay owns the input: clicks behind it are inert
-    if state.overlay_index().is_some() {
+    // The menu allows background mouse so its selection can change underneath
+    // it; every other overlay owns the input and clicks behind it are inert.
+    let menu_open = state.overlay_index() == Some(OverlayId::Menu.index());
+    let select =
+        click.button == MouseButton::Right && matches!(click.target, ClickTarget::Results { .. });
+    if state.overlay_index().is_some() && !(menu_open && select) {
         return;
     }
     if click.button == MouseButton::Right && !GLOBAL::cfg().interface.process_right_clicks {
@@ -60,7 +62,7 @@ pub fn click_handler(state: &mut MMState<'_>) {
             if !state.picker_ui.results.cursor_disabled() =>
         {
             jump_to_row(state, *row);
-            GLOBAL::send_action(Action::ToggleSelection);
+            toggle_selection(state);
             if double {
                 GLOBAL::send_action(FsAction::ShowMenu);
             }
@@ -95,6 +97,22 @@ fn is_double(click: &Click) -> bool {
         });
     }
     double
+}
+
+/// Toggle the selection of the row under the cursor. The overlay dispatch
+/// swallows [`Action::ToggleSelection`](matchmaker::action::Action::ToggleSelection)
+/// while the menu is open, so clicks change the selection directly.
+fn toggle_selection(state: &mut MMState<'_>) {
+    let picker = &mut state.picker_ui;
+    let Some(idx) = picker.current_indexed().map(|(idx, _)| idx) else {
+        return;
+    };
+    if picker.selector.contains(&idx) {
+        picker.selector.shift_remove(&idx);
+    } else {
+        picker.selector.insert(idx);
+    }
+    picker.results.set_dirty();
 }
 
 /// Move the cursor onto the clicked row so the dispatched action applies to it.
