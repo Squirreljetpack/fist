@@ -90,6 +90,11 @@ preview = [
 
 # the 'n' alias, and the `Advance` action in the ui
 edit = [
+    # Opens on the desktop; replace with a tui like "mm_pager" to keep the Advance action in the terminal.
+    [
+        { kind = ["Image", "Metadata"], execution = "Until" },
+        ["1|image/*"],
+    ],
     [["Text"], ["1|type:text"]],
     [
         { kind = ["Open", "Metadata"], execution = "Until" },
@@ -142,7 +147,7 @@ extended = [
             "1|application/pdf",
         ],
     ],
-    [["mpv"], ["cat:video", "video/*", "have:mpv"]],
+    [["mpv"], ["cat:video", "video/*", "have:mpv", "session"]],
     # [ [ "rainfrog" ], [ "application/vnd.sqlite3" ] ],
     # [ ["fx"], [ ".yml", ".json", ".jsonl", ".yaml", ".jsonh" ] ],
 ]
@@ -201,6 +206,7 @@ done
 '''
 
 mediainfo = 'mediainfo {}'
+# mm_pager = 'mm pager -- {}'
 mpv = 'mpv {}'
 video_thumb = '''
 out="${FS_THUMB_OUT:-${FS_TMP_DIR:-/tmp}/thumbnails/thumb-$$.jpg}"

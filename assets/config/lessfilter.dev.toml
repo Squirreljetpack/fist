@@ -71,6 +71,11 @@ preview = [
 # text-backed applications (.desktop files) open in the editor instead of
 # launching — e.g. `Advance` in the apps view on linux.
 edit = [
+    # Opens on the desktop; replace with a tui like "mm_pager" to keep the Advance action in the terminal.
+    [
+        { kind = ["Image", "Metadata"], execution = "Until" },
+        ["1|image/*"],
+    ],
     [
         { kind = ["Open", "Metadata"], execution = "Until" },
         [
@@ -157,6 +162,8 @@ EOF
     echo
 done
 '''
+# mm_pager = 'mm pager -- {}'
+
 video_thumb = '''
 out="${FS_THUMB_OUT:-${FS_TMP_DIR:-/tmp}/thumbnails/thumb-$$.jpg}"
 mkdir -p "$(dirname "$out")"
