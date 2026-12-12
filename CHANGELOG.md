@@ -1,3 +1,16 @@
+## [0.0.13] - 2026-12-14
+
+### 🚀 Features
+
+- *(menu)* Add new pane picker overlay
+- *(refactor)!* Rename app view to programs
+- *(actions)* ShowPreview + Execute paged
+- *(exec)* Support custom shell via misc.shell
+
+### 🐛 Bug Fixes
+
+- *(exec)* Redirect stderr to command log in paged execution
+
 ## [0.0.12] - 2026-12-12
 
 ### 🚀 Features

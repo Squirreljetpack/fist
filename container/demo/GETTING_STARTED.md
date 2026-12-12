@@ -3,8 +3,8 @@
 Start typing and the list filters as you go.
 
 - `Up` and `Down` move the cursor.
-- `Right` steps into the selected item: a directory, an archive, or a file, which opens in your editor.
-- `Left` goes back to the parent directory.
+- `Shift-Right`/`ctrl-l` steps into the selected item: a directory, an archive, or a file, which opens in your editor.
+- `Shift-Left`/`ctrl-h` goes back to the parent directory.
 - `Tab` selects an item, so later actions apply to everything you've selected.
 
 > [!NOTE]
