@@ -32,16 +32,6 @@ For everything else, like media conversion, comparisons, sending files, and othe
 
 # Installation
 
-Install the required dependencies (descriptions [here](#dependencies)):
-
-```shell
-cargo install fd-find ripgrep
-# (optional)
-cargo install matchmaker-cli bat eza mediainfo
-
-# If you don't have cargo, all of these are available on almost any package manager of your choice
-```
-
 Get the binary with the install script (or choose one of the options below)
 
 ```sh
@@ -50,6 +40,20 @@ curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Squirrel
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/Squirreljetpack/fist/releases/latest/download/fist-installer.ps1 | iex"
+```
+
+Install the required dependencies (descriptions [here](#dependencies)):
+
+> [!TIP]
+> 
+> Installing these dependencies (including [matchmaker](https://github.com/Squirreljetpack/matchmaker)) and downloading some menu actions is strongly recommended. If you want, you can try out the full experience in a [container](#container) first.
+
+```shell
+cargo install fd-find ripgrep
+# (optional)
+cargo install matchmaker-cli bat eza mediainfo
+
+# If you don't have cargo, all of these are available on almost any package manager of your choice
 ```
 
 Call as:
@@ -154,7 +158,7 @@ cargo build --release
 - `alt-/`: toggle [informative](#lessfilter) preview.
 - `ctrl-p`: Maximize preview.
 - `alt-p`: Maximize [extended](#lessfilter) preview.
-- `/` and `~`: Jump to home
+- <code>alt-&#96;</code>: Jump to home
 - `ctrl-1`..`ctrl-9`: JumpOrAccept
 - `alt-space`: focus the current directory
 
