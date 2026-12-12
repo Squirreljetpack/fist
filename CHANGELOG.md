@@ -1,3 +1,25 @@
+## [0.0.12] - 2026-12-12
+
+### 🚀 Features
+
+- *(lessfilter)* Session/env conditions
+- Pager.toml config for the built-in pager
+- Result selection in menu
+- Sunset prompt lock
+
+### 💼 Other
+
+- Update to latest and relax version floors
+- Load repeated action names and split the loader out of mod
+- Ctrl-s toggles default/all visibility
+- Rename lock_prompt_on_click to focus_cwd_on_click
+- Handle desktop-only handlers without a session
+
+### 🚜 Refactor
+
+- *(mount)* Share image-extension predicate across backends
+- *(container)* Real demo files
+
 ## [0.0.11] - 2026-12-06
 
 ### 🚀 Features
