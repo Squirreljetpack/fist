@@ -266,9 +266,16 @@ pub fn complete_dmg_err(
     complete_err(FlightKey::Dmg(source_key(source)), None, error);
 }
 
-/// Begin mounting an external device.
-pub fn begin_external(device: &Path) -> Option<u64> {
-    begin(MountRow::pending_external(source_key(device)))
+/// Begin mounting an external device, keeping `name` as the row's display
+/// label.
+pub fn begin_external(
+    device: &Path,
+    name: &str,
+) -> Option<u64> {
+    begin(MountRow::pending_external(
+        source_key(device),
+        name.to_string(),
+    ))
 }
 
 /// Complete an external-volume mount with the mount points the backend found.

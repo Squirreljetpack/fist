@@ -399,7 +399,7 @@ pub(crate) fn advance_file_mount(
 
 /// Human-readable label for a mount row in confirmation prompts.
 fn row_prompt_label(row: &mount::MountRow) -> String {
-    if row.strategy == mount::MountStrategy::Custom {
+    if !row.name.is_empty() {
         return row.name.clone();
     }
     let path = row.dest.as_deref().unwrap_or(row.source.as_path());
@@ -460,10 +460,16 @@ pub(crate) fn handle_mounts_unmount(
     }
 
     // a custom mount with no destination is not mounted and has no row to
-    // remove, so its prompt could only end in "Nothing to unmount"
+    // remove, and a reported device with nothing mounted has nothing to
+    // unmount
     row_ids.retain(|id| {
-        mount::MountRegistry::get(*id)
-            .is_some_and(|row| row.strategy != mount::MountStrategy::Custom || row.dest.is_some())
+        mount::MountRegistry::get(*id).is_some_and(|row| match row.strategy {
+            mount::MountStrategy::Custom => row.dest.is_some(),
+            mount::MountStrategy::External => {
+                row.dest.is_some() || row.status != mount::MountStatus::Success
+            }
+            _ => true,
+        })
     });
     if row_ids.is_empty() {
         TOAST::notice(ToastStyle::Normal, "Nothing to unmount");

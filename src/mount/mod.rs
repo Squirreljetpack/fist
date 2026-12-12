@@ -23,7 +23,10 @@
 //! - [`MountStrategy::External`] is a removable or hotplug-bus external volume
 //!   (USB stick, external USB/Thunderbolt HDD/SSD, SD card, or LUKS mapping
 //!   backed by one) mounted on the system: adopted by discovery, remounted by
-//!   device node.
+//!   device node. A filesystem the platform reports as mountable but that no
+//!   mount owns is a destination-less row of the same strategy; udisks2 reports
+//!   every filesystem the desktop lists (internal disks included), macOS
+//!   `diskutil` only external disks.
 //! - [`MountStrategy::Remote`] is a network filesystem: adopted by discovery,
 //!   and its liveness is answered by [`health`] instead of a blocking stat.
 //! - [`MountStrategy::Custom`] is a config-defined mount whose target, mount
@@ -95,7 +98,9 @@ pub enum MountStrategy {
     Dmg,
     /// An archive extracted into the per-process extraction root.
     Extract,
-    /// A mounted volume of a removable disk.
+    /// A mounted volume of a removable disk, or an unmounted filesystem the
+    /// platform reports as mountable: every non-ignored filesystem on Linux,
+    /// external disks on macOS.
     External,
     /// A mounted network filesystem.
     Remote,
@@ -260,6 +265,21 @@ pub(super) fn output_error(output: &std::process::Output) -> MountError {
     extract_process_error(&stderr, &stdout, output.status)
 }
 
+/// Whether two paths name the same device node, resolving symlinks so the
+/// kernel's name for a mapped device (`/dev/dm-0`) matches what the daemon
+/// reports for it (`/dev/mapper/luks-…`).
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(super) fn same_device(
+    a: &Path,
+    b: &Path,
+) -> bool {
+    a == b
+        || matches!(
+            (a.canonicalize(), b.canonicalize()),
+            (Ok(a), Ok(b)) if a == b
+        )
+}
+
 /// How a mount ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MountStatus {
@@ -310,6 +330,17 @@ impl MountState {
     }
 }
 
+/// A filesystem the platform reports that no mount currently owns: the device
+/// it lives on, the label it carries, and its type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnmountedVolume {
+    pub device: PathBuf,
+    pub label: String,
+    /// The type the platform reports: `IdType` from udisks2 (`exfat`), the
+    /// slice's `Content` from `diskutil` (`Microsoft Basic Data`).
+    pub fs_type: String,
+}
+
 /// One mount this process knows about: where it came from, how, how it ended,
 /// and whether exiting takes it down. Rows are session history — a row whose
 /// destination is gone stays, so it can be retried or unmounted.
@@ -323,7 +354,8 @@ pub struct MountRow {
     /// The directory it is mounted at; `None` while unmounted (`Custom`) or
     /// while an image attach is still in flight.
     pub dest: Option<PathBuf>,
-    /// The configured name of a [`MountStrategy::Custom`] mount.
+    /// The configured name of a [`MountStrategy::Custom`] mount, or the display
+    /// label of an unmounted device row.
     pub name: String,
     pub strategy: MountStrategy,
     pub status: MountStatus,
@@ -423,6 +455,26 @@ impl MountRow {
         }
     }
 
+    /// A volume the platform reports as unmounted: mountable by device, named
+    /// for display, with no destination until it is mounted.
+    pub fn external_device(
+        device: PathBuf,
+        label: String,
+    ) -> Self {
+        Self {
+            id: next_id(),
+            source: device,
+            dest: None,
+            name: label,
+            strategy: MountStrategy::External,
+            status: MountStatus::Success,
+            fs_type: String::new(),
+            last_error: None,
+            ours: false,
+            cleanup: false,
+        }
+    }
+
     /// A mounted network filesystem.
     pub fn remote(
         source: PathBuf,
@@ -495,12 +547,17 @@ impl MountRow {
     }
 
     /// An external-volume mount that has been submitted but not landed.
-    pub fn pending_external(device: PathBuf) -> Self {
+    /// Begin a drive mount: `name` is the label the row keeps until it has a
+    /// destination of its own.
+    pub fn pending_external(
+        device: PathBuf,
+        name: String,
+    ) -> Self {
         Self {
             id: next_id(),
             source: device,
             dest: None,
-            name: String::new(),
+            name,
             strategy: MountStrategy::External,
             status: MountStatus::Pending,
             fs_type: String::new(),
@@ -762,7 +819,7 @@ pub fn remount_row(id: u64) -> Result<(), MountError> {
     match row.strategy {
         MountStrategy::Dmg => dmg::remount(&row.source),
         MountStrategy::Extract => crate::unzip::remount(&row.source),
-        MountStrategy::External => dmg::mount_external_async(&row.source),
+        MountStrategy::External => dmg::mount_external_async(&row.source, &row.name),
         MountStrategy::Custom => custom::mount_fg(id, &row.name),
         MountStrategy::Remote => Err(MountError::msg(
             "cannot remount discovered remote volume automatically",

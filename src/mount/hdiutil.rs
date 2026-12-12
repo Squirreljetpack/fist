@@ -19,10 +19,19 @@
 use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "macos")]
+use std::{
+    sync::{LazyLock, Mutex},
+    time::{Duration, Instant},
+};
+
+#[cfg(target_os = "macos")]
 use cba::broc::has;
 
 #[cfg(target_os = "macos")]
 use super::{MountError, output_error};
+
+#[cfg(any(target_os = "macos", test))]
+use super::UnmountedVolume;
 
 /// Whether `path` is a disk image this backend can mount: a known extension and
 /// `hdiutil` on `PATH`.
@@ -132,9 +141,42 @@ pub fn all_attached_images() -> Vec<(PathBuf, Vec<PathBuf>)> {
 /// device paths.
 #[cfg(target_os = "macos")]
 pub fn external_devices() -> Vec<PathBuf> {
-    run(diskutil().args(["list", "-plist", "external"]))
+    external_list()
         .map(|report| parse_diskutil_whole_disks(&report))
         .unwrap_or_default()
+}
+
+/// Every unmounted filesystem on an external disk, sorted by device node, or
+/// `None` when `diskutil` cannot answer.
+///
+/// `diskutil list -plist external` reports the disks the volume monitor shows,
+/// mounted or not; a mounted slice keeps coming from the mount table, so only
+/// slices with no mount point are returned here. An APFS container is replaced
+/// by the volumes it carries, which are what `diskutil mount` takes.
+#[cfg(target_os = "macos")]
+pub fn unmounted_volumes() -> Option<Vec<UnmountedVolume>> {
+    external_list().map(|report| unmounted_from_list(&report))
+}
+
+/// How long a `diskutil list` report is reused: [`external_devices`] and
+/// [`unmounted_volumes`] read the same report in one discovery pass, and every
+/// `diskutil` call round-trips `diskmanagementd`.
+#[cfg(target_os = "macos")]
+const LIST_TTL: Duration = Duration::from_secs(1);
+
+/// The `diskutil list -plist external` report, reused for [`LIST_TTL`].
+#[cfg(target_os = "macos")]
+fn external_list() -> Option<String> {
+    static CACHE: LazyLock<Mutex<(Option<Instant>, Option<String>)>> =
+        LazyLock::new(|| Mutex::new((None, None)));
+
+    let mut cache = CACHE.lock().unwrap_or_else(|poison| poison.into_inner());
+    if matches!(&*cache, (Some(at), _) if at.elapsed() < LIST_TTL) {
+        return cache.1.clone();
+    }
+    let report = run(diskutil().args(["list", "-plist", "external"])).ok();
+    *cache = (Some(Instant::now()), report.clone());
+    report
 }
 
 /// Mounts the filesystem on the external `device` and returns the mount point
@@ -419,6 +461,199 @@ fn parse_diskutil_whole_disks(plist: &str) -> Vec<PathBuf> {
         .filter(|disk| !disk.is_empty())
         .map(|disk| Path::new("/dev").join(disk))
         .collect()
+}
+
+/// The unmounted volumes of a `diskutil list -plist external` report, sorted by
+/// device node.
+///
+/// `fs_type` is the slice's `Content` (`Apple_HFS`, `Microsoft Basic Data`, …):
+/// the report carries no filesystem type per volume.
+#[cfg(any(target_os = "macos", test))]
+fn unmounted_from_list(plist: &str) -> Vec<UnmountedVolume> {
+    let mut volumes: Vec<UnmountedVolume> = Vec::new();
+    for disk in plist_dict_list(plist, "AllDisksAndPartitions") {
+        // a disk without a partition map carries the filesystem itself
+        if plist_array_value(disk, "Partitions").is_none() {
+            volumes.extend(unmounted_in_partition(disk));
+        }
+        for partition in plist_dict_list(disk, "Partitions") {
+            volumes.extend(unmounted_in_partition(partition));
+        }
+    }
+    volumes.sort_by(|a, b| a.device.cmp(&b.device));
+    volumes.dedup_by(|a, b| a.device == b.device);
+    volumes
+}
+
+/// The unmounted volumes one partition carries: an APFS container is replaced
+/// by the volumes inside it, which are the mountable unit.
+#[cfg(any(target_os = "macos", test))]
+fn unmounted_in_partition(partition: &str) -> Vec<UnmountedVolume> {
+    if let Some(apfs) = plist_array_value(partition, "APFSVolumes") {
+        return plist_dict_list(apfs, "")
+            .into_iter()
+            .filter_map(volume_from_dict)
+            .collect();
+    }
+    volume_from_dict(partition).into_iter().collect()
+}
+
+/// A filesystem to mount by device, unless the entry is mounted already, not a
+/// filesystem, or an APFS volume with a role no one mounts by hand.
+#[cfg(any(target_os = "macos", test))]
+fn volume_from_dict(dict: &str) -> Option<UnmountedVolume> {
+    let device = plist_string_value(dict, "DeviceIdentifier")?;
+    if device.is_empty()
+        || !plist_string_value(dict, "MountPoint")
+            .unwrap_or_default()
+            .is_empty()
+    {
+        return None;
+    }
+    let content = plist_string_value(dict, "Content").unwrap_or_default();
+    if content.is_empty() || content == "EFI" || content.ends_with("_partition_scheme") {
+        return None;
+    }
+    if let Some(roles) = plist_array_value(dict, "Roles") {
+        if plist_strings(roles)
+            .iter()
+            .any(|role| SYSTEM_VOLUME_ROLES.contains(&role.as_str()))
+        {
+            return None;
+        }
+    }
+    Some(UnmountedVolume {
+        device: Path::new("/dev").join(device),
+        label: plist_string_value(dict, "VolumeName").unwrap_or_default(),
+        fs_type: content,
+    })
+}
+
+/// APFS volume roles the system owns: mounting one by hand is never useful.
+#[cfg(any(target_os = "macos", test))]
+const SYSTEM_VOLUME_ROLES: [&str; 7] = [
+    "Preboot",
+    "Recovery",
+    "VM",
+    "Hardware",
+    "iSCPreboot",
+    "xart",
+    "Update",
+];
+
+/// The text after `<key>key</key>`, leading whitespace trimmed.
+///
+/// Only the first occurrence of `key` is read, wherever it sits: callers pass
+/// the dict they care about, and an APFS container is split into its volumes
+/// before its own keys are read.
+#[cfg(any(target_os = "macos", test))]
+fn plist_value_start<'a>(
+    dict: &'a str,
+    key: &str,
+) -> Option<&'a str> {
+    let needle = format!("<key>{key}</key>");
+    let at = dict.find(&needle)? + needle.len();
+    Some(dict[at..].trim_start())
+}
+
+/// The `<string>` value after `key` in a plist dict, entity-decoded.
+#[cfg(any(target_os = "macos", test))]
+fn plist_string_value(
+    dict: &str,
+    key: &str,
+) -> Option<String> {
+    let after = plist_value_start(dict, key)?;
+    let (value, _) = after.strip_prefix("<string>")?.split_once("</string>")?;
+    Some(unescape_xml(value))
+}
+
+/// The inner text of the `<array>` after `key` in a plist dict, empty for
+/// `<array/>`.
+#[cfg(any(target_os = "macos", test))]
+fn plist_array_value<'a>(
+    dict: &'a str,
+    key: &str,
+) -> Option<&'a str> {
+    let after = plist_value_start(dict, key)?;
+    if after.starts_with("<array/>") {
+        return Some("");
+    }
+    plist_region(after, "array")
+}
+
+/// The `<string>` entries of a plist array, entity-decoded.
+#[cfg(any(target_os = "macos", test))]
+fn plist_strings(array: &str) -> Vec<String> {
+    array
+        .split("<string>")
+        .skip(1)
+        .filter_map(|fragment| fragment.split_once("</string>"))
+        .map(|(value, _)| unescape_xml(value))
+        .collect()
+}
+
+/// The dicts of the `<array>` after `key`; with an empty `key`, the dicts of
+/// `dict` itself.
+#[cfg(any(target_os = "macos", test))]
+fn plist_dict_list<'a>(
+    dict: &'a str,
+    key: &str,
+) -> Vec<&'a str> {
+    let array = if key.is_empty() {
+        dict
+    } else {
+        match plist_array_value(dict, key) {
+            Some(array) => array,
+            None => return Vec::new(),
+        }
+    };
+    plist_dict_blocks(array)
+}
+
+/// The top-level `<dict>` blocks of an array body, in report order.
+#[cfg(any(target_os = "macos", test))]
+fn plist_dict_blocks(array: &str) -> Vec<&str> {
+    let mut blocks = Vec::new();
+    let mut cursor = 0;
+    while let Some(at) = array[cursor..].find("<dict>") {
+        let start = cursor + at;
+        let Some(region) = plist_region(&array[start..], "dict") else {
+            break;
+        };
+        blocks.push(region);
+        cursor = start + "<dict>".len() + region.len() + "</dict>".len();
+    }
+    blocks
+}
+
+/// The inner text of the first `<tag>` in `text`, nested occurrences of the
+/// same tag balanced.
+#[cfg(any(target_os = "macos", test))]
+fn plist_region<'a>(
+    text: &'a str,
+    tag: &str,
+) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = text.find(&open)? + open.len();
+    let mut depth = 1usize;
+    let mut cursor = start;
+    while depth > 0 {
+        let next_open = text[cursor..].find(&open).map(|at| cursor + at);
+        let next_close = text[cursor..].find(&close).map(|at| cursor + at)?;
+        match next_open {
+            Some(at) if at < next_close => {
+                depth += 1;
+                cursor = at + open.len();
+            }
+            _ if depth == 1 => return Some(&text[start..next_close]),
+            _ => {
+                depth -= 1;
+                cursor = next_close + close.len();
+            }
+        }
+    }
+    None
 }
 
 /// Whether a reported image path names `source`, directly or resolved.
@@ -740,5 +975,177 @@ mod tests {
             parse_diskutil_whole_disks("<plist><dict><key>WholeDisks</key><array/></dict></plist>")
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn unmounted_external_volumes_are_read_from_diskutil() {
+        let plist = r#"<plist version="1.0">
+<dict>
+	<key>AllDisksAndPartitions</key>
+	<array>
+		<dict>
+			<key>Content</key>
+			<string>GUID_partition_scheme</string>
+			<key>DeviceIdentifier</key>
+			<string>disk4</string>
+			<key>Partitions</key>
+			<array>
+				<dict>
+					<key>Content</key>
+					<string>EFI</string>
+					<key>DeviceIdentifier</key>
+					<string>disk4s1</string>
+				</dict>
+				<dict>
+					<key>APFSVolumes</key>
+					<array>
+						<dict>
+							<key>Content</key>
+							<string>Apple_APFS</string>
+							<key>DeviceIdentifier</key>
+							<string>disk5s1</string>
+							<key>MountPoint</key>
+							<string>/Volumes/Macintosh HD</string>
+							<key>VolumeName</key>
+							<string>Macintosh HD</string>
+						</dict>
+						<dict>
+							<key>Content</key>
+							<string>Apple_APFS</string>
+							<key>DeviceIdentifier</key>
+							<string>disk5s2</string>
+							<key>Roles</key>
+							<array>
+								<string>Data</string>
+							</array>
+							<key>VolumeName</key>
+							<string>Data</string>
+						</dict>
+						<dict>
+							<key>Content</key>
+							<string>Apple_APFS</string>
+							<key>DeviceIdentifier</key>
+							<string>disk5s3</string>
+							<key>Roles</key>
+							<array>
+								<string>Recovery</string>
+							</array>
+							<key>VolumeName</key>
+							<string>Recovery</string>
+						</dict>
+					</array>
+					<key>Content</key>
+					<string>Apple_APFS</string>
+					<key>DeviceIdentifier</key>
+					<string>disk4s2</string>
+				</dict>
+				<dict>
+					<key>Content</key>
+					<string>Microsoft Basic Data</string>
+					<key>DeviceIdentifier</key>
+					<string>disk4s3</string>
+					<key>VolumeName</key>
+					<string>My Book &amp; More</string>
+				</dict>
+				<dict>
+					<key>Content</key>
+					<string>Apple_HFS</string>
+					<key>DeviceIdentifier</key>
+					<string>disk4s4</string>
+					<key>MountPoint</key>
+					<string>/Volumes/Archive</string>
+					<key>VolumeName</key>
+					<string>Archive</string>
+				</dict>
+			</array>
+		</dict>
+	</array>
+	<key>WholeDisks</key>
+	<array>
+		<string>disk4</string>
+	</array>
+</dict>
+</plist>
+"#;
+
+        assert_eq!(
+            unmounted_from_list(plist),
+            vec![
+                UnmountedVolume {
+                    device: PathBuf::from("/dev/disk4s3"),
+                    label: "My Book & More".to_string(),
+                    fs_type: "Microsoft Basic Data".to_string(),
+                },
+                UnmountedVolume {
+                    device: PathBuf::from("/dev/disk5s2"),
+                    label: "Data".to_string(),
+                    fs_type: "Apple_APFS".to_string(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn whole_disk_filesystems_are_listed_but_partition_maps_are_not() {
+        let plist = r#"<plist version="1.0">
+<dict>
+	<key>AllDisksAndPartitions</key>
+	<array>
+		<dict>
+			<key>Content</key>
+			<string>Apple_HFS</string>
+			<key>DeviceIdentifier</key>
+			<string>disk2</string>
+			<key>VolumeName</key>
+			<string>Backup</string>
+		</dict>
+		<dict>
+			<key>Content</key>
+			<string>FDisk_partition_scheme</string>
+			<key>DeviceIdentifier</key>
+			<string>disk3</string>
+			<key>Partitions</key>
+			<array>
+				<dict>
+					<key>Content</key>
+					<string>Windows_FAT_32</string>
+					<key>DeviceIdentifier</key>
+					<string>disk3s1</string>
+					<key>VolumeName</key>
+					<string>STICK</string>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
+"#;
+
+        assert_eq!(
+            unmounted_from_list(plist),
+            vec![
+                UnmountedVolume {
+                    device: PathBuf::from("/dev/disk2"),
+                    label: "Backup".to_string(),
+                    fs_type: "Apple_HFS".to_string(),
+                },
+                UnmountedVolume {
+                    device: PathBuf::from("/dev/disk3s1"),
+                    label: "STICK".to_string(),
+                    fs_type: "Windows_FAT_32".to_string(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn unmounted_volumes_ignore_a_report_without_external_disks() {
+        assert!(
+            unmounted_from_list(
+                "<plist><dict><key>AllDisksAndPartitions</key><array/></dict></plist>"
+            )
+            .is_empty()
+        );
+        assert!(unmounted_from_list("<plist><dict/></plist>").is_empty());
     }
 }

@@ -463,6 +463,9 @@ pub struct MountViewSettings {
     /// entry and on manual refresh only).
     #[serde(with = "crate::watcher::serde_duration_ms")]
     pub poll_ms: std::time::Duration,
+    /// Whether a pass also lists unmounted filesystems the system reports as
+    /// mountable rows (udisks2 on Linux, `diskutil` on macOS).
+    pub show_unmounted_volumes: bool,
 }
 
 impl Default for MountViewSettings {
@@ -474,6 +477,7 @@ impl Default for MountViewSettings {
             lock_prompt: When::Never,
             preview_layout_index: 0,
             poll_ms: std::time::Duration::from_millis(2000),
+            show_unmounted_volumes: false,
         }
     }
 }

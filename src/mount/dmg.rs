@@ -11,6 +11,8 @@
 
 use std::path::Path;
 
+use ratatui::text::Span;
+
 use crate::{
     abspath::AbsPath,
     run::{
@@ -70,27 +72,35 @@ pub fn remount(source: &Path) -> Result<(), MountError> {
 
 /// Mount the external volume `device` on the blocking pool, reporting the
 /// mount points the backend found.
-pub fn mount_external_async(device: &Path) -> Result<(), MountError> {
-    if flight::begin_external(device).is_none() {
+pub fn mount_external_async(
+    device: &Path,
+    name: &str,
+) -> Result<(), MountError> {
+    if flight::begin_external(device, name).is_none() {
         return Ok(());
     }
 
-    let label = short_display(device, None);
-    TOAST::notice(ToastStyle::Info, format!("Remounting: {}", label.content));
+    // the label the list shows, so the toasts name the drive rather than a node
+    let shown = if name.is_empty() {
+        short_display(device, None)
+    } else {
+        Span::raw(name.to_string())
+    };
+    TOAST::notice(ToastStyle::Info, format!("Mounting: {}", shown.content));
     // in-flight mount: survives view switches until the spawn below retires it
-    TOAST::PERSIST.push(ToastStyle::Info, "Mounting", [label.clone()]);
+    TOAST::PERSIST.push(ToastStyle::Info, "Mounting", [shown.clone()]);
 
     let owned = device.to_path_buf();
     TASKS::spawn_blocking("mount external", move || {
         let result = backend::mount_external(&owned);
-        TOAST::pop("Mounting", &label);
+        TOAST::pop("Mounting", &shown);
 
         match result {
             Ok(points) => flight::complete_external_ok(&owned, &points),
             Err(err) => {
                 TOAST::notice(
                     ToastStyle::Error,
-                    format!("Failed to mount {}: {err}", label.content),
+                    format!("Failed to mount {}: {err}", shown.content),
                 );
                 flight::complete_external_err(&owned, err);
             }

@@ -648,8 +648,16 @@ impl FsView {
                         if row.strategy == MountStrategy::Custom {
                             item.tail = Ok([String::new(), row.name]);
                         } else if !has_path {
-                            let label = row.dest.as_deref().unwrap_or(row.source.as_path());
-                            item.tail = Ok([String::new(), label.to_string_lossy().into_owned()]);
+                            let label = if row.name.is_empty() {
+                                row.dest
+                                    .as_deref()
+                                    .unwrap_or(row.source.as_path())
+                                    .to_string_lossy()
+                                    .into_owned()
+                            } else {
+                                row.name.clone()
+                            };
+                            item.tail = Ok([String::new(), label]);
                         }
                         item.set_value(row.id);
                         item.set_mount_state(state);

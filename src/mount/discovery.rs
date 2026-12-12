@@ -22,6 +22,8 @@ use super::{
     MountRegistry, MountRow, MountState, MountStatus, MountStrategy, custom, source_key,
     sys::{self, DiscoveredMount, MountTable},
 };
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use super::same_device;
 
 /// Whether a mounts view is current. The view stack is thread-local, so view
 /// transitions publish their visibility here instead.
@@ -52,6 +54,17 @@ static PASS_INTERVAL_MS: AtomicU64 = AtomicU64::new(2000);
 /// Set the period between discovery passes.
 pub fn set_poll_interval(interval: Duration) {
     PASS_INTERVAL_MS.store(interval.as_millis() as u64, Ordering::Release);
+}
+
+/// Whether a pass also lists the unmounted filesystems the platform reports,
+/// from `[views.mounts] show_unmounted_volumes`.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+static SHOW_UNMOUNTED_VOLUMES: AtomicBool = AtomicBool::new(false);
+
+/// Set whether passes list unmounted filesystems as mountable rows.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub fn set_show_unmounted_volumes(show: bool) {
+    SHOW_UNMOUNTED_VOLUMES.store(show, Ordering::Release);
 }
 
 fn poll_interval() -> Duration {
@@ -215,5 +228,58 @@ pub fn run_discovery_pass() {
         }
     }
 
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if SHOW_UNMOUNTED_VOLUMES.load(Ordering::Acquire) {
+        adopt_unmounted_volumes(&table);
+    }
+
     VISIT_SCANNED.store(true, Ordering::Release);
+}
+
+/// Register a destination-less row for every unmounted filesystem the backend
+/// reports, and drop the rows whose device it no longer reports.
+///
+/// Mounted rows stay the mount table's business: a device the kernel says is
+/// mounted is left to `sys` (the daemon can lag a manual mount), and a row that
+/// already stands for the device keeps its history, error included. A reported
+/// row stands for a device rather than for session history, so an unplugged
+/// drive takes its row with it; a row that failed or is mid-mount keeps its
+/// place until it settles.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn adopt_unmounted_volumes(table: &MountTable) {
+    let Some(volumes) = super::backend::unmounted_volumes() else {
+        return;
+    };
+
+    for row in MountRegistry::rows() {
+        if row.strategy != MountStrategy::External
+            || row.dest.is_some()
+            || row.status != MountStatus::Success
+        {
+            continue;
+        }
+        if !volumes
+            .iter()
+            .any(|volume| same_device(&volume.device, &row.source))
+        {
+            MountRegistry::remove(row.id);
+        }
+    }
+
+    let known = MountRegistry::rows();
+    for volume in volumes {
+        let listed = known.iter().any(|row| {
+            row.strategy == MountStrategy::External && same_device(&row.source, &volume.device)
+        });
+        let mounted = table
+            .entries()
+            .iter()
+            .any(|entry| same_device(&entry.source, &volume.device));
+        if listed || mounted {
+            continue;
+        }
+        MountRegistry::register(
+            MountRow::external_device(volume.device, volume.label).with_fs_type(volume.fs_type),
+        );
+    }
 }

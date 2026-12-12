@@ -980,7 +980,7 @@ fn is_windows_external_bus(mount: &SystemMount) -> bool {
     if ok == 0 {
         return false;
     }
-    buf.desc.RemovableMedia
+    buf.desc.RemovableMedia != 0
         || [BusTypeUsb, BusType1394, BusTypeSd, BusTypeMmc].contains(&buf.desc.BusType)
 }
 

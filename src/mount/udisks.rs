@@ -34,6 +34,8 @@ use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 use super::MountError;
 #[cfg(target_os = "linux")]
 use super::output_error;
+#[cfg(target_os = "linux")]
+use super::same_device;
 
 #[cfg(target_os = "linux")]
 const UDISKS_DEST: &str = "org.freedesktop.UDisks2";
@@ -209,6 +211,51 @@ pub fn attached_at(source: &Path) -> Option<Vec<PathBuf>> {
 #[cfg(not(target_os = "linux"))]
 pub fn attached_at(_source: &Path) -> Option<Vec<PathBuf>> {
     None
+}
+
+/// Every unmounted filesystem UDisks2 knows about, sorted by device node, or
+/// `None` when the daemon cannot answer.
+///
+/// `HintIgnore` (udev `UDISKS_IGNORE`) keeps a device out of the user's view,
+/// and loop-backed devices belong to the image mounts rather than to the drive
+/// list, so both are skipped. `HintSystem` is deliberately not consulted: the
+/// desktop lists internal disks too, which is what keeps a dual-boot machine's
+/// data partitions reachable.
+#[cfg(target_os = "linux")]
+pub fn unmounted_volumes() -> Option<Vec<super::UnmountedVolume>> {
+    block_on(async {
+        let conn = system_connection().await.ok()?;
+        let objects = managed_objects(&conn).await.ok()?;
+
+        let mut volumes = Vec::new();
+        for obj_path in objects.keys() {
+            let Some(filesystem) = iface_props(&objects, obj_path, IFACE_FILESYSTEM) else {
+                continue;
+            };
+            if !prop_c_paths(filesystem, "MountPoints").is_empty() {
+                continue;
+            }
+            let Some(block) = iface_props(&objects, obj_path, IFACE_BLOCK) else {
+                continue;
+            };
+            if prop_bool(block, "HintIgnore") == Some(true) {
+                continue;
+            }
+            if parent_loop_of(&objects, obj_path).is_some() {
+                continue;
+            }
+            let Some(device) = prop_c_path(block, "Device") else {
+                continue;
+            };
+            volumes.push(super::UnmountedVolume {
+                device,
+                label: prop_string(block, "IdLabel").unwrap_or_default(),
+                fs_type: prop_string(block, "IdType").unwrap_or_default(),
+            });
+        }
+        volumes.sort_by(|a, b| a.device.cmp(&b.device));
+        Some(volumes)
+    })
 }
 
 /// Unmounts whatever `mount_point` maps, or, with `force`, whatever `source`
@@ -514,18 +561,6 @@ fn decode_c_path(bytes: &[u8]) -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "linux")]
-fn same_path(
-    a: &Path,
-    b: &Path,
-) -> bool {
-    a == b
-        || matches!(
-            (a.canonicalize(), b.canonicalize()),
-            (Ok(a), Ok(b)) if a == b
-        )
-}
-
-#[cfg(target_os = "linux")]
 fn iface_props<'a>(
     objects: &'a zbus::fdo::ManagedObjects,
     path: &OwnedObjectPath,
@@ -564,6 +599,22 @@ fn prop_c_paths(
                 .collect()
         })
         .unwrap_or_default()
+}
+
+#[cfg(target_os = "linux")]
+fn prop_bool(
+    props: &HashMap<String, OwnedVariant>,
+    key: &str,
+) -> Option<bool> {
+    bool::try_from(props.get(key)?.clone()).ok()
+}
+
+#[cfg(target_os = "linux")]
+fn prop_string(
+    props: &HashMap<String, OwnedVariant>,
+    key: &str,
+) -> Option<String> {
+    String::try_from(props.get(key)?.clone()).ok()
 }
 
 #[cfg(target_os = "linux")]
@@ -656,7 +707,7 @@ fn find_loops_for_source(
             continue;
         };
         if let Some(backing) = prop_c_path(loop_props, "BackingFile")
-            && same_path(&backing, source)
+            && same_device(&backing, source)
         {
             loops.push(obj_path.clone());
         }
@@ -685,11 +736,11 @@ fn find_block_by_device(
 ) -> Option<OwnedObjectPath> {
     objects.keys().find_map(|obj_path| {
         let props = iface_props(objects, obj_path, IFACE_BLOCK)?;
-        let matches = prop_c_path(props, "Device").is_some_and(|p| same_path(&p, device))
-            || prop_c_path(props, "PreferredDevice").is_some_and(|p| same_path(&p, device))
+        let matches = prop_c_path(props, "Device").is_some_and(|p| same_device(&p, device))
+            || prop_c_path(props, "PreferredDevice").is_some_and(|p| same_device(&p, device))
             || prop_c_paths(props, "Symlinks")
                 .iter()
-                .any(|p| same_path(p, device));
+                .any(|p| same_device(p, device));
         matches.then(|| obj_path.clone())
     })
 }

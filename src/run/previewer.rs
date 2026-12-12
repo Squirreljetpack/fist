@@ -42,7 +42,7 @@ pub(crate) fn format_mount_info(
     let mut lines: Vec<Line<'static>> = Vec::new();
 
     // Header
-    let title = if row.strategy == MountStrategy::Custom {
+    let title = if !row.name.is_empty() {
         row.name.clone()
     } else {
         let p = row.dest.as_deref().unwrap_or(row.source.as_path());
@@ -159,7 +159,7 @@ pub(crate) fn format_mount_info(
         }
         if !cfg.force_unmount.trim().is_empty() {
             lines.push(Line::from(vec![
-                label("Force umount"),
+                label("Force eject"),
                 Span::raw(cfg.force_unmount),
             ]));
         }

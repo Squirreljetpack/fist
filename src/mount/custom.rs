@@ -411,10 +411,21 @@ fn exists_on_non_local(
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn run_shell_captures_stderr_and_exit_code() {
-        let err = run_shell("echo 'probe failed' >&2; exit 3", None).unwrap_err();
+        // The shell is whatever `SHELL` resolved to: cmd needs `1>&2`,
+        // PowerShell gets no such redirection operator and writes to the
+        // error stream directly. `-Command` is PowerShell's script flag.
+        #[cfg(windows)]
+        let script = if cba::broc::SHELL.1 == "-Command" {
+            "[Console]::Error.WriteLine('probe failed'); exit 3"
+        } else {
+            "echo probe failed 1>&2 & exit 3"
+        };
+        #[cfg(unix)]
+        let script = "echo 'probe failed' >&2; exit 3";
+
+        let err = run_shell(script, None).unwrap_err();
         assert_eq!(err.message, "probe failed");
         assert_eq!(err.code, Some(3));
     }

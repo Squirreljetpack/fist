@@ -60,6 +60,8 @@ prompt = "⏏ > "
 # Period between discovery passes while the view is open (0: refresh on entry
 # and on manual refresh only).
 # poll_ms = 2000
+# List unmounted filesystems the system reports as mountable rows.
+show_unmounted_volumes = true
 
 # === SETTINGS ===
 

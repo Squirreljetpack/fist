@@ -359,6 +359,8 @@ pub async fn start(
     let custom_mounts = crate::config::load_mounts_config(crate::cli::paths::mounts_path());
     mount::custom::init(&custom_mounts);
     mount::discovery::set_poll_interval(GLOBAL::cfg().views.mounts.poll_ms);
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    mount::discovery::set_show_unmounted_volumes(GLOBAL::cfg().views.mounts.show_unmounted_volumes);
     sync_mode();
     if GLOBAL::cfg().smart_visibility.git_repo == When::Always {
         STORE::set(SmartGitVisibility);

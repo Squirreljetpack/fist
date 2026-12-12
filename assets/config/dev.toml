@@ -27,6 +27,7 @@ fs_status_template = '''
 
 [views.mounts]
 prompt = "⏏ > "
+show_unmounted_volumes = true
 
 ### STYLES ####
 #
