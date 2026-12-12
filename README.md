@@ -118,6 +118,7 @@ cargo build --release
 
 - `Up`/`Down`: Navigate (or `Up` in the initial position to to enter prompt).
 - `Left`/`Right`: Back/Enter.
+- `ctrl-hjkl`: Same arrow key bindings for the home row.
 - `Enter`: Default (system) open.
   - `Alt-Enter`: Print / Alternate open.
   - `Ctrl-Enter`: Open in background.
@@ -273,6 +274,12 @@ By default, `alt-s` and `alt-b` are bound to "smart" `Stash(name)` actions for t
 > [!NOTE]
 >
 > Combined with contextual [Menu actions](#menu), they are f:st's answer to the rare case of cross-view tasks such as possibly comparing files and folders or archiving: just push everything to the stash and run your action on there.
+
+### Mounts
+
+The Mounts view (`alt-e` → `show mounts`) lists active and session mounts: archive extractions, disk images, external volumes, remote filesystems, and custom mounts.
+
+<img src=".README.assets/mount.png" alt="Mount view listing active and historical mounts" width="666" />
 
 ### App
 
