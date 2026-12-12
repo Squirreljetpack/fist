@@ -13,7 +13,7 @@ Actions
 | action | bind | description |
 |--------|------|-------------|
 | Advance | | mount or enter |
-| Parent | | leave the mounts pane |
+| Back | | leave the mounts pane |
 | Accept | | mount or accept |
 | Trash | | unmount or drop a dead row |
 | Delete | | force (lazy) unmount |

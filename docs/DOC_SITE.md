@@ -27,7 +27,7 @@ Words the prose uses consistently. Where two spellings exist, the right column w
 | `fs`         | the binary, always in backticks              | fist                      |
 | pane         | a view with its own cwd, listing and query   | window                    |
 | overlay      | drawn over a pane, takes the keys while open | popup, modal              |
-| prompt       | the query bar; locked or unlocked            | search bar                |
+| prompt       | the query bar                                | search bar                |
 | query        | what is typed into the prompt                | filter, pattern           |
 | row          | a line in any list                           | item, entry               |
 | tail         | the second column's data                     | metadata, description     |
@@ -108,7 +108,6 @@ Every scene has a home. Primary reference first.
 | queue-complete | queue               | removing-reordering-and-filtering |
 | long-copy      | queue               | progress-and-the-status-line      |
 | extract        | queue               | extraction-rows                   |
-| prompt         | navigation-in-depth | prompt-locking                    |
 | cwd-prompt     | output-templates    | the-cwd-prompt-template           |
 | shell          | shell-integration   | line-editor-widgets               |
 | nav            | shell-integration   | the-nav-function                  |

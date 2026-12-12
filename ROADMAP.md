@@ -12,10 +12,11 @@ editing a completed/err task resets it to pending (is this always intuitive/desi
 
 # Cursor
 
-Parent does not restore to correct position when sort is active
+Back does not restore to correct position when sort is active
 changing filters resets cursor
 New File/Dir: Try put cursor on created
 (size) resort: Track item / keep at initial
+per-pane preview command for cwd focus (default none) maybe
 
 # Config
 

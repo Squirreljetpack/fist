@@ -46,15 +46,11 @@ max_height = 16
 # recenter_left_scroll_edge = true
 
 [binds]
-# Prompt-mode overrides: see mm.toml
-"prompt^^shift-left" = "Parent"
-"prompt^^shift-right" = "Advance"
-"prompt^^left" = "BackwardChar"
-"prompt^^right" = "ForwardChar"
+# Keep DeleteWord in the query bar: outside it, ctrl-backspace is Trash.
 "prompt^^ctrl-backspace" = "DeleteWord"
 
 # Vim-style arrows (ctrl-h/j/k/l need keyboard enhancement)
-"ctrl-h" = "Parent"
+"ctrl-h" = "Back"
 "ctrl-j" = "Down"
 "ctrl-k" = "Up"
 "ctrl-l" = "Advance"
@@ -62,8 +58,6 @@ max_height = 16
 "ctrl-m" = "Execute(echo hi | mm pager)"
 
 ### MM
-"shift-right" = "ForwardChar"
-"shift-left" = "BackwardChar"
 "tab" = ["ToggleSelection", "Down"]
 "ctrl-a" = "CycleSelections"
 "ctrl-shift-a" = "ClearSelections"
@@ -87,8 +81,10 @@ max_height = 16
 "alt-shift-hyphen" = "ShrinkPreview(5)"
 
 ### Views
-"right" = "Advance"
-"left" = "Parent"
+"right" = "ForwardChar"
+"left" = "BackwardChar"
+"shift-right" = "Advance"
+"shift-left" = "Back"
 "ctrl-f" = "Find"
 "ctrl-r" = "Search"
 "ctrl-g" = "History"
@@ -156,10 +152,6 @@ max_height = 16
 "alt-x" = "ExecutePrompt"
 # open a shell in the current directory
 "ctrl-esc" = "Execute($SHELL)" # (requires keyboard enhancement)
-
-### Prompt
-"ctrl-space" = "LockPrompt" # toggles the prompt (None = toggle)
-"alt-hyphen" = "LockPrompt"
 
 ### JumpOrAccept
 "alt-space" = "JumpOrAccept(0)"

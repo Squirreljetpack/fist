@@ -117,7 +117,7 @@ pub(crate) fn is_mounts_view_action(fa: &FsAction) -> bool {
         // the view's own operations
         FsAction::Confirm
             | FsAction::Advance
-            | FsAction::Parent
+            | FsAction::Back
             | FsAction::Remount
             | FsAction::ReloadMounts
             | FsAction::Unmount(_)
@@ -211,7 +211,7 @@ pub(crate) fn toggle_mounts_view(state: &mut MMState<'_>) {
     }
 }
 
-/// Leave the mounts view to the previous stack entry (`Parent`).
+/// Leave the mounts view to the previous stack entry (`Back`).
 pub(crate) fn pop_mounts_view(state: &mut MMState<'_>) {
     if STACK::stack_prev() {
         fs_reload(state, true, true);

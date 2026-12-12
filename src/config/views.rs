@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use cba::vec_;
 
-use crate::run::{FsView, mm_config::PromptLockedConfig};
+use crate::run::FsView;
 use fist_types::{When, filters::*};
 use matchmaker::config::{ShowCondition, StyleSetting};
 use ratatui::style::Color;
@@ -420,15 +420,12 @@ pub struct AppViewSettings {
     pub prompt_style: Option<StyleSetting>,
     /// Whether to show the preview when switching to this view. (Default: inherit).
     pub show_preview: Option<ShowCondition>,
+    /// Whether to enter the prompt when switching to this view
     #[serde(default = "default_never")]
     pub lock_prompt: When,
+
     /// Default preview layout index for this view
     pub preview_layout_index: u8,
-    // ----------------------------
-    /// Locked-prompt overrides for the app view, layered over the global
-    /// `[prompt_locked]` config.
-    #[serde(default)]
-    pub prompt_locked: PromptLockedConfig,
     // ----------------------------
     pub app_scan_directories: Vec<PathBuf>,
     /// Only list apps whose icon file can be resolved. Defaults to true on macOS.
@@ -443,7 +440,6 @@ impl Default for AppViewSettings {
             show_preview: None,
             lock_prompt: When::Never,
             preview_layout_index: 0,
-            prompt_locked: PromptLockedConfig::default(),
             app_scan_directories: Vec::new(),
             require_icon: cfg!(target_os = "macos"),
         }

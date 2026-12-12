@@ -2,18 +2,15 @@
 #
 [views.nav]
 show_preview = 60
-lock_prompt = "never"
 
 default_visibility = { hidden = true }
 ignore_patterns = [".DS_Store"]
 
 [views.find]
 show_preview = 60
-# lock_prompt = "auto"
 # exclusions = [ "~/Library", "~/micromamba", "~/.cache", "~/.Trash", "node_modules", "target" ]
 
 [views.search]
-lock_prompt = "auto"
 show_preview = 20
 preview_layout_index = 1
 
@@ -49,7 +46,8 @@ focus_cwd_on_click = true
 
 # Milliseconds within which a second click on the same results row advances
 # into it (enters a directory or runs the advance command on a file), and
-# within which a second click on the query bar leaves the prompt.
+# within which a second click on the focused query bar returns to directory
+# navigation.
 # Set to 0 to disable double clicks.
 double_click_interval_ms = 300
 

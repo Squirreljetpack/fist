@@ -18,7 +18,7 @@ Keys
 | Down(1) | | move down |
 | Advance | | next choice |
 | Redo | | next choice |
-| Parent | | previous choice |
+| Back | | previous choice |
 | Undo | | previous choice |
 | Accept | | finish the form, or commit the field being typed |
 | Help | | show this document |

@@ -349,7 +349,7 @@ impl ItemOptionsOverlay {
             Action::ForwardChar | Action::Custom(FsAction::Advance | FsAction::Redo) => {
                 self.cycle(1)
             }
-            Action::BackwardChar | Action::Custom(FsAction::Parent | FsAction::Undo) => {
+            Action::BackwardChar | Action::Custom(FsAction::Back | FsAction::Undo) => {
                 self.cycle(-1)
             }
             Action::Accept | Action::Quit(_) | Action::Custom(FsAction::ShowMenu) => {
@@ -581,7 +581,7 @@ mod tests {
             Some("thorough")
         );
 
-        // cycle backward via BackwardChar (what overlays receive for Parent) -> back to "balanced"
+        // cycle backward via BackwardChar (what overlays receive for Back) -> back to "balanced"
         overlay.handle_action(&Action::BackwardChar);
         assert!(
             QUEUE::scope_options(QueueScope::Shared, row)

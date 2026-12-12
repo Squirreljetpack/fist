@@ -1,9 +1,10 @@
-//! Mouse click dispatch: a left click on the query bar locks the prompt onto the
-//! cwd, a left click on a results row clears the toast, and a right click toggles
-//! the clicked row's selection. A second click within
+//! Mouse click dispatch: a left click on the query bar focuses the cwd (when
+//! `focus_cwd_on_click` is set), a left click on a results row leaves that
+//! focus and clears the toast, and a right click toggles the clicked row's
+//! selection. A second click within
 //! [`double_click_interval_ms`](crate::config::InterfaceConfig::double_click_interval_ms)
-//! leaves the prompt or advances into the row, or additionally opens the action
-//! menu of the right-clicked row.
+//! advances into the row, or returns a focused prompt to filesystem
+//! navigation, or additionally opens the action menu of the right-clicked row.
 
 use std::time::{Duration, Instant};
 
@@ -15,7 +16,8 @@ use crate::{
     run::{
         action::FsAction,
         query_prompt,
-        state::{GLOBAL, STORE, TOAST},
+        reload::enter_dir_view,
+        state::{GLOBAL, STACK, STORE, TOAST},
     },
     ui::OverlayId,
 };
@@ -40,18 +42,19 @@ pub fn click_handler(state: &mut MMState<'_>) {
     let double = is_double(&click);
     match (click.button, &click.target) {
         (MouseButton::Left, ClickTarget::Results { .. }) => {
+            // matchmaker already re-enabled the cursor and jumped it to the
+            // row, but the prompt marker would otherwise stay set behind it
+            leave_prompt(state);
             if double {
                 GLOBAL::send_action(FsAction::Advance);
             } else {
                 TOAST::clear_sustained();
             }
         }
-        // the offset only places the query cursor; lock and unlock ignore it
+        // the offset only places the query cursor; focus and unfocus ignore it
         (MouseButton::Left, ClickTarget::Query { .. }) => {
             if double {
-                if GLOBAL::cfg().interface.focus_cwd_on_click {
-                    leave_prompt(state);
-                }
+                prompt_to_nav(state);
             } else if GLOBAL::cfg().interface.focus_cwd_on_click {
                 query_prompt::enter_prompt(state);
             }
@@ -79,6 +82,20 @@ struct LastClick {
     at: Instant,
 }
 
+/// Whether two clicks count as the same target. The query bar's reported
+/// offset shifts when focusing it changes the prompt width, so the offset is
+/// ignored there; every other target keeps its exact identity.
+fn same_click(
+    last: &Click,
+    current: &Click,
+) -> bool {
+    last.button == current.button
+        && match (&last.target, &current.target) {
+            (ClickTarget::Query { .. }, ClickTarget::Query { .. }) => true,
+            (last, current) => last == current,
+        }
+}
+
 /// Whether this click repeats the previous one within the configured interval.
 /// A single click stores itself for the next one to compare against, and a pair
 /// is consumed, so a third click starts over.
@@ -87,16 +104,32 @@ fn is_double(click: &Click) -> bool {
     if interval == 0 {
         return false;
     }
-    let double = STORE::take::<LastClick>().is_some_and(|last| {
-        last.click == *click && last.at.elapsed() < Duration::from_millis(interval)
-    });
-    if !double {
-        STORE::set(LastClick {
-            click: click.clone(),
-            at: Instant::now(),
-        });
+    if let Some(last) = STORE::take::<LastClick>()
+        && same_click(&last.click, click)
+        && last.at.elapsed() < Duration::from_millis(interval)
+    {
+        return true;
     }
-    double
+    STORE::set(LastClick {
+        click: click.clone(),
+        at: Instant::now(),
+    });
+    false
+}
+
+/// Leave a focused prompt for filesystem navigation: in the Nav view go to the
+/// parent directory, elsewhere open the focused directory in a Nav view, and in
+/// panes without a cwd just leave the prompt.
+fn prompt_to_nav(state: &mut MMState<'_>) {
+    if !query_prompt::in_prompt() {
+        return;
+    }
+    leave_prompt(state);
+    if STACK::nav_cwd().is_some() {
+        GLOBAL::send_action(FsAction::Back);
+    } else if let Some(cwd) = STACK::cwd() {
+        enter_dir_view(state, cwd);
+    }
 }
 
 /// Toggle the selection of the row under the cursor. The overlay dispatch
@@ -131,5 +164,29 @@ fn jump_to_row(
 fn leave_prompt(state: &mut MMState<'_>) {
     if query_prompt::in_prompt() {
         query_prompt::lock_prompt(state, false);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn click(target: ClickTarget) -> Click {
+        Click {
+            button: MouseButton::Left,
+            target,
+        }
+    }
+
+    #[test]
+    fn double_click_ignores_query_offset_shift() {
+        assert!(same_click(
+            &click(ClickTarget::Query { offset: Some(3) }),
+            &click(ClickTarget::Query { offset: Some(1) }),
+        ));
+        assert!(!same_click(
+            &click(ClickTarget::Results { row: 1 }),
+            &click(ClickTarget::Results { row: 2 }),
+        ));
     }
 }

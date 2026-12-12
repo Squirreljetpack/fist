@@ -19,23 +19,14 @@ use crate::{
 };
 
 /// Rebuild the query and status configs from the fixed base and the locked
-/// overrides. The app view's nested `prompt_locked` layers over the global one.
+/// overrides.
 fn apply_config(state: &mut MMState<'_>) {
     let base = STORE::get::<RenderConfig>().expect("base render config must be stored");
     let mut query = base.query.clone();
     let mut status = base.status.clone();
     if STORE::contains::<PromptLocked>() {
-        let mut overrides =
+        let overrides =
             STORE::get::<PromptLockedConfig>().expect("locked render overrides must be stored");
-        if STACK::in_app() {
-            let app = &GLOBAL::cfg().views.app.prompt_locked;
-            if let Some(q) = &app.query {
-                overrides.query = Some(q.clone());
-            }
-            if let Some(s) = &app.status {
-                overrides.status = Some(s.clone());
-            }
-        }
         if let Some(q) = overrides.query {
             query.apply(q);
         }
@@ -154,7 +145,7 @@ pub fn in_prompt() -> bool {
 /// Prompt entry for a "cursor-disabling pathway" (Up/Down past the ends,
 /// first Accept, JumpOrAccept(0)): enters the prompt and locks the active item
 /// onto the cwd — actions then apply to the cwd. Returns `false` (and does
-/// nothing) when there is no cwd to point at — Apps views — in which case
+/// nothing) when there is no cwd to point at — the App and Mounts panes — in which case
 /// the caller passes the triggering key through. Unlike [`lock_prompt`]
 /// this entry also disables the results cursor: the prompt shows the cwd,
 /// the selection is the locked item.

@@ -74,7 +74,7 @@ pub enum FsAction {
     Advance,
     /// In [FsView::Nav], enter the parent of the current directory.
     /// In other views, enter the parent of the current item.
-    Parent,
+    Back,
     /// Search in the current directory.
     Find,
     /// Full text search in the current directory.
@@ -432,7 +432,7 @@ pub fn fsaction_aliaser(
 
             // Actions which only trigger when not in the prompt:
             // -------------------------------------------------
-            FsAction::Parent => {
+            FsAction::Back => {
                 if raw_input || nav_gated_in_app() {
                     acs![Action::BackwardChar]
                 } else {
@@ -1005,7 +1005,7 @@ pub fn fsaction_handler(
             }
         }
         FsAction::Unmount(mount_point) => handle_unmount_path(state, mount_point),
-        FsAction::Parent => {
+        FsAction::Back => {
             if in_mounts_view() {
                 pop_mounts_view(state);
                 return;
@@ -2276,7 +2276,7 @@ enum_from_str_display! {
     FsAction;
 
     units:
-    Advance, Parent, Find, Search, History, App,
+    Advance, Back, Find, Search, History, App,
     Undo, Redo,
     ShowOptions, Help, ShowQueue, ShowMounts, Remount,
     ShowMenu, CycleFilter, ToggleFilter,

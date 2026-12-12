@@ -199,7 +199,7 @@ pub struct InterfaceConfig {
     // actions
     /// The command template to execute when [FsAction::Advance](`crate::run::FsAction::Advance`) is invoked on a file.
     pub advance_command: String,
-    /// When false, `Trash`, `Delete`, `Parent`, and `Advance` are remapped in
+    /// When false, `Trash`, `Delete`, `Back`, and `Advance` are remapped in
     /// the app view to `DeleteWord`, `BackwardChar`, and `ForwardChar`, as they
     /// are under `--simple-ui`. When true, they run their actions there.
     pub allow_nav_in_app: bool,
@@ -226,7 +226,7 @@ pub struct InterfaceConfig {
     pub remove_db_record_action: RemoveDbRecordAction,
     /// Hide the preview while the cursor is disabled (locked onto the cwd).
     pub hide_preview_when_cursor_disabled: bool,
-    /// When false, Parent inside a preview extraction leaves the archive
+    /// When false, Back inside a preview extraction leaves the archive
     /// (going to the directory that contains it) instead of exposing the
     /// per-process extraction root.
     pub allow_enter_unzip_directory: bool,

@@ -36,30 +36,31 @@ Start typing and the list filters as you go.
 
 ## Keys to remember
 
-| Keys                       | Action                                        |
-| -------------------------- | --------------------------------------------- |
-| `F1` / `alt-h`             | Help for the current view                     |
-| `Left` / `Right`           | Go to parent / step in                        |
-| `Tab`                      | Select                                        |
-| `ctrl-f` / `ctrl-r`        | Find files / search contents                  |
-| `ctrl-g`                   | History                                       |
-| `ctrl-z` / `alt-z`         | Go back / forward                             |
-| `alt-e`                    | Context menu                                  |
-| `ctrl-x` / `ctrl-c` / `ctrl-v` | Cut, copy, paste                          |
-| `ctrl-q`                   | Queue                                         |
-| `f2`                       | Rename                                        |
-| `delete`                   | Move to trash                                 |
-| `alt-x`                    | Run a shell command                           |
+| Keys                           | Action                       |
+| ------------------------------ | ---------------------------- |
+| `F1` / `alt-h`                 | Help for the current view    |
+| `Left` / `Right`               | Move within the query        |
+| `Shift-Left` / `Shift-Right`   | Go to parent / step in       |
+| `Tab`                          | Select                       |
+| `ctrl-f` / `ctrl-r`            | Find files / search contents |
+| `ctrl-g`                       | History                      |
+| `ctrl-z` / `alt-z`             | Go back / forward            |
+| `alt-e`                        | Context menu                 |
+| `ctrl-x` / `ctrl-c` / `ctrl-v` | Cut, copy, paste             |
+| `ctrl-q`                       | Queue                        |
+| `f2`                           | Rename                       |
+| `delete`                       | Move to trash                |
+| `alt-x`                        | Run a shell command          |
 
 ## Two ideas worth knowing
 
 **One list, many views.** The directory view (`Nav`), `Find`, `Search`, `History`, `Stash`, and custom views all share one interface, so selection, previews, the context menu, and the queue work identically in each. Every change of view is pushed onto a stack, which is why `ctrl-z` can always take you back.
 
-**Prompt locking.** In `Nav`, `Left` and `Right` navigate, while `shift-left` and `shift-right` move the text cursor in the query. In `Find` and `Search`, or after pressing `Up` into the prompt, the query bar is locked, shown by a red underline, and the two pairs swap roles so you can edit your query naturally. `ctrl-space` toggles the lock at any time.
+**Cwd focus.** `Left` and `Right` move the text caret in the query, while `shift-left` and `shift-right` run `Back` and `Advance` to move between directories. Pressing `Up` on the first result, or `alt-space`, focuses the current directory in the query bar, so actions apply to that directory instead of the highlighted row; `Down` or a click on a result leaves it. In the Nav view, a double click on the focused query bar goes up one directory.
 
 ## Next steps
 
 - [Documentation](https://squirreljetpack.github.io/fist-docs/)
-- [Navigation and prompt locking](https://squirreljetpack.github.io/fist-docs/navigation-in-depth)
+- [Navigation in depth](https://squirreljetpack.github.io/fist-docs/navigation-in-depth)
 - [Menu actions and the Lua API](https://squirreljetpack.github.io/fist-docs/menu-actions)
 - [Shell integration](https://squirreljetpack.github.io/fist-docs/shell-integration)

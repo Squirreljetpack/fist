@@ -116,9 +116,9 @@ cargo build --release
 
 ### Bindings overview
 
-- `Up`/`Down`: Navigate (or `Up` in the initial position to to enter prompt).
-- `Left`/`Right`: Back/Enter.
-- `ctrl-hjkl`: Same arrow key bindings for the home row.
+- `Up`/`Down`/`ctrl-j`/`ctrl-k`: Navigate (or `Up` in the initial position to focus the current directory).
+- `Shift-Left`/`Shift-Right`/`ctrl-h`/`ctrl-l`: Back/Enter.
+- `Left`/`Right`: Move within the query.
 - `Enter`: Default (system) open.
   - `Alt-Enter`: Print / Alternate open.
   - `Ctrl-Enter`: Open in background.
@@ -134,7 +134,7 @@ cargo build --release
 
 - `ctrl-x`/`ctrl-c`/`ctrl-v`: Move, Copy, Paste.
 - `delete/shift-delete`: Trash/Delete.
-- `alt-e`: Open menu.
+- `ctrl-e`: Open menu.
 - `ctrl-q`: Open queue.
 - `ctrl-o`/`ctrl-,`: Open options.
 
@@ -156,8 +156,7 @@ cargo build --release
 - `alt-p`: Maximize [extended](#lessfilter) preview.
 - `/` and `~`: Jump to home
 - `ctrl-1`..`ctrl-9`: JumpOrAccept
-- `alt-space`: JumpOrAccept(prompt)
-- `ctrl-space`, `alt-hyphen`: toggle prompt lock
+- `alt-space`: focus the current directory
 
 > [!NOTE]
 >
@@ -179,21 +178,9 @@ To begin, call `fs` without any positional arguments.
 
 <img src=".README.assets/nav-view.png" alt="Navigation view with a fuzzy query and a directory-tree preview" width="666" />
 
-Once inside, you can navigate and re-enter from other views by pressing the `left`/`right` arrow keys (corresponding to the `Parent`/ `Advance` actions). Press `alt-h` to show a full list of available actions.
+Once inside, you can navigate and re-enter from other views by pressing `shift-left`/`shift-right` (the `Back`/`Advance` actions). Press `alt-h` to show a full list of available actions.
 
-##### Prompt locking
-
-> [!NOTE]
->
-> The following describes what is probably the least straightforward feature of F:st. Hopefully, it will make more sense when you start to use it. If not, the behavior comes from a block of bind definitions in [`mm.toml`](https://github.com/Squirreljetpack/fist/blob/main/assets/config/mm.toml)[^customization-philosophy] that you can delete to disable.
-
-F:st binds `left`/`right` to actions to emulate a traditional file manager experience and to keep all the (most useful) navigation keys together. Unfortunately, because the prompt is also available for typing, the `ForwardChar`/`BackwardChar` actions end up bound to `shift-left`/`right`, and this can be a bit unexpected at first. To prevent accidents in query-reliant views like [`Find`](#find) or [`Search`](#search), the query bar locks when entering these views: indicated by a red underline. When the prompt is locked, the `left`/`right` and `shift-left`/`right` keys switch roles, so that `left`/`right` reverts to only moving the caret in your query. `ctrl+backspace` also returns to `DeleteWord` instead of `Trash`.
-
-The locked state can also be entered by *entering the prompt* -- pressing up at the first result, (or down at the last with `results.cycle`). Note that `in_prompt` ⇒ `locked_prompt`: in this state, the prompt displays your current directory, and all actions apply to that instead. To exit the prompt, just press up or down again. To toggle *the locked state*, press `ctrl-space` or `alt-hyphen`[^prompt-lock] -- but this is not often necessary.
-
-[^prompt-lock]: necessarily, this will also drop you out of the prompt if you were in it
-
-[^customization-philosophy]: One of the guiding heuristics of the project is to provide the best out-of-the-box experience through opiniated defaults, but full power should always remain with the user: underneath the surface, everything is customizable or extensible.
+Pressing `up` on the first result, or `alt-space`, focuses the current directory in the query bar. Press `down` or click a result to leave. Double clicking acts like `Advance`.
 
 ### Find
 
@@ -357,7 +344,7 @@ where a key is bound to a sequence of actions[^doc-actions]. The full list of ac
 
 For example, the default `mm.toml` binds `Ctrl-Esc` to `Execute($SHELL)`: the inner string is executed in your shell environment, allowing you to drop into a shell from your current directory in f:st.
 
-Moreover, f:st uses the same system for bindings as [matchmaker](https://squirreljetpack.github.io/matchmaker-docs/11-binds-and-actions), with only the app-specific actions differing. This entails some niche but maybe cool features, such as that not only keys, but events can be bound to, and also that bindings can also be mode-specific, such as being present only on certain view types, or when the prompt is locked.
+Moreover, f:st uses the same system for bindings as [matchmaker](https://squirreljetpack.github.io/matchmaker-docs/11-binds-and-actions), with only the app-specific actions differing. This entails some niche but maybe cool features, such as that not only keys, but events can be bound to, and also that bindings can also be mode-specific, such as being present only on certain view types.
 
 [^mm_toml]: `fs --dump-config` to initialize it
 

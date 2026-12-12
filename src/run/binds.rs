@@ -45,7 +45,7 @@ pub fn retain_simple_ui(binds: &mut BindMap<FsAction>) {
         for a in &mut actions.0 {
             match a {
                 Action::Custom(FsAction::Trash(_) | FsAction::Delete(_)) => *a = Action::DeleteWord,
-                Action::Custom(FsAction::Parent) => *a = Action::BackwardChar,
+                Action::Custom(FsAction::Back) => *a = Action::BackwardChar,
                 Action::Custom(FsAction::Advance) => *a = Action::ForwardChar,
                 _ => {}
             }
@@ -61,7 +61,7 @@ pub fn app_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
     std::sync::Arc::new(move |a: &Action<FsAction>| {
         if !allow_nav {
             match a {
-                Action::Custom(FsAction::Parent) => return Some(acs![Action::BackwardChar]),
+                Action::Custom(FsAction::Back) => return Some(acs![Action::BackwardChar]),
                 Action::Custom(FsAction::Advance) => return Some(acs![Action::ForwardChar]),
                 Action::Custom(FsAction::Trash(_) | FsAction::Delete(_)) => {
                     return Some(acs![Action::DeleteWord]);
@@ -167,7 +167,7 @@ fn config_as_code() -> BindMap<FsAction> {
         // Views
         // ----------------------------------
         key!(shift-right) => FsAction::Advance,
-        key!(shift-left) => FsAction::Parent,
+        key!(shift-left) => FsAction::Back,
         key!(ctrl-f) => FsAction::Find,
         key!(ctrl-r) => FsAction::Search,
         key!(ctrl-g) => FsAction::History,
@@ -206,9 +206,6 @@ fn config_as_code() -> BindMap<FsAction> {
         key!(alt-b) => FsAction::PushStash("bookmarks".into()),
         key!(alt-shift-b) => FsAction::OpenStash("bookmarks".into()),
 
-        // Prompt
-        // ----------------------------------
-        key!(ctrl-space), key!(alt-hyphen) => FsAction::LockPrompt(None), // None toggles the prompt
 
         // Execute
         // ----------------------------------

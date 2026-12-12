@@ -9,7 +9,7 @@ Keys
 ----
 | action | bind | description |
 |--------|------|-------------|
-| Parent | | previous pane (the left arrow) |
+| Back | | previous pane |
 | Advance | | next pane (the right arrow) |
 | Up(1) | | move up |
 | Down(1) | | move down |

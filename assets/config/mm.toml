@@ -1,3 +1,5 @@
+# https://squirreljetpack.github.io/fist-docs/mm.toml
+
 [tui]
 min = 12
 # When false, tries the system clipboard before the osc52 protocol
@@ -51,19 +53,6 @@ max = 20
 wrap = true
 scroll_wrap = true
 
-# How `<MM_IMAGE>` preview output is rendered (values are the defaults).
-[preview.image]
-# protocol = "auto" # auto|characters|sixel|kitty|iterm2|none
-# horizontal_fit = "contain" # contain[:cells]|fill[:cells]|crop
-# vertical_fit = "crop"
-# filter = "triangle" # nearest|triangle|catmull-rom|gaussian|lanczos3
-# scroll = 0
-
-# Preview command handling.
-[previewer]
-# parse `<MM_IMAGE>` headers in preview command output
-# images = true
-
 [overlay]
 frame = { type = "Rounded", fg = "DarkGray", padding = 1 }
 
@@ -93,26 +82,17 @@ frame = { sides = "BOTTOM", fg = "red" }
 # recenter_left_scroll_edge = true
 
 [binds]
-# Prompt locking: Arrow keys navigate when unlocked, and move cursor when locked
-"prompt^^shift-left" = "Parent"
-"prompt^^shift-right" = "Advance"
-"prompt^^left" = "BackwardChar"
-"prompt^^right" = "ForwardChar"
-"prompt^^ctrl-backspace" = "DeleteWord"
-"left" = "Parent"
-"right" = "Advance"
-"shift-left" = "BackwardChar"
-"shift-right" = "ForwardChar"
-"ctrl-space" = "LockPrompt"
-"alt-hyphen" = "LockPrompt"
+# Arrow keys edit the query; shift+arrows navigate directories.
+"left" = "BackwardChar"
+"right" = "ForwardChar"
+"shift-left" = "Back"
+"shift-right" = "Advance"
 
-# Consistent scheme (disable above and uncomment below): Arrow keys always move the cursor
-# If you do this, you can also remove prompt_lock = "auto" from your config.toml so the prompt doesn't automatically lock
-# "shift-left" = "Parent"
-# "shift-right" = "Advance"
+# Keep DeleteWord in the query bar: outside it, ctrl-backspace is Trash.
+"prompt^^ctrl-backspace" = "DeleteWord"
 
 # Vim arrows (needs keyboard enhancement)
-"ctrl-h" = "Parent"
+"ctrl-h" = "Back"
 "ctrl-j" = "Down"
 "ctrl-k" = "Up"
 "ctrl-l" = "Advance"
@@ -197,7 +177,6 @@ frame = { sides = "BOTTOM", fg = "red" }
 "alt-b" = "Stash(bookmarks)"
 
 ### Preview / Execute
-### (DEFAULTS) ####
 # "?" = "LFPreview(Preview)"
 # "alt-/" = "LFPreview(Info)"
 "alt-i" = "LFPreview(Info)"
@@ -212,7 +191,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-enter" = "Lessfilter(Open)"
 "alt-o" = "Lessfilter(Open)"
 # A free preset for any user purpose (configure in lessfilter.toml)
-# This can be used to open a *file* with $VISUAL
+# This can be used to say, open a *file* with $VISUAL
 "alt-8" = "LFPaged(Alternate)"
 # Maximize preview
 # Incidentally, this is same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
@@ -222,7 +201,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 # open the execute bar: type a shell command to run in the current directory
 "alt-x" = "ExecutePrompt"
 # open a shell in the current directory
-"ctrl-esc" = "Execute($SHELL)" # (requires keyboard enhancement)
+"ctrl-esc" = "Execute($SHELL)"
 
 ### JumpOrAccept
 "alt-space" = "JumpOrAccept(0)"

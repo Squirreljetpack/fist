@@ -290,8 +290,7 @@ fn mounts_extra_help(
 
 fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
     let options = bind_keys(&FsAction::ShowOptions.into(), binds);
-    let lock = bind_keys(&FsAction::LockPrompt(None).into(), binds);
-    let parent = keys_or_unbound(FsAction::Parent.into(), binds);
+    let back = keys_or_unbound(FsAction::Back.into(), binds);
     let advance = keys_or_unbound(FsAction::Advance.into(), binds);
     let backward = keys_or_unbound(Action::BackwardChar, binds);
     let forward = keys_or_unbound(Action::ForwardChar, binds);
@@ -317,16 +316,9 @@ fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
 
     out.push_str("\n\n");
     out.push_str(&format!(
-        "A note on the arrow keys: {parent} / {advance} are bound to Parent / \
-         Advance (move between directories), while {backward} / {forward} are \
-         bound to BackwardChar / ForwardChar (move within the query). The two \
-         pairs are easy to confuse."
+        "{back} / {advance} move between directories; {backward} / {forward} \
+         move within the query."
     ));
-    if !lock.is_empty() {
-        out.push_str(&format!(
-            " Locking the prompt ({lock}) prevents the keys from moving between directories."
-        ));
-    }
     out
 }
 

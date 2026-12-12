@@ -23,7 +23,7 @@ pub struct ShellCommand {
     #[arg(long, default_value_t = String::from("Z"))]
     pub open_name: String,
     /// Arguments passed to the history views opened by the open function
-    #[arg(long, default_value_t = String::from("--sort=atime --lock-prompt=always"))]
+    #[arg(long, default_value_t = String::from("--sort=atime"))]
     pub open_args: String,
     /// Command used by open function
     #[arg(long, default_value_t = default_open_cmd())]

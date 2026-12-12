@@ -4,7 +4,7 @@
 # a few of the options for which preference is particularly subjective, or which are
 # likely to be of interest to users.
 
-# For a full reference, consult the docs (https://squirreljetpack.github.io/fist-docs/configuration).
+# Reference: https://squirreljetpack.github.io/fist-docs/configuration
 
 # === VIEWS ===
 [views.nav]
@@ -15,13 +15,11 @@ show_preview = 60
 
 [views.find]
 show_preview = 60
-lock_prompt = "auto"
 
 # exclusions = [ "~/Library", "~/micromamba", "~/.cache", "~/.Trash", "node_modules", "target" ]
 
 [views.search]
 show_preview = 20
-lock_prompt = "auto"
 preview_layout_index = 1
 
 one_line = true
@@ -106,13 +104,16 @@ refind = "Search"
 ### MISC ###
 
 [interface]
-# Remap Trash, Delete, Parent, and Advance in the app view like --simple-ui does.
+# Remap Trash, Delete, Back, and Advance in the app view like --simple-ui does.
 # allow_nav_in_app = true
 
 # hide the preview when in the query bar
 # hide_preview_when_cursor_disabled = true
 
 remove_db_record_action = "Trash" # Trash | Delete | None
+
+# Window for a second click on the same spot to count as a double click.
+double_click_interval_ms = 300
 
 # prompt prefix when in the query bar: https://squirreljetpack.github.io/fist-docs/16-output-templates#the-format-template
 # cwd_prompt = '{2~2} '
