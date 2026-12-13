@@ -170,7 +170,7 @@ cargo build --release
 
 Documentation for configuration can be found in [config.md](https://github.com/Squirreljetpack/fist/blob/main/user_docs/config.md), [mm.md](https://github.com/Squirreljetpack/fist/blob/main/user_docs/mm.md).
 
-You can also get it straight from the source: [Main Config](./src/config/mod.rs), [Views](./src/config/views.rs), [Styling](./src/config/styles.rs), [Miscellaneous UI](./src/config/ui.rs), [Lessfilter](./src/lessfilter/config.rs), [Lessfilter](./src/lessfilter/config.rs), [Matchmaker Config](./src/run/mm_config.rs).
+You can also get it straight from the source: [Main Config](./src/config/mod.rs), [Views](./src/config/views.rs), [Styling](./src/config/styles.rs), [Miscellaneous UI](./src/config/ui.rs), [Lessfilter](./src/lessfilter/config.rs), [Matchmaker Config](./src/run/mm_config.rs).
 
 [`fs :tool check`](#others) checks your configuration files and installed menu actions for errors.
 

@@ -110,6 +110,8 @@ pub enum FsAction {
     Help,
     /// Display the queue overlay (the app view while in the app view).
     ShowQueue,
+    /// Display the view picker overlay (view types, stashes, and stack navigation).
+    ShowViews,
     /// Display the mounts view (toggle when already current).
     Mounts,
     /// Retry mounting the highlighted row in the mounts view without navigating.
@@ -488,6 +490,9 @@ pub fn fsaction_aliaser(
             }
             FsAction::ShowOptions => {
                 acs![Action::Overlay(OverlayId::Options.index())]
+            }
+            FsAction::ShowViews => {
+                acs![Action::Overlay(OverlayId::Views.index())]
             }
             FsAction::Confirm => {
                 acs![Action::Overlay(OverlayId::Confirm.index())]
@@ -2286,7 +2291,7 @@ enum_from_str_display! {
     units:
     Advance, Back, Find, Search, History, App,
     Undo, Redo,
-    ShowOptions, Help, ShowQueue, Mounts, Remount,
+    ShowOptions, Help, ShowQueue, ShowViews, Mounts, Remount,
     ShowMenu, CycleFilter, ToggleFilter,
     Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename, ExecutePrompt;
 

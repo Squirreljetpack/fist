@@ -20,7 +20,7 @@ pub enum OverlayId {
     Confirm = 3,
     Menu = 4,
     Empty = 5,
-    SwitchView = 6,
+    Views = 6,
 }
 
 impl OverlayId {

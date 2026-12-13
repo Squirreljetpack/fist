@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use crate::cli::paths::pager_cfg_path;
 
 /// Configure the built-in (`minus`) pager.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PagerConfig {
     /// Show line numbers.
@@ -28,20 +28,6 @@ pub struct PagerConfig {
 
     /// Copy the mouse selection on release instead of waiting for `y`.
     pub copy_on_select: bool,
-}
-
-impl Default for PagerConfig {
-    fn default() -> Self {
-        Self {
-            line_numbers: false,
-            follow: false,
-            prompt: None,
-            wrap: false,
-            mouse_horizontal_scroll: false,
-            smart_case: true,
-            copy_on_select: false,
-        }
-    }
 }
 
 static PAGER_CFG: LazyLock<PagerConfig> = LazyLock::new(|| {

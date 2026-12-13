@@ -18,12 +18,12 @@ use std::{
 
 use crate::run::{action::FsAction, state::GLOBAL};
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use super::same_device;
 use super::{
     MountRegistry, MountRow, MountState, MountStatus, MountStrategy, custom, source_key,
     sys::{self, DiscoveredMount, MountTable},
 };
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-use super::same_device;
 
 /// Whether a mounts view is current. The view stack is thread-local, so view
 /// transitions publish their visibility here instead.
