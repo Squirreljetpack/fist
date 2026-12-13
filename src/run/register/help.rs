@@ -275,7 +275,7 @@ fn view_extra_help(binds: &ResolvedBindMap<FsAction>) -> Option<String> {
     STACK::with_current(|view| match view {
         FsView::Nav { .. } => Some(nav_extra_help(binds)),
         FsView::Search { .. } => Some(search_extra_help(binds)),
-        FsView::Apps { .. } => Some(apps_extra_help(binds)),
+        FsView::Programs { .. } => Some(programs_extra_help(binds)),
         _ => None,
     })
 }
@@ -331,12 +331,12 @@ fn search_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
     )
 }
 
-fn apps_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
+fn programs_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
     let accept = keys_or_unbound(Action::Accept, binds);
     let print = keys_or_unbound(Action::Print(String::new()), binds);
 
     format!(
-        "Lists the apps on your system according to frecency. {accept} runs the \
+        "Lists the programs on your system according to frecency. {accept} runs the \
          highlighted one on the items the view was opened with; {print} runs it \
          without exiting."
     )

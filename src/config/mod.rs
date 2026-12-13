@@ -200,9 +200,9 @@ pub struct InterfaceConfig {
     /// The command template to execute when [FsAction::Advance](`crate::run::FsAction::Advance`) is invoked on a file.
     pub advance_command: String,
     /// When false, `Trash`, `Delete`, `Back`, and `Advance` are remapped in
-    /// the app view to `DeleteWord`, `BackwardChar`, and `ForwardChar`, as they
+    /// the programs view to `DeleteWord`, `BackwardChar`, and `ForwardChar`, as they
     /// are under `--simple-ui`. When true, they run their actions there.
-    pub allow_nav_in_app: bool,
+    pub allow_nav_in_programs: bool,
     /// If true, the functions of the Accept and Print actions will be swapped.
     pub alt_accept: bool,
     /// If true, a print emits the current item instead of the selection; a sink
@@ -219,7 +219,7 @@ pub struct InterfaceConfig {
     /// Whether right clicks act on the results: a right click toggles the
     /// clicked row's selection, and a double right click also opens the menu.
     pub process_right_clicks: bool,
-    /// Which action deletes records in database-backed views (stashes and the files/folders/apps history).
+    /// Which action deletes records in database-backed views (stashes and the files/folders/programs history).
     /// When `Trash`, Trash removes the database record while Delete operates on the real path.
     /// When `Delete`, Delete removes the database record while Trash operates on the real path.
     /// When `None` (default), neither removes database records: both operate on the real paths.
@@ -279,7 +279,7 @@ impl Default for InterfaceConfig {
             double_click_interval_ms: 0,
             process_right_clicks: false,
             advance_command: Preset::Edit.to_command_string(When::Auto, false),
-            allow_nav_in_app: false,
+            allow_nav_in_programs: false,
             cwd_prompt: "{=} ".into(),
             toast_on_empty: true,
             jump_or_advance: false,

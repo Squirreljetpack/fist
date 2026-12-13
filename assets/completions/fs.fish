@@ -64,8 +64,8 @@ complete -c fs -n "__fish_fs_needs_command" -l cd -d 'print the first match'
 complete -c fs -n "__fish_fs_needs_command" -l list
 complete -c fs -n "__fish_fs_needs_command" -l help
 complete -c fs -n "__fish_fs_needs_command" -s V -l version -d 'Print version'
-complete -c fs -n "__fish_fs_needs_command" -a ":open" -d 'Launch apps and files'
-complete -c fs -n "__fish_fs_needs_command" -a ":o" -d 'Launch apps and files'
+complete -c fs -n "__fish_fs_needs_command" -a ":open" -d 'Launch programs and files'
+complete -c fs -n "__fish_fs_needs_command" -a ":o" -d 'Launch programs and files'
 complete -c fs -n "__fish_fs_needs_command" -a ":file" -d 'Recent files'
 complete -c fs -n "__fish_fs_needs_command" -a ":dir" -d 'Recent folders'
 complete -c fs -n "__fish_fs_needs_command" -a ":fd" -d 'Find and browse. (Default)'

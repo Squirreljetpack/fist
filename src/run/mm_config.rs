@@ -49,9 +49,9 @@ pub struct MMConfig {
     /// Queue overlay
     #[serde(default)]
     pub queue: QueueConfig,
-    /// App overlay
+    /// Programs overlay
     #[serde(default)]
-    pub app: QueueConfig,
+    pub programs: QueueConfig,
     /// Options overlay
     #[serde(default)]
     pub options: OptionsConfig,
@@ -186,10 +186,10 @@ pub fn get_mm_cfg(
         full.apply(p);
         mm_cfg.queue.frame = Ok(full)
     }
-    if let Err(p) = mm_cfg.app.frame {
+    if let Err(p) = mm_cfg.programs.frame {
         let mut full = mm_cfg.overlay.frame.clone();
         full.apply(p);
-        mm_cfg.app.frame = Ok(full)
+        mm_cfg.programs.frame = Ok(full)
     }
     if let Err(p) = mm_cfg.confirm.frame {
         let mut full = mm_cfg.overlay.frame.clone();

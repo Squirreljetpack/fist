@@ -6,7 +6,7 @@ Sidebar grouping:
 
 - Getting started: `index`, `getting-started`, `actions`
 - Panes: `panes`, `navigation-in-depth`, `find-pane`, `search-pane`,
-  `history-database`, `stash-panes`, `custom-pane`, `app`, `visibility`,
+  `history-database`, `stash-panes`, `custom-pane`, `programs`, `visibility`,
   `sorting` (plus `mount-pane` once complete)
 - Menu: `menu-actions`, `queue`, `lua`
 - Configuration: `configuration`, `mm.toml`, `pager`, `lessfilter`
@@ -88,7 +88,7 @@ Every scene has a home. Primary reference first.
 | search         | search-pane         | query-mode-and-filter-mode        |
 | custom         | custom-pane         | a-markdown-notes-manager          |
 | history        | history-database    | history-panes                     |
-| apps           | app                 | *(top intro)*                     |
+| programs       | programs            | *(top intro)*                     |
 | queue          | queue               | the-queue-overlay                 |
 | info           | lessfilter          | presets                           |
 | image          | lessfilter          | images-and-graphics-protocols     |

@@ -99,7 +99,7 @@ pub async fn open_wrapped(
     Ok(())
 }
 
-/// Record an open in the history database: a program bumps the apps table,
+/// Record an open in the history database: a program bumps the programs table,
 /// plain files/folders go into history.
 pub async fn bump_after_open(
     mut conn: Connection,
@@ -108,7 +108,7 @@ pub async fn bump_after_open(
 ) {
     if let Some(prog) = prog {
         let path = prog.path();
-        conn.switch_table(DbTable::apps);
+        conn.switch_table(DbTable::programs);
         conn.bump_path(path, 1).await._wbog_(format!(
             "Failed to record {}",
             prog.path().to_string_lossy()

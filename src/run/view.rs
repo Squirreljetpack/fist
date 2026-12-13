@@ -79,9 +79,9 @@ pub enum FsView {
         sort: SortOrder,
         input: (String, u32), // input, INDEX
     },
-    Apps {
+    Programs {
         sort: SortOrder,
-        /// Files collected for the app view ("open with" targets) — opened
+        /// Files collected for the programs view ("open with" targets) — opened
         /// with the program accepted in this view.
         pending: Vec<AbsPath>,
     },
@@ -135,9 +135,9 @@ impl FsView {
         }
     }
 
-    /// App view preloaded with the files to open once a program is picked.
-    pub fn new_apps(pending: Vec<AbsPath>) -> Self {
-        Self::Apps {
+    /// Programs view preloaded with the files to open once a program is picked.
+    pub fn new_programs(pending: Vec<AbsPath>) -> Self {
+        Self::Programs {
             sort: SortOrder::none,
             pending,
         }
@@ -292,7 +292,7 @@ impl FsView {
             | FsView::Search { sort, .. }
             | FsView::Files { sort, .. }
             | FsView::Folders { sort, .. }
-            | FsView::Apps { sort, .. }
+            | FsView::Programs { sort, .. }
             | FsView::Stash { sort, .. }
             | FsView::Mounts { sort, .. }
             | FsView::Nav { sort, .. } => *sort,
@@ -301,40 +301,41 @@ impl FsView {
 
     /// Sets the initial sort order for a new view.
     ///
-    /// - Coming from or entering Apps/History, or when the previous view was on
+    /// - Coming from or entering Programs/History, or when the previous view was on
     ///   default sort (`HideMetadata.is_some()`): applies the view's configured
     ///   default sort, setting `HideMetadata`.
     /// - When the previous view had actively engaged/unhidden sort (`HideMetadata.is_none()`):
     ///   inherits the current sort order (if supported by this view), keeping `HideMetadata` unhidden.
     pub fn set_initial_sort(mut self) -> Self {
-        let from_app_or_history = STACK::with_current(FsView::is_app_or_history);
+        let from_app_or_history = STACK::with_current(FsView::is_programs_or_history);
 
         let default_sort = GLOBAL::cfg().views.default_sort(&self).unwrap_or_default();
 
-        let new_sort =
-            if from_app_or_history || self.is_app_or_history() || STORE::contains::<HideMetadata>()
-            {
+        let new_sort = if from_app_or_history
+            || self.is_programs_or_history()
+            || STORE::contains::<HideMetadata>()
+        {
+            STORE::set(HideMetadata);
+            default_sort
+        } else {
+            let current_sort = sort::get_sort().order;
+            if self.sort_options().contains(&current_sort) {
+                current_sort
+            } else {
                 STORE::set(HideMetadata);
                 default_sort
-            } else {
-                let current_sort = sort::get_sort().order;
-                if self.sort_options().contains(&current_sort) {
-                    current_sort
-                } else {
-                    STORE::set(HideMetadata);
-                    default_sort
-                }
-            };
+            }
+        };
 
         *self.sort_mut() = new_sort;
         self
     }
 
-    /// Whether this view draws from the app/history databases.
-    fn is_app_or_history(&self) -> bool {
+    /// Whether this view draws from the programs/history databases.
+    fn is_programs_or_history(&self) -> bool {
         matches!(
             self,
-            FsView::Apps { .. } | FsView::Files { .. } | FsView::Folders { .. }
+            FsView::Programs { .. } | FsView::Files { .. } | FsView::Folders { .. }
         )
     }
 
@@ -346,7 +347,7 @@ impl FsView {
             | FsView::Search { sort, .. }
             | FsView::Files { sort, .. }
             | FsView::Folders { sort, .. }
-            | FsView::Apps { sort, .. }
+            | FsView::Programs { sort, .. }
             | FsView::Stash { sort, .. }
             | FsView::Mounts { sort, .. }
             | FsView::Nav { sort, .. } => sort,
@@ -379,7 +380,7 @@ impl FsView {
             FsView::Search { .. } => "search",
             FsView::Files { .. } => "files",
             FsView::Folders { .. } => "dirs",
-            FsView::Apps { .. } => "app",
+            FsView::Programs { .. } => "programs",
             FsView::Stash { .. } => "stash",
             FsView::Mounts { .. } => "mount",
             FsView::Nav { .. } => "nav",
@@ -394,7 +395,7 @@ impl FsView {
             FsView::Search { .. } => "rg",
             FsView::Files { .. } => "files",
             FsView::Folders { .. } => "folders",
-            FsView::Apps { .. } => "apps",
+            FsView::Programs { .. } => "programs",
             FsView::Stash { .. } => "stash",
             FsView::Mounts { .. } => "mounts",
             FsView::Nav { .. } => "nav",
@@ -412,7 +413,7 @@ impl FsView {
 
             FsView::Files { .. }
             | FsView::Folders { .. }
-            | FsView::Apps { .. }
+            | FsView::Programs { .. }
             | FsView::Stash { .. }
             | FsView::Mounts { .. } => None,
         }
@@ -428,7 +429,7 @@ impl FsView {
 
             FsView::Files { .. }
             | FsView::Folders { .. }
-            | FsView::Apps { .. }
+            | FsView::Programs { .. }
             | FsView::Stash { .. }
             | FsView::Mounts { .. } => None,
         }
@@ -461,7 +462,7 @@ impl FsView {
     pub fn sort_options(&self) -> &'static [SortOrder] {
         match self {
             FsView::Search { .. } => Self::search_sort_options(),
-            FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. } => &[
+            FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. } => &[
                 SortOrder::name,
                 // SQL-sorted db views: `size` means entry count, `none`
                 // frecency, and `mtime` most recently inserted (reverse
@@ -487,13 +488,13 @@ impl FsView {
         }
     }
 
-    /// Whether this view orders via SQL (files/folders/apps), which labels
+    /// Whether this view orders via SQL (files/folders/programs), which labels
     /// `size` as `count` and `none` as `frecency` (see [`SortOrder::label`]).
     #[inline]
     pub fn uses_sql_sort(&self) -> bool {
         matches!(
             self,
-            FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+            FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
         )
     }
 
@@ -528,7 +529,7 @@ impl FsView {
             self,
             FsView::Files { .. }
                 | FsView::Folders { .. }
-                | FsView::Apps { .. }
+                | FsView::Programs { .. }
                 | FsView::Search { .. }
         )
     }
@@ -545,7 +546,7 @@ impl FsView {
             | FsView::Nav { complete, .. } => complete.load(std::sync::atomic::Ordering::Acquire),
             FsView::Files { .. }
             | FsView::Folders { .. }
-            | FsView::Apps { .. }
+            | FsView::Programs { .. }
             | FsView::Stash { .. }
             | FsView::Mounts { .. } => true,
         }
@@ -557,7 +558,7 @@ impl FsView {
         match self {
             FsView::Files { .. }
             | FsView::Folders { .. }
-            | FsView::Apps { .. }
+            | FsView::Programs { .. }
             | FsView::Mounts { .. } => 5,
             FsView::Search {
                 filtering, sort, ..
@@ -644,7 +645,7 @@ impl FsView {
 
             FsView::Files { .. }
             | FsView::Folders { .. }
-            | FsView::Apps { .. }
+            | FsView::Programs { .. }
             | FsView::Stash { .. }
             | FsView::Mounts { .. } => None,
         }

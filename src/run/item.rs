@@ -333,7 +333,7 @@ pub struct PathItem {
     /// Packed sort/`rg` payload + cached entry-kind flags.
     metadata: ItemMeta,
     /// column-2 text. `Ok([tail, override])`: plain strings — `[0]` is the tail (col 2),
-    /// nonempty `[1]` is the col-1 display override (app name). `Err(Text)`: pre-rendered
+    /// nonempty `[1]` is the col-1 display override (program name). `Err(Text)`: pre-rendered
     /// styled text (rg context blocks).
     pub tail: Result<[String; 2], Text<'static>>,
 }
@@ -365,7 +365,7 @@ impl PathItem {
         }
     }
 
-    pub fn new_app(entry: Entry) -> Self {
+    pub fn new_program(entry: Entry) -> Self {
         Self {
             path: entry.path,
             metadata: ItemMeta::new(),

@@ -263,7 +263,7 @@ impl STACK {
                     | FsView::Search { cwd, .. } => {
                         return Some(cwd.clone());
                     }
-                    FsView::Apps { .. } => return None,
+                    FsView::Programs { .. } => return None,
                     FsView::Mounts { .. } => return None,
                 }
             }
@@ -446,8 +446,8 @@ impl STACK {
         i
     }
 
-    pub fn in_app() -> bool {
-        STACK::with_current(|x| matches!(x, FsView::Apps { .. }))
+    pub fn in_programs() -> bool {
+        STACK::with_current(|x| matches!(x, FsView::Programs { .. }))
     }
     pub fn in_rg() -> bool {
         STACK::with_current(|x| matches!(x, FsView::Search { .. }))
@@ -513,8 +513,8 @@ mod tests {
 
         assert_eq!(STACK::visibility(), vis1);
 
-        // Push a non-vis view (Apps)
-        STACK::push(FsView::Apps {
+        // Push a non-vis view (Programs)
+        STACK::push(FsView::Programs {
             sort: Default::default(),
             pending: Vec::new(),
         });
@@ -538,9 +538,9 @@ mod tests {
 
         assert_eq!(STACK::visibility(), vis2);
 
-        // Back to Apps view
+        // Back to Programs view
         assert!(STACK::stack_prev());
-        // Apps view should look back and see vis1
+        // Programs view should look back and see vis1
         assert_eq!(STACK::visibility(), vis1);
     }
 

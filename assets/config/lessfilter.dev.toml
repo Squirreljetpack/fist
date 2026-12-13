@@ -69,7 +69,7 @@ preview = [
 # the 'n' alias, and the `Advance` action in the ui
 # The Text rule outranks the default `application` rule (60) so that
 # text-backed applications (.desktop files) open in the editor instead of
-# launching — e.g. `Advance` in the apps view on linux.
+# launching — e.g. `Advance` in the programs view on linux.
 edit = [
     # Opens on the desktop; replace with a tui like "mm_pager" to keep the Advance action in the terminal.
     [

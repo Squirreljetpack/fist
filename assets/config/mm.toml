@@ -42,7 +42,7 @@ min = 5
 max = 200
 frame = { fg = "Black", modifier = "DIM" }
 
-# app
+# programs
 [[preview.layout]]
 side = "left"
 percentage = 70
@@ -135,7 +135,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 "alt-z" = "Redo"
 "ctrl-`" = "Jump" # requires keyboard enhancement
 "alt-`" = "Jump"
-"alt-shift-o" = "App"
+"alt-shift-o" = "Programs"
 "alt-v" = "ShowViews"
 
 ### Display

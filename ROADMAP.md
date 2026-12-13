@@ -18,6 +18,9 @@ New File/Dir: Try put cursor on created
 (size) resort: Track item / keep at initial
 per-pane preview command for cwd focus (default none) maybe
 
+ripgrep parsing err:
+The Characters of
+
 # Config
 
 Configurable ignore which applies unless visibility.all for nav pane

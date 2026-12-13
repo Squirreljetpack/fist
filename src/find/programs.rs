@@ -8,7 +8,7 @@ use ignore::WalkBuilder;
 use crate::lessfilter::application_has_icon;
 
 #[cfg(target_os = "macos")]
-pub fn collect_apps(require_icon: bool) -> Vec<Entry> {
+pub fn collect_programs(require_icon: bool) -> Vec<Entry> {
     use crate::find::walker::build_overrides;
 
     let roots = [
@@ -16,7 +16,7 @@ pub fn collect_apps(require_icon: bool) -> Vec<Entry> {
         "/Applications",
         "/System/Applications",
         "/System/Library/CoreServices",
-        "/System/Volumes/Preboot/Cryptexes/App/System/Applications",
+        "/System/Volumes/Preboot/Cryptexes/Programs/System/Applications",
     ];
 
     let mut builder = WalkBuilder::new(roots[0]);
@@ -50,7 +50,7 @@ pub fn collect_apps(require_icon: bool) -> Vec<Entry> {
 }
 
 #[cfg(target_os = "linux")]
-pub fn collect_apps(require_icon: bool) -> Vec<Entry> {
+pub fn collect_programs(require_icon: bool) -> Vec<Entry> {
     let dirs = [
         "/usr/share/applications",
         &format!("{}/.local/share/applications", __home().to_string_lossy()),
@@ -132,7 +132,7 @@ pub fn collect_apps(require_icon: bool) -> Vec<Entry> {
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-pub fn collect_apps(_require_icon: bool) -> Vec<Entry> {
+pub fn collect_programs(_require_icon: bool) -> Vec<Entry> {
     // todo
     Vec::new()
 }

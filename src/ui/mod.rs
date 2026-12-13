@@ -15,7 +15,7 @@ pub mod switch_view_overlay;
 #[repr(usize)]
 pub enum OverlayId {
     Queue = 0,
-    App = 1,
+    Programs = 1,
     Options = 2,
     Confirm = 3,
     Menu = 4,

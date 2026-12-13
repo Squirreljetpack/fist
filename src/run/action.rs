@@ -32,14 +32,14 @@ use crate::{
     menu::{MenuEvaluationContext, MenuStrategy},
     mount,
     run::{
-        app_pending_files,
         item::short_display,
-        launch_app,
+        launch_program,
         mounts::{
             advance_file_mount, advance_mount_row, handle_mounts_unmount, handle_unmount_path,
             in_mounts_view, is_mounts_view_action, mounts_accept, pop_mounts_view,
             reload_mounts_view, remount_selected, toggle_mounts_view,
         },
+        programs_pending_files,
         query_prompt::{enter_prompt, in_prompt, lock_prompt, refresh_prompt},
         queue::{
             BUILTIN_KINDS, QUEUE, QueueKind, QueueSelector, SelectorResult, show_queue_variant,
@@ -89,8 +89,8 @@ pub enum FsAction {
     Jump(Vec<PathBuf>),
     /// Unmount the volume the given path is mounted from, leaving it first.
     Unmount(PathBuf),
-    /// Enter app launching view. No-op when already in an app view.
-    App,
+    /// Enter the programs view (launch a program on the pending files). No-op when already in it.
+    Programs,
 
     /// Go back
     Undo,
@@ -108,7 +108,7 @@ pub enum FsAction {
     ShowOptions,
     /// Display keybind help.
     Help,
-    /// Display the queue overlay (the app view while in the app view).
+    /// Display the queue overlay (the pending-files list while in the programs view).
     ShowQueue,
     /// Display the view picker overlay (view types, stashes, and stack navigation).
     ShowViews,
@@ -285,18 +285,18 @@ impl FsAction {
 
 // todo: get rid of aliaser for effects
 /// Print-vs-open flavor of an accept keypress: `alt_accept` flips the plain
-/// accept to print, and the app view always keeps the open flavor.
+/// accept to print, and the programs view always keeps the open flavor.
 fn accept_print_flavor(is_print: bool) -> bool {
-    (GLOBAL::cfg().interface.alt_accept ^ is_print) && !STACK::in_app()
+    (GLOBAL::cfg().interface.alt_accept ^ is_print) && !STACK::in_programs()
 }
 
-/// Launch the highlighted app on the app view's pending files without exiting the TUI.
+/// Launch the highlighted program on the programs view's pending files without exiting the TUI.
 /// When pending files were stored and a previous pane exists, steps backwards in the stack.
-fn launch_app_in_place(state: &mut MMState<'_>) {
+fn launch_program_in_place(state: &mut MMState<'_>) {
     let Some(prog) = state.current_raw() else {
         return;
     };
-    let Some(files) = app_pending_files() else {
+    let Some(files) = programs_pending_files() else {
         return;
     };
     let has_files = !files.is_empty();
@@ -305,8 +305,8 @@ fn launch_app_in_place(state: &mut MMState<'_>) {
         _ => short_display(&prog.path, prog.kind()),
     };
     let prog_path = prog.path.clone();
-    TASKS::spawn("open app", async move {
-        launch_app(prog_path, &files).await._elog();
+    TASKS::spawn("open program", async move {
+        launch_program(prog_path, &files).await._elog();
     });
     if has_files {
         let (content, index) = state.get_content_and_index();
@@ -318,10 +318,11 @@ fn launch_app_in_place(state: &mut MMState<'_>) {
     TOAST::push(ToastStyle::Normal, "Opened", [display]);
 }
 
-/// Whether filesystem nav actions are remapped in the current view: the app
-/// view remaps them the way `--simple-ui` does unless `allow_nav_in_app` opts out.
-fn nav_gated_in_app() -> bool {
-    STACK::in_app() && !GLOBAL::cfg().interface.allow_nav_in_app
+/// Whether filesystem nav actions are remapped in the current view: the
+/// programs view remaps them the way `--simple-ui` does unless
+/// `allow_nav_in_programs` opts out.
+fn nav_gated_in_programs() -> bool {
+    STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs
 }
 
 /// Session-ending actions (accepts and quits) funnel through here: while queue
@@ -435,28 +436,28 @@ pub fn fsaction_aliaser(
             // Actions which only trigger when not in the prompt:
             // -------------------------------------------------
             FsAction::Back => {
-                if raw_input || nav_gated_in_app() {
+                if raw_input || nav_gated_in_programs() {
                     acs![Action::BackwardChar]
                 } else {
                     acs![Action::Custom(fa)]
                 }
             }
             FsAction::Advance => {
-                if raw_input || nav_gated_in_app() {
+                if raw_input || nav_gated_in_programs() {
                     acs![Action::ForwardChar]
                 } else {
                     acs![Action::Custom(fa)]
                 }
             }
             FsAction::Delete(_) => {
-                if nav_gated_in_app() {
+                if nav_gated_in_programs() {
                     acs![Action::DeleteWord]
                 } else {
                     acs![Action::Custom(fa)]
                 }
             }
             FsAction::Trash(_) => {
-                if nav_gated_in_app() {
+                if nav_gated_in_programs() {
                     acs![Action::DeleteWord]
                 } else {
                     acs![Action::Custom(fa)]
@@ -485,7 +486,7 @@ pub fn fsaction_aliaser(
                 acs![fa]
             }
             FsAction::ShowQueue => {
-                // the queue overlay in a nav view, the app view in the app view
+                // the queue overlay in a nav view, the programs view in the programs view
                 acs![Action::Overlay(show_queue_variant().index())]
             }
             FsAction::ShowOptions => {
@@ -499,7 +500,7 @@ pub fn fsaction_aliaser(
             }
             // todo: matchmaker needs to support activating the overlay ourselves so that the activated item is aligned
             FsAction::ShowMenu => {
-                if STACK::in_app() {
+                if STACK::in_programs() {
                     return acs![Action::Overlay(OverlayId::Empty.index())];
                 }
                 if state.picker_ui.current_indexed().is_none() && STACK::cwd().is_none() {
@@ -557,7 +558,7 @@ pub fn fsaction_aliaser(
                         // re-dispatched accept picks the same item
                         acs![Action::Pos((digit - 1) as i32), FsAction::Confirm.into()]
                     } else {
-                        if GLOBAL::cfg().interface.alt_accept && !STACK::in_app() {
+                        if GLOBAL::cfg().interface.alt_accept && !STACK::in_programs() {
                             STORE::set(AcceptAsPrint);
                         }
                         acs![Action::Pos((digit - 1) as i32), Action::Accept]
@@ -585,7 +586,7 @@ pub fn fsaction_aliaser(
                     }
                 } else if i as u32 > state.picker_ui.results.index() && !state.picker_ui.reverse() {
                     // going up past the first item: enter the prompt and lock
-                    // the active item onto the cwd. Apps views never enter
+                    // the active item onto the cwd. Programs views never enter
                     // the prompt — the Up then passes through untouched.
                     if enter_prompt(state) { acs![] } else { acs![a] }
                 } else {
@@ -607,7 +608,7 @@ pub fn fsaction_aliaser(
                     }
                 } else if i as u32 > state.picker_ui.results.index() && state.picker_ui.reverse() {
                     // mirror of Up: past the last item in reverse mode enters
-                    // the prompt and locks onto the cwd (Apps views pass the
+                    // the prompt and locks onto the cwd (Programs views pass the
                     // Down through untouched)
                     if enter_prompt(state) { acs![] } else { acs![a] }
                 } else {
@@ -631,8 +632,8 @@ pub fn fsaction_aliaser(
                     actions
                 } else {
                     let is_print = matches!(a, Action::Print(_));
-                    if is_print && STACK::in_app() {
-                        launch_app_in_place(state);
+                    if is_print && STACK::in_programs() {
+                        launch_program_in_place(state);
                         return acs![];
                     }
                     let print_flavor = accept_print_flavor(is_print);
@@ -931,9 +932,9 @@ pub fn fsaction_handler(
             }
         }
 
-        FsAction::App => {
-            // entering the app view while already in it is a no-op
-            if STACK::in_app() {
+        FsAction::Programs => {
+            // entering the programs view while already in it is a no-op
+            if STACK::in_programs() {
                 return;
             }
 
@@ -948,7 +949,7 @@ pub fn fsaction_handler(
             let (content, index) = state.get_content_and_index();
             STACK::save_input(content, index);
 
-            let view = FsView::new_apps(files);
+            let view = FsView::new_programs(files);
             if STACK::set_or_push(view) {
                 fs_reload(state, true, false);
             } else {
@@ -1249,7 +1250,7 @@ pub fn fsaction_handler(
                 FsView::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
                 FsView::Files { .. } => (None, Some(DbTable::files)),
                 FsView::Folders { .. } => (None, Some(DbTable::dirs)),
-                FsView::Apps { .. } => (None, Some(DbTable::apps)),
+                FsView::Programs { .. } => (None, Some(DbTable::programs)),
                 _ => (None, None),
             });
             let is_db_view = stash_name.is_some() || history_table.is_some();
@@ -1347,7 +1348,7 @@ pub fn fsaction_handler(
                 FsView::Stash { stash_name, .. } => (Some(stash_name.clone()), None),
                 FsView::Files { .. } => (None, Some(DbTable::files)),
                 FsView::Folders { .. } => (None, Some(DbTable::dirs)),
-                FsView::Apps { .. } => (None, Some(DbTable::apps)),
+                FsView::Programs { .. } => (None, Some(DbTable::programs)),
                 _ => (None, None),
             });
             let is_db_view = stash_name.is_some() || history_table.is_some();
@@ -1647,14 +1648,14 @@ pub fn fsaction_handler(
                     p,
                     FsView::Files { .. }
                         | FsView::Folders { .. }
-                        | FsView::Apps { .. }
+                        | FsView::Programs { .. }
                         | FsView::Stash { .. }
                 )
             }) {
                 let (sort, db) = STACK::with_current_mut(|p| {
                     let db = matches!(
                         p,
-                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
                     );
                     let sort = p.sort_mut();
                     sort.cycle();
@@ -1731,7 +1732,7 @@ pub fn fsaction_handler(
             } else if STACK::with_current(|p| {
                 matches!(
                     p,
-                    FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+                    FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
                 )
             }) {
                 let sort = STACK::with_current_mut(|p| {
@@ -1846,7 +1847,7 @@ pub fn fsaction_handler(
             special: _,
         } => {
             // we allow Lessfilter actions
-            // if STACK::in_app() {
+            // if STACK::in_programs() {
             //     return;
             // }
 
@@ -2199,7 +2200,7 @@ fn copy_payload(mode: CopyMode) -> Option<Payload> {
     enabled.then_some(Payload::Files(mode))
 }
 
-/// Remove `paths` from the db table backing a history view (files/dirs/apps),
+/// Remove `paths` from the db table backing a history view (files/dirs/programs),
 /// then reload once the removals complete. Used by Delete inside a history view.
 fn db_remove_history_entries(
     table: DbTable,
@@ -2289,7 +2290,7 @@ enum_from_str_display! {
     FsAction;
 
     units:
-    Advance, Back, Find, Search, History, App,
+    Advance, Back, Find, Search, History, Programs,
     Undo, Redo,
     ShowOptions, Help, ShowQueue, ShowViews, Mounts, Remount,
     ShowMenu, CycleFilter, ToggleFilter,

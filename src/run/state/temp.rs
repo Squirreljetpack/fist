@@ -83,9 +83,9 @@ pub struct LockPromptSetting(pub When);
 pub struct SmartGitVisibility;
 
 /// Set by the action aliaser when an accept keypress resolves to the *print*
-/// flavor (`alt_accept` XOR alt-enter, outside app views); consumed by the
+/// flavor (`alt_accept` XOR alt-enter, outside the programs view); consumed by the
 /// [`matchmaker::Matchmaker`] accept hook, which then emits the selection and
-/// returns nothing for the opener/apps to consume.
+/// returns nothing for the opener/programs to consume.
 #[derive(Debug)]
 pub struct AcceptAsPrint;
 
@@ -95,7 +95,7 @@ pub struct AcceptAsPrint;
 #[derive(Debug)]
 pub struct QueueExitConfirmed;
 
-/// Set by the Apps view populate when it spawns the recache task; ensures
+/// Set by the Programs view populate when it spawns the recache task; ensures
 /// recache isn't run more than once (thread-local, so only checked on the
 /// populating thread).
 #[derive(Debug, Clone)]

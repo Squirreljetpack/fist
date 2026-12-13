@@ -11,7 +11,7 @@ use ratatui::style::Color;
 #[serde(default, deny_unknown_fields)]
 /// View-specific settings
 pub struct ViewsConfig {
-    pub app: AppViewSettings,
+    pub programs: ProgramsViewSettings,
     pub files: HistoryViewSettings,
     pub dirs: HistoryViewSettings,
     pub nav: NavViewSettings,
@@ -26,7 +26,7 @@ pub struct ViewsConfig {
 impl Default for ViewsConfig {
     fn default() -> Self {
         Self {
-            app: AppViewSettings {
+            programs: ProgramsViewSettings {
                 ..Default::default()
             },
             files: HistoryViewSettings {
@@ -413,7 +413,7 @@ impl StashViewSetting {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct AppViewSettings {
+pub struct ProgramsViewSettings {
     /// Input prompt
     pub prompt: Option<String>,
     /// Style of the input prompt
@@ -427,12 +427,12 @@ pub struct AppViewSettings {
     /// Default preview layout index for this view
     pub preview_layout_index: u8,
     // ----------------------------
-    pub app_scan_directories: Vec<PathBuf>,
-    /// Only list apps whose icon file can be resolved. Defaults to true on macOS.
+    pub programs_scan_directories: Vec<PathBuf>,
+    /// Only list programs whose icon file can be resolved. Defaults to true on macOS.
     pub require_icon: bool,
 }
 
-impl Default for AppViewSettings {
+impl Default for ProgramsViewSettings {
     fn default() -> Self {
         Self {
             prompt: None,
@@ -440,7 +440,7 @@ impl Default for AppViewSettings {
             show_preview: None,
             lock_prompt: When::Never,
             preview_layout_index: 0,
-            app_scan_directories: Vec::new(),
+            programs_scan_directories: Vec::new(),
             require_icon: cfg!(target_os = "macos"),
         }
     }
@@ -494,7 +494,7 @@ impl ViewsConfig {
             FsView::Find { .. } => self.find.prompt.clone(),
             FsView::Files { .. } => self.files.prompt.clone(),
             FsView::Folders { .. } => self.dirs.prompt.clone(),
-            FsView::Apps { .. } => self.app.prompt.clone(),
+            FsView::Programs { .. } => self.programs.prompt.clone(),
             FsView::Nav { .. } => self.nav.prompt.clone(),
             FsView::Search { .. } => self.search.prompt.clone(),
             FsView::Stash { stash_name, .. } => Some(
@@ -516,7 +516,7 @@ impl ViewsConfig {
             FsView::Find { .. } => self.find.prompt_style,
             FsView::Files { .. } => self.files.prompt_style,
             FsView::Folders { .. } => self.dirs.prompt_style,
-            FsView::Apps { .. } => self.app.prompt_style,
+            FsView::Programs { .. } => self.programs.prompt_style,
             FsView::Nav { .. } => self.nav.prompt_style,
             FsView::Search { .. } => self.search.prompt_style,
             FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).prompt_style,
@@ -533,7 +533,7 @@ impl ViewsConfig {
             FsView::Find { .. } => self.find.lock_prompt,
             FsView::Files { .. } => self.files.lock_prompt,
             FsView::Folders { .. } => self.dirs.lock_prompt,
-            FsView::Apps { .. } => self.app.lock_prompt,
+            FsView::Programs { .. } => self.programs.lock_prompt,
             FsView::Nav { .. } => self.nav.lock_prompt,
             FsView::Search { .. } => self.search.lock_prompt,
             FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).lock_prompt,
@@ -550,7 +550,7 @@ impl ViewsConfig {
             FsView::Find { .. } => self.find.show_preview,
             FsView::Files { .. } => self.files.show_preview,
             FsView::Folders { .. } => self.dirs.show_preview,
-            FsView::Apps { .. } => self.app.show_preview,
+            FsView::Programs { .. } => self.programs.show_preview,
             FsView::Nav { .. } => self.nav.show_preview,
             FsView::Search { .. } => self.search.show_preview,
             FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).show_preview,
@@ -563,9 +563,9 @@ impl ViewsConfig {
         view: &FsView,
     ) -> Option<PartialVisibility> {
         match view {
-            // todo: lowpri: maybe we aggregate more than just apps later, and add visibility
+            // todo: lowpri: maybe we aggregate more than just programs later, and add visibility
             FsView::Custom { .. }
-            | FsView::Apps { .. }
+            | FsView::Programs { .. }
             | FsView::Files { .. }
             | FsView::Folders { .. }
             | FsView::Stash { .. }
@@ -581,7 +581,7 @@ impl ViewsConfig {
         view: &FsView,
     ) -> Option<SortOrder> {
         match view {
-            // todo: lowpri: maybe we aggregate more than just apps later, and add visibility
+            // todo: lowpri: maybe we aggregate more than just programs later, and add visibility
             FsView::Nav { .. } => self.nav.default_sort,
             FsView::Search { .. } => self.search.default_sort,
             FsView::Find { .. } => self.find.default_sort,
@@ -600,7 +600,7 @@ impl ViewsConfig {
             FsView::Find { .. } => self.find.preview_layout_index,
             FsView::Files { .. } => self.files.preview_layout_index,
             FsView::Folders { .. } => self.dirs.preview_layout_index,
-            FsView::Apps { .. } => self.app.preview_layout_index,
+            FsView::Programs { .. } => self.programs.preview_layout_index,
             FsView::Nav { .. } => self.nav.preview_layout_index,
             FsView::Search { .. } => self.search.preview_layout_index,
             FsView::Stash { stash_name, .. } => self.stash_setting(stash_name).preview_layout_index,

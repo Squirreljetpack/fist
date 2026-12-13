@@ -845,8 +845,8 @@ esac
 (( $+functions[_fs_commands] )) ||
 _fs_commands() {
     local commands; commands=(
-':open:Launch apps and files' \
-':o:Launch apps and files' \
+':open:Launch programs and files' \
+':o:Launch programs and files' \
 ':file:Recent files' \
 ':dir:Recent folders' \
 ':fd:Find and browse. (Default)' \

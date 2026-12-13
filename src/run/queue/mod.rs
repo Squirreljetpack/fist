@@ -242,17 +242,17 @@ pub static QUEUE_ACTION_HISTORY: Mutex<Vec<QueueItem>> = Mutex::new(Vec::new());
 pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 /// Which list an overlay operation targets: the shared items or the
-/// pending files of the current app view.
+/// pending files of the current programs view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueueScope {
     Shared,
-    Apps,
+    Programs,
 }
 
-/// `ShowQueue` dispatches on this: the shared queue overlay or the app view.
+/// `ShowQueue` dispatches on this: the shared queue overlay or the programs view.
 pub fn show_queue_variant() -> OverlayId {
-    if STACK::in_app() {
-        OverlayId::App
+    if STACK::in_programs() {
+        OverlayId::Programs
     } else {
         OverlayId::Queue
     }
@@ -526,8 +526,8 @@ impl QUEUE {
     pub fn scope_len(scope: QueueScope) -> usize {
         match scope {
             QueueScope::Shared => QUEUE_STATE.lock().unwrap().shared.len(),
-            QueueScope::Apps => STACK::with_current(|p| match p {
-                FsView::Apps { pending, .. } => pending.len(),
+            QueueScope::Programs => STACK::with_current(|p| match p {
+                FsView::Programs { pending, .. } => pending.len(),
                 _ => 0,
             }),
         }
@@ -545,7 +545,7 @@ impl QUEUE {
             .count()
     }
 
-    /// `(src, destination)` for the entry at `index`; app entries have no destination.
+    /// `(src, destination)` for the entry at `index`; programs entries have no destination.
     pub fn scope_get(
         scope: QueueScope,
         index: usize,
@@ -557,8 +557,8 @@ impl QUEUE {
                 .shared
                 .get(index)
                 .map(|item| (item.src.clone(), item.data.clone())),
-            QueueScope::Apps => STACK::with_current(|p| match p {
-                FsView::Apps { pending, .. } => pending
+            QueueScope::Programs => STACK::with_current(|p| match p {
+                FsView::Programs { pending, .. } => pending
                     .get(index)
                     .cloned()
                     .map(|p| (vec![p], OsString::new())),
@@ -568,7 +568,7 @@ impl QUEUE {
     }
 
     /// The kind of the shared row at `index`, used to pick its option specs.
-    /// App rows carry no kind, so this is always `None` for the app view.
+    /// Programs rows carry no kind, so this is always `None` for the programs view.
     pub fn scope_kind(
         scope: QueueScope,
         index: usize,
@@ -580,7 +580,7 @@ impl QUEUE {
                 .shared
                 .get(index)
                 .map(|item| item.kind.clone()),
-            QueueScope::Apps => None,
+            QueueScope::Programs => None,
         }
     }
 
@@ -597,7 +597,7 @@ impl QUEUE {
                 .shared
                 .get(index)
                 .map(|item| item.options.clone()),
-            QueueScope::Apps => None,
+            QueueScope::Programs => None,
         }
     }
 
@@ -641,11 +641,11 @@ impl QUEUE {
                 .shared
                 .get(index)
                 .is_some_and(|item| !item.status.state.is_started()),
-            QueueScope::Apps => true,
+            QueueScope::Programs => true,
         }
     }
 
-    /// Update the entry at `index`. App entries only take the path.
+    /// Update the entry at `index`. Programs entries only take the path.
     pub fn scope_update(
         scope: QueueScope,
         index: usize,
@@ -666,10 +666,10 @@ impl QUEUE {
                     }
                 }
             }
-            QueueScope::Apps => {
+            QueueScope::Programs => {
                 if let Some(p) = path {
                     STACK::with_current_mut(|view| {
-                        if let FsView::Apps { pending, .. } = view
+                        if let FsView::Programs { pending, .. } = view
                             && let Some(slot) = pending.get_mut(index)
                         {
                             *slot = p;
@@ -687,8 +687,8 @@ impl QUEUE {
     ) {
         match scope {
             QueueScope::Shared => QUEUE_STATE.lock().unwrap().shared.swap(i, j),
-            QueueScope::Apps => STACK::with_current_mut(|view| {
-                if let FsView::Apps { pending, .. } = view
+            QueueScope::Programs => STACK::with_current_mut(|view| {
+                if let FsView::Programs { pending, .. } = view
                     && i < pending.len()
                     && j < pending.len()
                 {
@@ -709,8 +709,8 @@ impl QUEUE {
                     state.shared.remove(index);
                 }
             }
-            QueueScope::Apps => STACK::with_current_mut(|view| {
-                if let FsView::Apps { pending, .. } = view
+            QueueScope::Programs => STACK::with_current_mut(|view| {
+                if let FsView::Programs { pending, .. } = view
                     && index < pending.len()
                 {
                     pending.remove(index);
@@ -719,7 +719,7 @@ impl QUEUE {
         }
     }
 
-    /// Handle a delete request on the row at `index`. App rows are plain
+    /// Handle a delete request on the row at `index`. Programs rows are plain
     /// paths and always removed. An ongoing shared row is canceled instead:
     /// engine-backed transfers stop through their task's cancellation token
     /// (the pump watcher then finalizes the row), while kinds without an
@@ -741,7 +741,7 @@ impl QUEUE {
             })
         };
         match (scope, snapshot) {
-            (QueueScope::Apps, _) => Self::scope_remove(scope, index),
+            (QueueScope::Programs, _) => Self::scope_remove(scope, index),
             (QueueScope::Shared, None) => {}
             (QueueScope::Shared, Some((QueueItemState::Started, _, _, Some(id)))) => {
                 scheduler().cancel(id);

@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// Static message overlay shown when opening the menu in views with no actions
-/// (such as the app view).
+/// (such as the programs view).
 pub struct EmptyOverlay {
     frame: FrameSetting,
     min_width: u16,

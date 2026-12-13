@@ -5,7 +5,7 @@ mod db {
     #[allow(non_camel_case_types)]
     #[derive(Debug, Copy, Clone, clap::ValueEnum)]
     pub enum DbTable {
-        apps,
+        programs,
         files,
         dirs,
     }

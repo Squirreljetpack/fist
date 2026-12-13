@@ -214,7 +214,7 @@ pub struct InfoCmd {
     // intro: slideshow showing some important keys in a table?
 }
 
-/// Launch apps and files
+/// Launch programs and files
 #[derive(Debug, Parser, Default, Clone)]
 pub struct OpenCmd {
     /// files to open.

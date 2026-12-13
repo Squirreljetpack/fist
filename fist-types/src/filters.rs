@@ -35,7 +35,7 @@ impl SortOrder {
     }
 
     /// Display label for prompts/overlays.
-    /// In db panes (files/folders/apps), `none` means frecency and the
+    /// In db panes (files/folders/programs), `none` means frecency and the
     /// other variants map to their SQL orderings.
     pub fn label(
         &self,

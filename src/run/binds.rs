@@ -54,10 +54,10 @@ pub fn retain_simple_ui(binds: &mut BindMap<FsAction>) {
     binds.filter_action(is_simple_ui_action);
 }
 
-/// Bindmap filter applied while the app view is active: drops filesystem
+/// Bindmap filter applied while the programs view is active: drops filesystem
 /// creations, renames, transfers, and mount-only actions, and remaps nav/delete
 /// actions to query-editing actions unless `allow_nav` is enabled.
-pub fn app_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
+pub fn programs_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
     std::sync::Arc::new(move |a: &Action<FsAction>| {
         if !allow_nav {
             match a {
@@ -82,7 +82,7 @@ pub fn app_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
                     | FsAction::Remount
                     | FsAction::ReloadMounts
                     | FsAction::Unmount(_)
-                    | FsAction::App
+                    | FsAction::Programs
             )
         ) {
             Some(acs![])
@@ -173,7 +173,7 @@ fn config_as_code() -> BindMap<FsAction> {
         key!(ctrl-g) => FsAction::History,
         key!(ctrl-z) => FsAction::Undo,
         key!(alt-z), key!(ctrl-shift-'z') => FsAction::Redo,
-        key!(alt-shift-o) => FsAction::App,
+        key!(alt-shift-o) => FsAction::Programs,
 
         // Display
         // ----------------------------------
