@@ -6,7 +6,10 @@ use std::{
     },
 };
 
-use matchmaker::nucleo::{ColumnIndexable, Injector, WorkerInjector};
+use matchmaker::{
+    action::Action,
+    nucleo::{ColumnIndexable, Injector, WorkerInjector},
+};
 use ratatui::prelude::*;
 
 use crate::{
@@ -19,6 +22,7 @@ use crate::{
         state::{GLOBAL, GLOBAL::db, MenuPrompt, PromptKind, TOAST, ToastStyle, lessfilter_cfg},
     },
     spawn::{Opener, open_wrapped},
+    ui::OverlayId,
 };
 
 use super::execute::{extract_prompt_for, rename_prompt_for};
@@ -46,7 +50,7 @@ pub enum MenuItem {
     Reveal,
     Extract,
     Unmount,
-    Mounts,
+    SwitchView,
     Execute,
     Custom {
         name: String,
@@ -84,7 +88,7 @@ impl MenuItem {
             MenuItem::Reveal => "reveal",
             MenuItem::Extract => "extract",
             MenuItem::Unmount => "unmount",
-            MenuItem::Mounts => "show mounts",
+            MenuItem::SwitchView => "switch view",
             MenuItem::Execute => "execute",
             MenuItem::Custom { name, .. } => name,
         }
@@ -105,7 +109,7 @@ impl MenuItem {
             MenuItem::Reveal => Some("V"),
             MenuItem::Extract => Some("E"),
             MenuItem::Unmount => None,
-            MenuItem::Mounts => Some("U"),
+            MenuItem::SwitchView => None,
             MenuItem::Execute => Some("X"),
             MenuItem::Symlink => None,
             MenuItem::Jump => Some("J"),
@@ -293,10 +297,8 @@ impl MenuItem {
                     MenuOutcome::Stay
                 }
             }
-            MenuItem::Mounts => {
-                // queued so it is handled after the menu has closed; the
-                // mounts view itself disables on its own action
-                GLOBAL::send_action(FsAction::ShowMounts);
+            MenuItem::SwitchView => {
+                GLOBAL::send_action(Action::Overlay(OverlayId::SwitchView.index()));
                 MenuOutcome::Close
             }
             MenuItem::Execute => MenuOutcome::Prompt(MenuPrompt::new(PromptKind::Execute)),
@@ -402,7 +404,7 @@ const MENU_ITEMS: [MenuItem; 16] = [
     MenuItem::Reveal,
     MenuItem::Extract,
     MenuItem::Unmount,
-    MenuItem::Mounts,
+    MenuItem::SwitchView,
     MenuItem::NewFolder,
     MenuItem::Symlink,
     MenuItem::Jump,

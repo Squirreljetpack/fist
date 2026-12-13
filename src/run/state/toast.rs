@@ -132,7 +132,11 @@ fn next_skipped_count(first: &str) -> usize {
 
 impl ToastFlags {
     /// Push items under a styled prefix, merging deduplicated items into the
-    /// latest matching `(prefix, flags)` entry if present.
+    /// latest entry matching `(prefix, style, flags)`.
+    ///
+    /// The style is part of the key: a dim `"Copied"` (a yanked path) and a
+    /// green `"Copied"` (a copied text body) are separate results and stay
+    /// visible side by side instead of absorbing each other's lines.
     ///
     /// ### Example:
     /// ```text
@@ -157,28 +161,34 @@ impl ToastFlags {
 
         let prefix = prefix.into();
         let discriminant = self.bits();
+        let style = Style::from(style);
 
         let changed = toast::with_log(|entries| {
-            if let Some(entry) = entries
-                .iter_mut()
-                .rev()
-                .find(|e| e.discriminant == discriminant && e.prefix.content == prefix)
-            {
-                let mut changed = false;
-                for line in lines {
-                    if !entry.message.contains(&line) {
-                        entry.message.push(line);
-                        changed = true;
+            let found = entries.iter_mut().rev().find(|e| {
+                e.discriminant == discriminant
+                    && e.prefix.content == prefix
+                    && e.prefix.style == style
+            });
+
+            match found {
+                Some(entry) => {
+                    let mut changed = false;
+                    for line in lines {
+                        if !entry.message.contains(&line) {
+                            entry.message.push(line);
+                            changed = true;
+                        }
                     }
+                    changed
                 }
-                changed
-            } else {
-                entries.push(ToastEntry {
-                    prefix: Span::styled(prefix, style),
-                    message: lines,
-                    discriminant,
-                });
-                true
+                None => {
+                    entries.push(ToastEntry {
+                        prefix: Span::styled(prefix, style),
+                        message: lines,
+                        discriminant,
+                    });
+                    true
+                }
             }
         });
 
@@ -494,6 +504,24 @@ mod tests {
 
         TOAST::pop(PREFIX, &Span::raw("archive2.zip"));
         assert!(toast::entries().iter().all(|e| e.prefix.content != PREFIX));
+
+        // The style is part of the key: the same prefix pushed under another
+        // style is a separate entry rather than extra lines on the existing one.
+        TOAST::PERSIST.push(ToastStyle::Info, PREFIX, [Span::raw("archive3.zip")]);
+        TOAST::PERSIST.push(ToastStyle::Success, PREFIX, [Span::raw("archive4.zip")]);
+        let matching: Vec<Vec<Line<'static>>> = toast::entries()
+            .iter()
+            .filter(|e| e.prefix.content == PREFIX)
+            .map(|e| e.message.clone())
+            .collect();
+        assert_eq!(
+            matching,
+            vec![
+                vec![Line::from("archive3.zip")],
+                vec![Line::from("archive4.zip")],
+            ]
+        );
+        toast::remove(PREFIX);
     }
 
     #[test]
