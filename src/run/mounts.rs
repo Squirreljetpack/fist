@@ -123,7 +123,7 @@ pub(crate) fn is_mounts_view_action(fa: &FsAction) -> bool {
             | FsAction::Unmount(_)
             | FsAction::Delete(_)
             | FsAction::Trash(_)
-            | FsAction::ShowMounts
+            | FsAction::Mounts
             | FsAction::Help
             | FsAction::CopyPath
             | FsAction::LockPrompt(_)
@@ -326,7 +326,7 @@ pub(crate) fn advance_file_mount(
         record_source();
         match mounted.as_slice() {
             [dest] => enter_dir_view(state, AbsPath::new_unchecked(dest.clone())),
-            _ => GLOBAL::send_action(FsAction::ShowMounts),
+            _ => GLOBAL::send_action(FsAction::Mounts),
         }
         return true;
     }

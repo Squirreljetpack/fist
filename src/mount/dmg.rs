@@ -49,7 +49,7 @@ pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
         }
         if points.len() > 1 {
             // several volumes: the picker is the only way to choose among them
-            GLOBAL::send_action(FsAction::ShowMounts);
+            GLOBAL::send_action(FsAction::Mounts);
             return Ok(None);
         }
         return Ok(points.into_iter().next().map(AbsPath::new_unchecked));

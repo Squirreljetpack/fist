@@ -268,7 +268,7 @@ By default, `alt-s` and `alt-b` are bound to "smart" `Stash(name)` actions for t
 
 ### Mounts
 
-The Mounts view (`alt-e` → `show mounts`) lists active and session mounts: archive extractions, disk images, external volumes, remote filesystems, and custom mounts.
+The Mounts view (`alt-e` → `switch view` → `M`) lists active and session mounts: archive extractions, disk images, external volumes, remote filesystems, and custom mounts.
 
 <img src=".README.assets/mount.png" alt="Mount view listing active and historical mounts" width="666" />
 

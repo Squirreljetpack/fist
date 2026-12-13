@@ -46,6 +46,7 @@ use crate::{
         menu_overlay::MenuOverlay,
         options_overlay::OptionsOverlay,
         queue_overlay::{AppOverlay, QueueOverlay},
+        switch_view_overlay::SwitchViewOverlay,
     },
     unzip,
     utils::formatter::preview_formatter,
@@ -311,6 +312,8 @@ pub async fn start(
         menu.min_width,
         "\nNo available\nactions",
     );
+    let switch_view_overlay =
+        SwitchViewOverlay::new(menu.frame.as_ref().unwrap().clone(), overlay.outer_dim);
     let builder = PickOptions::new()
         .previewer(previewer)
         .event_loop(event_loop)
@@ -344,7 +347,8 @@ pub async fn start(
         .overlay(ConfirmOverlay::new(confirm));
     let mut builder = builder
         .overlay(MenuOverlay::new(menu, prompt, None))
-        .overlay(empty_overlay);
+        .overlay(empty_overlay)
+        .overlay(switch_view_overlay);
 
     let render_tx = builder.render_tx();
 

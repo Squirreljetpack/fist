@@ -111,7 +111,7 @@ pub enum FsAction {
     /// Display the queue overlay (the app view while in the app view).
     ShowQueue,
     /// Display the mounts view (toggle when already current).
-    ShowMounts,
+    Mounts,
     /// Retry mounting the highlighted row in the mounts view without navigating.
     Remount,
     /// Refresh the mounts view when it is currently active.
@@ -322,10 +322,10 @@ fn nav_gated_in_app() -> bool {
     STACK::in_app() && !GLOBAL::cfg().interface.allow_nav_in_app
 }
 
-/// Session-ending accepts funnel through here: while queue operations are
-/// in flight, stage the quit-anyway confirmation instead and run `on_yes`
-/// (re-dispatching the intercepted accept) when the user answers Yes.
-/// Returns whether the accept was intercepted.
+/// Session-ending actions (accepts and quits) funnel through here: while queue
+/// operations are in flight, stage the quit-anyway confirmation instead and run
+/// `on_yes` (re-dispatching the intercepted action) when the user answers Yes.
+/// Returns whether the action was intercepted.
 fn confirm_queue_exit(on_yes: impl FnOnce() + 'static) -> bool {
     if STORE::take::<QueueExitConfirmed>().is_some() {
         return false;
@@ -671,6 +671,14 @@ pub fn fsaction_aliaser(
             Action::Reload(s) if s.is_empty() && in_mounts_view() => {
                 mount::discovery::trigger_now();
                 acs![]
+            }
+
+            Action::Quit(code) if state.overlay_index().is_none() => {
+                if confirm_queue_exit(move || GLOBAL::send_action(Action::Quit(code))) {
+                    acs![FsAction::Confirm]
+                } else {
+                    acs![a]
+                }
             }
 
             _ => acs![a],
@@ -1130,7 +1138,7 @@ pub fn fsaction_handler(
 
         // Toggle the mounts view: entering it from elsewhere saves the input;
         // pressing it again leaves.
-        FsAction::ShowMounts => toggle_mounts_view(state),
+        FsAction::Mounts => toggle_mounts_view(state),
 
         // Switch to the named stash view; does not add paths — adding the
         // selection is `PushStash`.
@@ -2278,7 +2286,7 @@ enum_from_str_display! {
     units:
     Advance, Back, Find, Search, History, App,
     Undo, Redo,
-    ShowOptions, Help, ShowQueue, ShowMounts, Remount,
+    ShowOptions, Help, ShowQueue, Mounts, Remount,
     ShowMenu, CycleFilter, ToggleFilter,
     Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename, ExecutePrompt;
 

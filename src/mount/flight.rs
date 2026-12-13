@@ -84,7 +84,7 @@ impl CompleteNotify {
     fn send(self) {
         match self {
             Self::AutoOpen if !discovery::is_view_active() => {
-                GLOBAL::send_action(FsAction::ShowMounts);
+                GLOBAL::send_action(FsAction::Mounts);
             }
             _ => GLOBAL::send_action(FsAction::ReloadMounts),
         }
