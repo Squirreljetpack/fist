@@ -136,6 +136,7 @@ frame = { sides = "BOTTOM", fg = "red" }
 "ctrl-`" = "Jump" # requires keyboard enhancement
 "alt-`" = "Jump"
 "alt-shift-o" = "App"
+"alt-v" = "ShowViews"
 
 ### Display
 "ctrl-q" = "ShowQueue"

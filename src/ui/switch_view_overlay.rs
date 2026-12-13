@@ -10,7 +10,7 @@ use matchmaker::{
         RowConnectionStyle,
     },
     message::BindDirective,
-    nucleo::{ColumnIndexable, Injector, Worker},
+    nucleo::{ColumnIndexable, ColumnOptions, Injector, Worker},
     render::MMState,
     ui::{
         Constraint, Direction, Frame, Layout, Overlay, OverlayEffect, QueryUI, Rect, ResultsUI,
@@ -32,6 +32,7 @@ use crate::{
 };
 
 const COLUMNS: [&str; 2] = ["name", "description"];
+const DESCRIPTION_COLUMN: usize = 1;
 const WIDTH_POINTS: &[(u16, Percentage)] = &[(40, Percentage::new(50))];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,7 +91,7 @@ impl ViewItem {
     /// Column 1 contents: the description followed by the autoselect alias.
     fn description_text(&self) -> String {
         match self.alias {
-            Some(alias) => format!("{} ({alias})", self.description),
+            Some(alias) => format!("{} - {alias}", self.description),
             None => self.description.clone(),
         }
     }
@@ -111,7 +112,7 @@ impl ColumnIndexable for ViewItem {
 
 /// The static picker rows: kind, name, description, autoselect alias.
 const VIEW_ITEMS: [(ViewKind, &str, &str, char); 9] = [
-    (ViewKind::Nav, "nav", "directory listing", 'N'),
+    (ViewKind::Nav, "nav", "directory listing", 'L'),
     (ViewKind::Find, "find", "recursive file search", 'F'),
     (ViewKind::Search, "search", "full-text search", 'R'),
     (ViewKind::Folders, "folders", "visited folders", 'D'),
@@ -119,7 +120,7 @@ const VIEW_ITEMS: [(ViewKind, &str, &str, char); 9] = [
     (ViewKind::Apps, "apps", "application launcher", 'A'),
     (ViewKind::Mounts, "mounts", "mounts and extractions", 'M'),
     (ViewKind::Undo, "undo", "previous view", 'Z'),
-    (ViewKind::Redo, "redo", "next view", 'Y'),
+    (ViewKind::Redo, "redo", "next view", 'N'),
 ];
 
 /// The static rows followed by one entry per configured stash, the unnamed
@@ -250,6 +251,12 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
         GLOBAL::send_bind(BindDirective::OverrideTickrate(Some(OVERLAY_TICK_RATE)));
         let items = view_items();
         let mut worker = Worker::new_indexable(COLUMNS, None);
+        // a plain query matches the description too, and the description is
+        // not required to match at all
+        worker.set_column_options(
+            DESCRIPTION_COLUMN,
+            ColumnOptions::Optional | ColumnOptions::OrUseDefault,
+        );
         // equal scores keep the declared row order
         worker.set_stability(1);
         let _ = worker.injector().extend(items.iter().cloned());
@@ -273,12 +280,13 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
         c: char,
         state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
-        // an uppercase alias switches to its view outright
-        if c.is_uppercase() {
-            if let Some(item) = self.items.iter().find(|item| item.alias == Some(c)) {
-                Self::dispatch(&item.kind, state);
-                return OverlayEffect::Disable;
-            }
+        // with an empty query, an uppercase alias switches to its view outright
+        if self.query.is_empty()
+            && c.is_uppercase()
+            && let Some(item) = self.items.iter().find(|item| item.alias == Some(c))
+        {
+            Self::dispatch(&item.kind, state);
+            return OverlayEffect::Disable;
         }
         self.query.push_char(c);
         self.query_dirty = true;

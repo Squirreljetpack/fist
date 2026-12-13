@@ -132,6 +132,7 @@ pub(crate) fn is_mounts_view_action(fa: &FsAction) -> bool {
             | FsAction::Undo
             | FsAction::Redo
             | FsAction::ShowQueue
+            | FsAction::ShowViews
             | FsAction::History
             | FsAction::OpenStash(_)
             | FsAction::App

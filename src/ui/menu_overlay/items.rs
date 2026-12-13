@@ -6,10 +6,7 @@ use std::{
     },
 };
 
-use matchmaker::{
-    action::Action,
-    nucleo::{ColumnIndexable, Injector, WorkerInjector},
-};
+use matchmaker::nucleo::{ColumnIndexable, Injector, WorkerInjector};
 use ratatui::prelude::*;
 
 use crate::{
@@ -22,7 +19,6 @@ use crate::{
         state::{GLOBAL, GLOBAL::db, MenuPrompt, PromptKind, TOAST, ToastStyle, lessfilter_cfg},
     },
     spawn::{Opener, open_wrapped},
-    ui::OverlayId,
 };
 
 use super::execute::{extract_prompt_for, rename_prompt_for};
@@ -298,7 +294,7 @@ impl MenuItem {
                 }
             }
             MenuItem::SwitchView => {
-                GLOBAL::send_action(Action::Overlay(OverlayId::SwitchView.index()));
+                GLOBAL::send_action(FsAction::ShowViews);
                 MenuOutcome::Close
             }
             MenuItem::Execute => MenuOutcome::Prompt(MenuPrompt::new(PromptKind::Execute)),
