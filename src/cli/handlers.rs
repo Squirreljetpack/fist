@@ -99,11 +99,12 @@ async fn handle_open(
 ) -> Result<(), CliError> {
     let pool = Pool::new_from_cfg(&cfg).await?;
 
-    // fs :o without files opens the app view
+    // fs :o without files opens the programs view
     if cmd.files.is_empty() {
         cfg.global.interface.no_multi_print = true;
-        // the files ride on the app view; the program picked there opens them
-        let view = FsView::new_apps(cmd.files.into_iter().map(AbsPath::new_unchecked).collect());
+        // the files ride on the programs view; the program picked there opens them
+        let view =
+            FsView::new_programs(cmd.files.into_iter().map(AbsPath::new_unchecked).collect());
 
         let mm_cfg = resolve_mm_cfg(&cli, &cfg);
 
@@ -115,7 +116,7 @@ async fn handle_open(
             init_spawn_with(cfg.misc.spawn_with);
         }
 
-        let conn = pool.get_conn(DbTable::apps).await?;
+        let conn = pool.get_conn(DbTable::programs).await?;
 
         // a detached opener survives fs exiting
         open_wrapped(Some(conn), opener, &cmd.files).await
@@ -862,7 +863,7 @@ async fn handle_tools(
             if prune {
                 let tables = match table {
                     Some(t) => vec![t],
-                    None => vec![DbTable::apps, DbTable::files, DbTable::dirs],
+                    None => vec![DbTable::programs, DbTable::files, DbTable::dirs],
                 };
                 let mut total = 0u64;
                 let mut conn = Pool::new_from_cfg(&cfg).await?.get_conn(tables[0]).await?;

@@ -45,7 +45,7 @@ use crate::{
         empty_overlay::EmptyOverlay,
         menu_overlay::MenuOverlay,
         options_overlay::OptionsOverlay,
-        queue_overlay::{AppOverlay, QueueOverlay},
+        queue_overlay::{ProgramsOverlay, QueueOverlay},
         switch_view_overlay::SwitchViewOverlay,
     },
     unzip,
@@ -114,7 +114,7 @@ fn make_mm(
     // One closure owns the entire accept decision (matchmaker-cli mm.output
     // pattern): the aliaser sets AcceptAsPrint when the keypress resolves to
     // the print flavor; the hook then emits the selection and returns nothing
-    // for the opener/apps to consume. Open flavor = selected-or-current
+    // for the opener/programs to consume. Open flavor = selected-or-current
     // clones, consumption unchanged. Runs on the render thread after
     // tui.exit, so STORE/GLOBAL thread-locals are usable.
     let hook_handle = print_handle.clone();
@@ -241,7 +241,7 @@ pub async fn start(
         render,
         binds,
         queue,
-        app,
+        programs,
         options,
         prompt,
         menu,
@@ -342,7 +342,7 @@ pub async fn start(
         .paste_handler(paste_handler)
         .overlay_config(overlay)
         .overlay(QueueOverlay::new(queue.clone(), item_options))
-        .overlay(AppOverlay::new(app))
+        .overlay(ProgramsOverlay::new(programs))
         .overlay(OptionsOverlay::new(options))
         .overlay(ConfirmOverlay::new(confirm));
     let mut builder = builder
@@ -408,13 +408,13 @@ pub async fn start(
         },
     );
     TASKS::shutdown(400, 10, 3000).await;
-    // In the app view, the picked program opens the view's pending files
+    // In the programs view, the picked program opens the view's pending files
     // (fs :open, the OpenWith menu action); elsewhere the picked lines are
     // paths to open.
-    if let Some(files) = app_pending_files() {
+    if let Some(files) = programs_pending_files() {
         match ret {
             Ok(lines) if !lines.is_empty() => {
-                launch_app(lines[0].path.clone(), &files).await?;
+                launch_program(lines[0].path.clone(), &files).await?;
                 Ok(())
             }
             Ok(_) => Ok(()),
@@ -430,7 +430,7 @@ pub async fn start(
                     .iter()
                     .map(|p| OsString::from(p.path.inner()))
                     .collect();
-                let conn = db().get_conn(DbTable::apps).await?;
+                let conn = db().get_conn(DbTable::programs).await?;
                 let (raw, detach) = output.opener_parts();
                 let opener = Opener::parse_parts(raw, detach)?;
                 if opener.prog.is_some() {
@@ -447,10 +447,10 @@ pub async fn start(
     }
 }
 
-/// The active app view's pending files as `OsString` arguments, or `None` outside an app view.
-pub(crate) fn app_pending_files() -> Option<Vec<OsString>> {
+/// The active programs view's pending files as `OsString` arguments, or `None` outside an programs view.
+pub(crate) fn programs_pending_files() -> Option<Vec<OsString>> {
     STACK::with_current(|p| match p {
-        FsView::Apps { pending, .. } => Some(
+        FsView::Programs { pending, .. } => Some(
             pending
                 .iter()
                 .map(|p| p.inner().as_os_str().to_os_string())
@@ -460,12 +460,12 @@ pub(crate) fn app_pending_files() -> Option<Vec<OsString>> {
     })
 }
 
-/// Launch `prog_path` detached on `files` and record the open in `DbTable::apps`.
-pub(crate) async fn launch_app(
+/// Launch `prog_path` detached on `files` and record the open in `DbTable::programs`.
+pub(crate) async fn launch_program(
     prog_path: crate::abspath::AbsPath,
     files: &[OsString],
 ) -> Result<(), CliError> {
-    let mut conn = db().get_conn(DbTable::apps).await?;
+    let mut conn = db().get_conn(DbTable::programs).await?;
     let cmd = conn.get_cmd(&prog_path).await?;
     let prog = Program::from_scanned_path(prog_path, cmd);
     open_wrapped(Some(conn), Opener::detached(prog), files).await

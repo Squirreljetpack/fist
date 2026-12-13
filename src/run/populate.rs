@@ -31,7 +31,7 @@ use crate::{
     abspath::AbsPath,
     db::{DbTable, Entry},
     errors::DbError,
-    find::{apps::collect_apps, fd::build_fd_args, walker::list_dir_entries},
+    find::{fd::build_fd_args, programs::collect_programs, walker::list_dir_entries},
     lua::call_transform,
     mount::{MountRegistry, MountStrategy},
     run::{
@@ -547,17 +547,18 @@ impl FsView {
                     Ok(())
                 })
             }
-            Self::Apps { sort, .. } => {
+            Self::Programs { sort, .. } => {
                 let sort = *sort;
-                let require_icon = cfg.views.app.require_icon;
+                let require_icon = cfg.views.programs.require_icon;
                 let is_recaching = !STORE::contains::<RanRecache>();
                 let ret = tokio::spawn(async move {
-                    let count = Self::push_db_entries(DbTable::apps, sort, &injector, |e, kind| {
-                        let item = PathItem::new_app(e);
-                        item.set_kind(kind);
-                        Some(item)
-                    })
-                    .await?;
+                    let count =
+                        Self::push_db_entries(DbTable::programs, sort, &injector, |e, kind| {
+                            let item = PathItem::new_program(e);
+                            item.set_kind(kind);
+                            Some(item)
+                        })
+                        .await?;
                     if injector.is_closed() {
                         return Ok(());
                     }
@@ -567,7 +568,7 @@ impl FsView {
                         if is_recaching {
                             TOAST::msg(
                                 Line::from(vec![
-                                    Span::styled("Populating apps, ", ToastStyle::Normal),
+                                    Span::styled("Populating programs, ", ToastStyle::Normal),
                                     Span::raw("please wait"),
                                 ]),
                                 false,
@@ -581,10 +582,10 @@ impl FsView {
                     STORE::set(RanRecache);
                     tokio::spawn(async move {
                         let mut entries =
-                            spawn_blocking(move || collect_apps(require_icon)).await?;
+                            spawn_blocking(move || collect_programs(require_icon)).await?;
                         // initial population in order
                         entries.sort_by(|a, b| a.name.cmp(&b.name));
-                        let mut conn = db().get_conn(DbTable::apps).await.elog()?;
+                        let mut conn = db().get_conn(DbTable::programs).await.elog()?;
                         if conn.create_many(&entries).await? > 0 {
                             GLOBAL::send_action(FsAction::Reload);
                         }

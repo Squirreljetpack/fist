@@ -70,7 +70,7 @@ impl Pool {
     }
     /// Spawn a background task that moves the paths `old` and everything under
     /// it onto `new` in the tables that store filesystem paths: the dirs,
-    /// files and apps history, plus the stash view rows when `stashes` is set.
+    /// files and programs history, plus the stash view rows when `stashes` is set.
     pub fn rename_path(
         &'static self,
         old: AbsPath,
@@ -78,7 +78,7 @@ impl Pool {
         stashes: bool,
     ) {
         TASKS::spawn("db rename path", async move {
-            for table in [DbTable::dirs, DbTable::files, DbTable::apps] {
+            for table in [DbTable::dirs, DbTable::files, DbTable::programs] {
                 match self.get_conn(table).await {
                     Ok(mut conn) => match conn.rename_path(&old, &new).await {
                         Ok(n) => log::debug!("Renamed {n} {table} entries"),
@@ -163,7 +163,7 @@ impl Connection {
                 let count = count.max(-(e.count.abs()));
                 self.bump_entry(&e, count).await
             }
-            // This variant is only called on actual paths since apps are prepopulated
+            // This variant is only called on actual paths since programs are prepopulated
             None => {
                 let canonical = tokio::fs::canonicalize(path.as_path())
                     .await
@@ -355,7 +355,7 @@ impl Connection {
         Ok(row.is_some())
     }
 
-    /// Set the tail (alias analogue of the apps view) of the entries of the
+    /// Set the tail (alias analogue of the programs view) of the entries of the
     /// named stash whose path matches.
     pub async fn set_stash_tail(
         &mut self,

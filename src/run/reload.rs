@@ -189,7 +189,7 @@ pub fn fs_reload(
 enum ActiveViewFilter {
     None,
     Mounts,
-    Apps,
+    Programs,
 }
 
 /// Replace the matchmaker mode stack with the current view's mode, keeping
@@ -211,7 +211,7 @@ pub fn sync_mode() {
         };
         let next_filter = match view {
             FsView::Mounts { .. } => ActiveViewFilter::Mounts,
-            FsView::Apps { .. } => ActiveViewFilter::Apps,
+            FsView::Programs { .. } => ActiveViewFilter::Programs,
             _ => ActiveViewFilter::None,
         };
         (mode, next_filter)
@@ -226,8 +226,8 @@ pub fn sync_mode() {
                 crate::run::mounts::mounts_view_action_filter,
             )
                 as matchmaker::message::ActionFilter<crate::run::FsAction>),
-            ActiveViewFilter::Apps => Some(crate::run::binds::app_view_action_filter(
-                GLOBAL::cfg().interface.allow_nav_in_app,
+            ActiveViewFilter::Programs => Some(crate::run::binds::programs_view_action_filter(
+                GLOBAL::cfg().interface.allow_nav_in_programs,
             )),
         };
         GLOBAL::send_bind(BindDirective::SetActionFilter(filter));
@@ -345,7 +345,7 @@ pub fn fs_post_reload(state: &mut MMState<'_>) {
             }
             _ => {
                 // match view {
-                //     FsView::Apps { .. } => {
+                //     FsView::Programs { .. } => {
                 //     }
                 //     _ => {}
                 // }

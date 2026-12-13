@@ -7,12 +7,12 @@ use log::warn;
 use crate::abspath::AbsPath;
 use anyhow::{Context, Result, anyhow};
 
-/// A command which can be launched, corresponds to an [`crate::db::Entry`] of [`crate::db::DbTable::apps`].
+/// A command which can be launched, corresponds to an [`crate::db::Entry`] of [`crate::db::DbTable::programs`].
 /// The fields correspond to path, cmd of db::Entry
 /// Since path is a primary key, a program stored in db can only have one collection of args
 /// The existence of the program is not ever checked with which::which
 pub enum Program {
-    File(AbsPath, Option<String>), // app path, cmd override
+    File(AbsPath, Option<String>), // program path, cmd override
     Cmd(PathBuf, Vec<OsString>),   // binary name in path, args string
 }
 
@@ -60,7 +60,7 @@ impl Program {
         }
     }
 
-    /// see [`crate::find::apps::collect_apps`]
+    /// see [`crate::find::programs::collect_programs`]
     pub fn from_scanned_path(
         path: AbsPath,
         cmd: Option<String>,

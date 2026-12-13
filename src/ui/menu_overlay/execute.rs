@@ -111,9 +111,9 @@ fn snapshot_targets(snapshot: MenuSnapshot) -> (Option<AbsPath>, Vec<AbsPath>) {
     (path, targets)
 }
 
-/// OpenWith creates the app view right there: the selected items (or the
+/// OpenWith creates the programs view right there: the selected items (or the
 /// cursor item when nothing is selected) preload it, then the view reloads —
-/// the same bookkeeping as `FsAction::App`, done inline since the selection is
+/// the same bookkeeping as `FsAction::Programs`, done inline since the selection is
 /// only known here.
 fn open_with(
     snapshot: MenuSnapshot,
@@ -123,10 +123,10 @@ fn open_with(
 
     let displays: Vec<_> = files.iter().map(|p| short_display(p, None)).collect();
 
-    // save input, then switch to the app view and reload
+    // save input, then switch to the programs view and reload
     let (content, index) = state.get_content_and_index();
     STACK::save_input(content, index);
-    STACK::push(FsView::new_apps(files));
+    STACK::push(FsView::new_programs(files));
     fs_reload(state, true, false);
     // after the switch: entering a view clears the toasts of the one left
     TOAST::push(ToastStyle::Normal, "Opening", displays);

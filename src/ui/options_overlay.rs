@@ -190,7 +190,7 @@ impl OptionsOverlay {
         STACK::with_current(|p| {
             let sql_db = matches!(
                 p,
-                FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+                FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
             );
             p.sort_options()
                 .iter()
@@ -213,7 +213,7 @@ impl OptionsOverlay {
             // nucleo-sorted like Nav/fd and uses the plain labels
             let db = matches!(
                 p,
-                FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+                FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
             );
             (p.sort_order(), db)
         });
@@ -492,7 +492,7 @@ impl OptionsOverlay {
                 let sql_db = STACK::with_current(|p| {
                     matches!(
                         p,
-                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
                     )
                 });
                 let shows_metadata = !STACK::with_current(FsView::is_externally_sorted);
@@ -630,7 +630,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
             }
 
             // time-sort cycle key (the highlighted 't'):
-            // For SQL db views (Files/Folders/Apps), 't' toggles atime:
+            // For SQL db views (Files/Folders/Programs), 't' toggles atime:
             // non-atime -> atime, atime -> mtime (unset / insertion order).
             // For other views: any other sort -> mtime, mtime -> atime, atime -> none.
             // If HideMetadata is set on an active mtime/atime sort, first press unhides metadata.
@@ -638,7 +638,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
                 let sql_db = STACK::with_current(|p| {
                     matches!(
                         p,
-                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
                     )
                 });
                 let shows_metadata = !STACK::with_current(FsView::is_externally_sorted);
@@ -689,7 +689,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
             }
 
             // sort toggles: write the view's sort, dispatch Refilter.
-            // db views (Files/Folders/Apps) label their sorts name/atime/
+            // db views (Files/Folders/Programs) label their sorts name/atime/
             // count/frecency and key them n/c/f; other views key name/size
             // n/s. Toggling an active sort off lands on mtime (insertion
             // order, no row) on SQL db views, the default frecency
@@ -698,7 +698,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
                 let (is_db, sql_db) = STACK::with_current(|p| {
                     let sql_db = matches!(
                         p,
-                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Apps { .. }
+                        FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
                     );
                     (sql_db || matches!(p, FsView::Stash { .. }), sql_db)
                 });

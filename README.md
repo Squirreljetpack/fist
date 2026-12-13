@@ -145,7 +145,7 @@ cargo build --release
 <!-- -->
 
 - `alt-c`/`ctrl-shift-c`: Copy the path.
-- `alt-shift-o`: Choose app to open with
+- `alt-shift-o`: Choose program to open with
 - `ctrl-s`/`alt-h`: Toggle hidden.
 - `ctrl-d`: Cycle filter/sort.
 - `alt-x`: Run a shell command.
@@ -244,7 +244,7 @@ A complete example of a notes manager this can be used for can be found [here](h
 
 ### History
 
-f:st records the **files, directories and applications** that you've visited in a local database, where they are displayed in the `Files`/`Folders` (`ctrl-g`) and `Apps` views, sorted by relevance[^relevance].
+f:st records the **files, directories and applications** that you've visited in a local database, where they are displayed in the `Files`/`Folders` (`ctrl-g`) and `Programs` views, sorted by relevance[^relevance].
 
 <img src=".README.assets/history-view.png" alt="History view listing recently visited files with a markdown preview" width="666" />
 
@@ -272,15 +272,15 @@ The Mounts view (`alt-e` → `switch view` → `M`) lists active and session mou
 
 <img src=".README.assets/mount.png" alt="Mount view listing active and historical mounts" width="666" />
 
-### App
+### Programs
 
-The apps view comes prepopulated from the existing applications on your system, and can be accessed either through
+The programs view comes prepopulated from the existing programs on your system, and can be accessed either through
 
 - `fs :o` on the command-line
 - the `open with` [menu action](#menu)
-- `alt-shift-o` (`App`)
+- `alt-shift-o` (`Programs`)
 
-<img src=".README.assets/app-view.png" alt="Apps view with a pending file and an application icon preview" width="666" />
+<img src=".README.assets/programs-view.png" alt="Programs view with a pending file and an application icon preview" width="666" />
 
 It can be used to select a launch method for a given set of files.
 
@@ -292,7 +292,7 @@ Every view has a **Options overlay** (`ctrl-o`), with settings for [filtering](h
 
 Selecting a sort resorts without interrupting the current results. The active sort key is displayed on the right.
 
-Views can also configure a default sort. This applies a soft sort to the results: the ordering reflects a combination of query relevance and the sort order. The sort key is not displayed when soft sorting is active. In the `Files/Folders/Apps/Search` views, sorting is always soft: the initial ordering is still faithful to the sort key.
+Views can also configure a default sort. This applies a soft sort to the results: the ordering reflects a combination of query relevance and the sort order. The sort key is not displayed when soft sorting is active. In the `Files/Folders/Programs/Search` views, sorting is always soft: the initial ordering is still faithful to the sort key.
 
 ### Additional notes
 

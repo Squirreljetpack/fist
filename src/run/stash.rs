@@ -78,7 +78,7 @@ pub fn mem_remove(
     before - entries.len()
 }
 
-/// Set the tail (alias analogue of the apps view) of the named transient
+/// Set the tail (alias analogue of the programs view) of the named transient
 /// stash entry whose path matches. Returns whether an entry was updated.
 pub fn mem_set_tail(
     name: &str,

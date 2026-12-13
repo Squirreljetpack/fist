@@ -19,7 +19,7 @@ pub struct Pool {
 
 pub struct Connection {
     pub conn: PoolConnection<Sqlite>,
-    /// Which DB table this connection is scoped to (apps/files/dirs).
+    /// Which DB table this connection is scoped to (programs/files/dirs).
     pub table: DbTable,
     /// EMS decay constant. `None` for wall-clock atime mode, `Some(λ)` for EMS tick scoring.
     pub lambda: Option<f64>,
@@ -30,7 +30,7 @@ pub struct Connection {
 #[derive(Debug, Copy, Clone, clap::ValueEnum, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub enum DbTable {
-    apps,
+    programs,
     files,
     dirs,
     stashes,
@@ -121,9 +121,9 @@ impl Pool {
     }
 
     async fn init_tables(&self) -> Result<(), DbError> {
-        let mut conn = self.get_conn(DbTable::apps).await?;
+        let mut conn = self.get_conn(DbTable::programs).await?;
 
-        for table in [DbTable::apps, DbTable::dirs, DbTable::files] {
+        for table in [DbTable::programs, DbTable::dirs, DbTable::files] {
             conn.switch_table(table);
 
             let mut query = sqlx::QueryBuilder::new("CREATE TABLE IF NOT EXISTS ");
@@ -141,6 +141,11 @@ impl Pool {
             );
             query.build().execute(&mut *conn.conn).await?;
         }
+
+        // Legacy table of the pre-`programs` naming; rows are not migrated.
+        sqlx::query("DROP TABLE IF EXISTS apps")
+            .execute(&mut *conn.conn)
+            .await?;
 
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS stashes (

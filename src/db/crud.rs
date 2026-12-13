@@ -230,7 +230,7 @@ impl Connection {
         Ok(())
     }
 
-    /// cmd string for the app at `path` (apps table), if any.
+    /// cmd string for the program at `path` (programs table), if any.
     pub async fn get_cmd(
         &mut self,
         path: &AbsPath,

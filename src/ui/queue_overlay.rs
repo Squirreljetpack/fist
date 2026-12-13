@@ -110,7 +110,7 @@ impl QueueConfig {
 }
 
 /// Shared table-selection state for the queue overlays. The shared queue
-/// edits source/destination columns `[1, 2]`; the app view is a single
+/// edits source/destination columns `[1, 2]`; the programs view is a single
 /// editable path column `[0, 0]` (destination edits are not offered).
 pub struct TableSelection {
     pub state: TableState,
@@ -131,7 +131,7 @@ impl TableSelection {
     pub fn new(scope: QueueScope) -> Self {
         let path_to_cols = match scope {
             QueueScope::Shared => [1, 2],
-            QueueScope::Apps => [0, 0],
+            QueueScope::Programs => [0, 0],
         };
         Self {
             state: TableState::new(),
@@ -285,7 +285,7 @@ impl TableSelection {
         }
 
         // the shared queue maps visible (filtered) rows onto underlying
-        // shared indices; the app view has no filter
+        // shared indices; the programs view has no filter
         let visible = if self.scope == QueueScope::Shared {
             let state = QUEUE_STATE.lock().unwrap();
             state.visible_indices(self.kind_filter.as_deref())
@@ -424,11 +424,11 @@ impl TableSelection {
                         QUEUE::dispatch(vec![visible[i]], nav_cwd);
                     }
                 } else {
-                    // app entries are not executable — they are files to open
+                    // programs entries are not executable — they are files to open
                     self.selected.clear();
                 }
             }
-            Action::Custom(FsAction::ShowMenu) if self.scope == QueueScope::Apps => {
+            Action::Custom(FsAction::ShowMenu) if self.scope == QueueScope::Programs => {
                 let Some(row) = self.selected_underlying(&visible, vlen) else {
                     return OverlayEffect::None;
                 };
@@ -886,12 +886,12 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
     }
 }
 
-/// The app view (overlay index 1): single-column list of the paths collected
-/// while in the app view, titled by its config border title (the "Queue"
+/// The programs view (overlay index 1): single-column list of the paths collected
+/// while in the programs view, titled by its config border title (the "Queue"
 /// default, like the queue overlay), with a bold "To open:" header.
-/// Repurposed from the old 2-column scratch overlay; app entries have no
+/// Repurposed from the old 2-column scratch overlay; programs entries have no
 /// destination column.
-pub struct AppOverlay {
+pub struct ProgramsOverlay {
     state: TableSelection,
     config: QueueConfig,
     widths: Vec<u16>,
@@ -900,10 +900,10 @@ pub struct AppOverlay {
     extra: (OverlayLayoutSettings, Rect),
 }
 
-impl AppOverlay {
+impl ProgramsOverlay {
     pub fn new(config: QueueConfig) -> Self {
         Self {
-            state: TableSelection::new(QueueScope::Apps),
+            state: TableSelection::new(QueueScope::Programs),
             config,
             widths: Vec::new(),
             area: Rect::default(),
@@ -944,15 +944,15 @@ impl AppOverlay {
     }
 }
 
-/// The current app view's pending files, or an empty list outside it.
-fn app_pending() -> Vec<AbsPath> {
+/// The current programs view's pending files, or an empty list outside it.
+fn programs_pending() -> Vec<AbsPath> {
     STACK::with_current(|p| match p {
-        FsView::Apps { pending, .. } => pending.clone(),
+        FsView::Programs { pending, .. } => pending.clone(),
         _ => Vec::new(),
     })
 }
 
-impl Overlay<FsAction, PathItem, RenderCtx> for AppOverlay {
+impl Overlay<FsAction, PathItem, RenderCtx> for ProgramsOverlay {
     fn on_enable(
         &mut self,
         _area: &Rect,
@@ -982,7 +982,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for AppOverlay {
         ui_area: &Rect,
         layout: &OverlayLayoutSettings,
     ) {
-        let pending = app_pending();
+        let pending = programs_pending();
         self.state.available_w = ui_area
             .width
             .saturating_sub(self.frame().width())
@@ -1005,7 +1005,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for AppOverlay {
         &mut self,
         frame: &mut matchmaker::ui::Frame<'_>,
     ) {
-        let items = app_pending();
+        let items = programs_pending();
 
         if self.state.reiinit {
             self.update_widths(&items, self.state.available_w);
