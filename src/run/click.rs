@@ -40,9 +40,17 @@ pub fn click_handler(state: &mut MMState<'_>) {
     if click.button == MouseButton::Right && !GLOBAL::cfg().interface.process_right_clicks {
         return;
     }
-    let double = is_double(&click);
+    // a click that only passes through an open menu is not an activation: keep
+    // it out of the double-click memory so the click after the menu closes
+    // still counts as a fresh one
+    let double = if menu_open {
+        STORE::take::<LastClick>();
+        false
+    } else {
+        is_double(&click)
+    };
     match (click.button, &click.target) {
-        (MouseButton::Left, ClickTarget::Results { .. }) => {
+        (MouseButton::Left, ClickTarget::Results { row }) => {
             // matchmaker already re-enabled the cursor and jumped it to the
             // row, but the prompt marker would otherwise stay set behind it
             leave_prompt(state);
@@ -54,6 +62,9 @@ pub fn click_handler(state: &mut MMState<'_>) {
                 }
             } else {
                 TOAST::clear_sustained();
+                if menu_open && state.picker_ui.results.get_index_of_row(*row).is_some() {
+                    GLOBAL::send_action(FsAction::ReloadMenu);
+                }
             }
         }
         // the offset only places the query cursor; focus and unfocus ignore it

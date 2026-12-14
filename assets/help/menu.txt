@@ -4,7 +4,7 @@ F:st — Menu
 The menu lists the actions available given the cursor item (or currently selected items).
 
 Type to filter the list, or type an item's alias letter (in bold) to run that item
-immediately. Custom items from actions.toml appear after the builtins.
+immediately.
 
 Keys
 ----
@@ -20,16 +20,6 @@ Keys
 
 Action Guidance
 ---------------
-Execute
-  The prompt is a command template: {} is the current item and {+} every
-  selected item. {Print} detaches the command; {ShowPreview} pages stdout.
-
-New / New folder
-  New creates a file unless the name ends in a separator, which creates a
-  directory. New folder always creates a directory; a trailing separator also
-  jumps into it. Relative paths resolve against the current item's parent
-  directory (or the pane's working directory when there is no item).
-
 Extract
   On the cursor, opens a prompt for the destination directory. When selections
   are made, extract each archive into a unique sibling named after its basename.

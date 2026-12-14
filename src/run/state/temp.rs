@@ -110,6 +110,17 @@ define_collection_wrapper!(
     MenuCommandPaths: Vec<AbsPath>
 );
 
+/// Context captured by [`crate::ui::menu_overlay::MenuOverlay`] when
+/// dispatching a [`crate::menu::MenuStrategy::Action`] item, consumed once by
+/// the resulting [`crate::run::FsAction`] handler.
+#[derive(Debug, Clone)]
+pub struct MenuActionContext {
+    pub targets: Vec<AbsPath>,
+    pub target: Option<AbsPath>,
+    pub parent: Option<AbsPath>,
+    pub from_menu: bool,
+}
+
 /// What a menu prompt's input is for, deciding how its value is applied.
 #[derive(Debug, strum::Display, Clone, Copy)]
 pub enum PromptKind {

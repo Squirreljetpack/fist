@@ -48,9 +48,10 @@ use crate::{
         register::{ExecutionMode, resolve_target},
         reload::{enter_dir_view, fs_reload},
         state::{
-            AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL, MenuPrompt,
-            PromptKind, PromptLocked, QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle,
-            context::ActionContext, lessfilter_cfg, menu_actions, sort,
+            AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL,
+            MenuActionContext, MenuPrompt, MenuPromptTarget, PromptKind, PromptLocked,
+            QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle, context::ActionContext,
+            lessfilter_cfg, menu_actions, sort,
         },
         view::FsView,
     },
@@ -81,7 +82,7 @@ pub enum FsAction {
     Search,
     /// Search your visited directories/files.
     History,
-    /// Jump to a directory.
+    /// Jump to a directory (or open the jump prompt when empty).
     /// Relative paths are resolved relative to the home directory.
     ///
     /// # Note
@@ -440,8 +441,12 @@ pub fn fsaction_aliaser(
     // overlay state: while an overlay is open, file-navigation binds are
     // redirected to query-editing actions (the overlay owns the input field).
     let raw_input = state.overlay_index().is_some();
+    let is_internal = matches!(
+        &a,
+        Action::Custom(fa) if matches!(fa, FsAction::ReloadMenu) || is_custom_passthrough(fa)
+    );
 
-    match a {
+    let result = match a {
         Action::Custom(fa) => match fa {
             FsAction::ReloadMenu => {
                 if state.overlay_index() == Some(OverlayId::Menu.index()) {
@@ -519,12 +524,12 @@ pub fn fsaction_aliaser(
             // todo: matchmaker needs to support activating the overlay ourselves so that the activated item is aligned
             FsAction::ShowMenu => {
                 if STACK::in_programs() {
-                    return acs![Action::Overlay(OverlayId::Empty.index())];
+                    acs![Action::Overlay(OverlayId::Empty.index())]
+                } else if state.picker_ui.current_indexed().is_none() && STACK::cwd().is_none() {
+                    acs![]
+                } else {
+                    acs![Action::Overlay(OverlayId::Menu.index())]
                 }
-                if state.picker_ui.current_indexed().is_none() && STACK::cwd().is_none() {
-                    return acs![];
-                }
-                acs![Action::Overlay(OverlayId::Menu.index())]
             }
             FsAction::LessfilterPreview(preset, header) => {
                 let target_cmd = preset.to_command_string(header, true);
@@ -652,18 +657,23 @@ pub fn fsaction_aliaser(
                     let is_print = matches!(a, Action::Print(_));
                     if is_print && STACK::in_programs() {
                         launch_program_in_place(state);
-                        return acs![];
-                    }
-                    let print_flavor = accept_print_flavor(is_print);
+                        acs![]
+                    } else {
+                        let print_flavor = accept_print_flavor(is_print);
 
-                    // the emitted accepts end the session: confirm in-flight
-                    // queue operations first
-                    if in_prompt() {
-                        if state.picker_ui.results.cursor_disabled() {
-                            acs![FsAction::AcceptPrompt(print_flavor)]
-                        //                        } else if enter_prompt(state) {
-                        // intermediate transition in_prompt -> cursor_disabled seems unnecessary
-                        //                            acs![]
+                        // the emitted accepts end the session: confirm in-flight
+                        // queue operations first
+                        if in_prompt() {
+                            if state.picker_ui.results.cursor_disabled() {
+                                acs![FsAction::AcceptPrompt(print_flavor)]
+                            } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
+                                acs![FsAction::Confirm]
+                            } else {
+                                if print_flavor {
+                                    STORE::set(AcceptAsPrint);
+                                }
+                                acs![Action::Accept]
+                            }
                         } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
                             acs![FsAction::Confirm]
                         } else {
@@ -672,13 +682,6 @@ pub fn fsaction_aliaser(
                             }
                             acs![Action::Accept]
                         }
-                    } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
-                        acs![FsAction::Confirm]
-                    } else {
-                        if print_flavor {
-                            STORE::set(AcceptAsPrint);
-                        }
-                        acs![Action::Accept]
                     }
                 }
             }
@@ -707,21 +710,65 @@ pub fn fsaction_aliaser(
 
             _ => acs![a],
         },
+    };
+
+    // Clear any menu action context if this non-internal action was dropped or
+    // rewritten away from `Action::Custom`, so it never leaks to a later action.
+    if !is_internal && !result.0.iter().any(|act| matches!(act, Action::Custom(_))) {
+        STORE::take::<MenuActionContext>();
     }
+    result
 }
 
-/// Open a menu-hosted prompt from a view keybinding: the input bar shows over
-/// the menu frame, and cancelling closes the overlay instead of revealing a
-/// menu the user never asked for.
+/// Open a menu-hosted prompt: when `menu_ctx` indicates a menu invocation,
+/// cancelling returns to the menu list and the menu's snapshotted target is
+/// reused; otherwise cancelling closes the overlay.
 fn open_menu_prompt(
     state: &mut MMState<'_>,
     prompt: MenuPrompt,
+    menu_ctx: Option<&MenuActionContext>,
 ) {
-    let prompt = prompt
-        .target(capture_prompt_target(state))
-        .return_menu(false);
+    let return_menu = menu_ctx.is_some_and(|c| c.from_menu);
+    let target = match menu_ctx {
+        Some(ctx) => {
+            let fallback = capture_prompt_target(state);
+            let target = ctx
+                .target
+                .clone()
+                .or_else(|| ctx.targets.first().cloned())
+                .or_else(|| ctx.parent.clone())
+                .unwrap_or(fallback.target);
+            let parent = ctx.parent.clone().unwrap_or(fallback.parent);
+            MenuPromptTarget { target, parent }
+        }
+        None => capture_prompt_target(state),
+    };
+    let prompt = prompt.target(target).return_menu(return_menu);
     STORE::set_menu_prompt(Some(prompt));
     GLOBAL::send_action(Action::Overlay(OverlayId::Menu.index()));
+}
+
+/// Resolve active targets from a menu context if non-empty, otherwise from the
+/// live picker selection/cursor (or `cwd` when the cursor is disabled).
+fn resolve_active_targets(
+    menu_ctx: Option<MenuActionContext>,
+    state: &MMState<'_>,
+) -> (Vec<AbsPath>, Vec<Span<'static>>) {
+    if let Some(ctx) = menu_ctx.filter(|c| !c.targets.is_empty()) {
+        let displays = ctx.targets.iter().map(|p| short_display(p, None)).collect();
+        (ctx.targets, displays)
+    } else if state.picker_ui.results.cursor_disabled() {
+        let items: Vec<_> = STACK::cwd().into_iter().collect();
+        let displays = items.iter().map(|p| short_display(p, None)).collect();
+        (items, displays)
+    } else {
+        let mut displays = vec![];
+        let items = state.map_selected_to_vec(|_, s| {
+            displays.push(short_display(&s.path, s.kind()));
+            s.path.clone()
+        });
+        (items, displays)
+    }
 }
 
 pub fn fsaction_handler(
@@ -730,6 +777,7 @@ pub fn fsaction_handler(
     context: &mut ActionContext,
 ) {
     let print_handle = &context.print_handle;
+    let menu_ctx = STORE::take::<MenuActionContext>();
 
     match a {
         FsAction::Reload => fs_reload(state, false, false),
@@ -974,11 +1022,19 @@ pub fn fsaction_handler(
                 return;
             }
 
+            let from_menu = menu_ctx.as_ref().is_some_and(|c| c.from_menu);
             // the selection (or the cursor row); the cwd while the cursor is disabled
-            let files = if state.picker_ui.results.cursor_disabled() {
+            let files = if let Some(ctx) = menu_ctx.filter(|c| !c.targets.is_empty()) {
+                ctx.targets
+            } else if state.picker_ui.results.cursor_disabled() {
                 STACK::cwd().into_iter().collect()
             } else {
                 state.map_selected_to_vec(|_, item| item.path.clone())
+            };
+            let displays: Vec<_> = if from_menu && !files.is_empty() {
+                files.iter().map(|p| short_display(p, None)).collect()
+            } else {
+                Vec::new()
             };
 
             // save input
@@ -990,6 +1046,9 @@ pub fn fsaction_handler(
                 fs_reload(state, true, false);
             } else {
                 fs_reload(state, false, false);
+            }
+            if !displays.is_empty() {
+                TOAST::push(ToastStyle::Normal, "Opening", displays);
             }
         }
 
@@ -1014,16 +1073,13 @@ pub fn fsaction_handler(
             };
         }
 
-        FsAction::Jump(mut paths) => {
-            let cwd = STACK::cwd().and_then(|p| p.canonicalize().ok());
-
-            // jump between home and current root if empty (seems reasonable)
+        FsAction::Jump(paths) => {
             if paths.is_empty() {
-                paths = vec![
-                    __home().into(),
-                    cba::bath::find_root().unwrap_or(PathBuf::from(std::path::MAIN_SEPARATOR_STR)),
-                ];
+                open_menu_prompt(state, MenuPrompt::new(PromptKind::Jump), menu_ctx.as_ref());
+                return;
             }
+
+            let cwd = STACK::cwd().and_then(|p| p.canonicalize().ok());
 
             let canonical = |p: &std::path::Path| p.abs(__home()).canonicalize().ok();
 
@@ -1126,24 +1182,9 @@ pub fn fsaction_handler(
         // --------------------------------
         // the active item is the cwd while cursor_disabled
         FsAction::Move => {
-            let mut toast_vec = vec![];
-            let mut cb_vec = vec![];
-            let items = if state.picker_ui.results.cursor_disabled() {
-                STACK::cwd()
-                    .into_iter()
-                    .inspect(|p| {
-                        toast_vec.push(short_display(p, None));
-                        cb_vec.push(p.inner());
-                    })
-                    .collect::<Vec<_>>()
-            } else {
-                state.map_selected_to_vec(|_i, s| {
-                    toast_vec.push(short_display(&s.path, s.kind()));
-                    cb_vec.push(s.path.inner());
-                    s.path.clone()
-                })
-            };
+            let (items, toast_vec) = resolve_active_targets(menu_ctx, state);
             if !items.is_empty() {
+                let cb_vec: Vec<_> = items.iter().map(|p| p.inner()).collect();
                 QUEUE::enqueue("move".into(), items);
                 TOAST::SUSTAINED.push(ToastStyle::Normal, "Move", toast_vec);
                 if let Some(payload) = copy_payload(CopyMode::Cut) {
@@ -1152,24 +1193,9 @@ pub fn fsaction_handler(
             };
         }
         FsAction::Copy => {
-            let mut toast_vec = vec![];
-            let mut cb_vec = vec![];
-            let items = if state.picker_ui.results.cursor_disabled() {
-                STACK::cwd()
-                    .into_iter()
-                    .inspect(|p| {
-                        toast_vec.push(short_display(p, None));
-                        cb_vec.push(p.inner());
-                    })
-                    .collect::<Vec<_>>()
-            } else {
-                state.map_selected_to_vec(|_, s| {
-                    toast_vec.push(short_display(&s.path, s.kind()));
-                    cb_vec.push(s.path.inner());
-                    s.path.clone()
-                })
-            };
+            let (items, toast_vec) = resolve_active_targets(menu_ctx, state);
             if !items.is_empty() {
+                let cb_vec: Vec<_> = items.iter().map(|p| p.inner()).collect();
                 QUEUE::enqueue("copy".into(), items);
                 TOAST::SUSTAINED.push(ToastStyle::Normal, "Copied", toast_vec);
                 if let Some(payload) = copy_payload(CopyMode::Copy) {
@@ -1197,18 +1223,7 @@ pub fn fsaction_handler(
         // the db task reloads afterwards only when this stash view was
         // current at the time of stashing.
         FsAction::PushStash(name) => {
-            let mut toast_vec = vec![];
-            let items = if state.picker_ui.results.cursor_disabled() {
-                STACK::cwd()
-                    .into_iter()
-                    .inspect(|p| toast_vec.push(short_display(p, None)))
-                    .collect::<Vec<_>>()
-            } else {
-                state.map_selected_to_vec(|_, s| {
-                    toast_vec.push(short_display(&s.path, s.kind()));
-                    s.path.clone()
-                })
-            };
+            let (items, toast_vec) = resolve_active_targets(menu_ctx, state);
             if items.is_empty() {
                 return;
             }
@@ -1231,17 +1246,23 @@ pub fn fsaction_handler(
         // Add the selection to the named stash; with nothing selected,
         // switch to its view instead.
         FsAction::Stash(name) => {
-            let mut toast_vec = vec![];
-            let items = if !state.selections().is_empty() {
-                state.map_selections_to_vec(|_, s| {
+            let (items, toast_vec) = if let Some(ctx) = menu_ctx.filter(|c| !c.targets.is_empty()) {
+                let toast_vec = ctx.targets.iter().map(|p| short_display(p, None)).collect();
+                (ctx.targets, toast_vec)
+            } else if !state.selections().is_empty() {
+                let mut toast_vec = vec![];
+                let items = state.map_selections_to_vec(|_, s| {
                     toast_vec.push(short_display(&s.path, s.kind()));
                     s.path.clone()
-                })
+                });
+                (items, toast_vec)
             } else if state.picker_ui.results.cursor_disabled() {
-                STACK::cwd()
+                let mut toast_vec = vec![];
+                let items = STACK::cwd()
                     .into_iter()
                     .inspect(|p| toast_vec.push(short_display(p, None)))
-                    .collect::<Vec<_>>()
+                    .collect::<Vec<_>>();
+                (items, toast_vec)
             } else {
                 let (content, index) = state.get_content_and_index();
                 STACK::save_input(content, index);
@@ -1291,10 +1312,12 @@ pub fn fsaction_handler(
             });
             let is_db_view = stash_name.is_some() || history_table.is_some();
 
-            let mut items = vec![];
-            state.map_selected_to_vec(|_, s| {
-                items.push(s.path.inner());
-            });
+            let items: Vec<PathBuf> =
+                if let Some(ctx) = menu_ctx.as_ref().filter(|c| !c.targets.is_empty()) {
+                    ctx.targets.iter().map(|p| p.inner()).collect()
+                } else {
+                    state.map_selected_to_vec(|_, s| s.path.inner())
+                };
 
             if items.is_empty() {
                 return;
@@ -1309,6 +1332,7 @@ pub fn fsaction_handler(
                     items,
                     no_confirm,
                     FsAction::Trash(true),
+                    menu_ctx,
                 );
                 return;
             }
@@ -1331,11 +1355,15 @@ pub fn fsaction_handler(
                     ])
                 };
 
+                let confirm_ctx = menu_ctx.clone();
                 STORE::set(ConfirmPrompt {
                     prompt,
                     options: vec![("Yes", 0), ("No", 0)],
-                    option_handler: Box::new(|idx| {
+                    option_handler: Box::new(move |idx| {
                         if idx == 0 {
+                            if let Some(ctx) = confirm_ctx {
+                                STORE::set(ctx);
+                            }
                             GLOBAL::send_action(FsAction::Trash(true));
                         }
                     }),
@@ -1389,10 +1417,12 @@ pub fn fsaction_handler(
             });
             let is_db_view = stash_name.is_some() || history_table.is_some();
 
-            let mut items = vec![];
-            state.map_selected_to_vec(|_, s| {
-                items.push(s.path.inner());
-            });
+            let items: Vec<PathBuf> =
+                if let Some(ctx) = menu_ctx.as_ref().filter(|c| !c.targets.is_empty()) {
+                    ctx.targets.iter().map(|p| p.inner()).collect()
+                } else {
+                    state.map_selected_to_vec(|_, s| s.path.inner())
+                };
 
             if items.is_empty() {
                 return;
@@ -1407,6 +1437,7 @@ pub fn fsaction_handler(
                     items,
                     no_confirm,
                     FsAction::Delete(true),
+                    menu_ctx,
                 );
                 return;
             }
@@ -1427,11 +1458,15 @@ pub fn fsaction_handler(
                     ])
                 };
 
+                let confirm_ctx = menu_ctx.clone();
                 STORE::set(ConfirmPrompt {
                     prompt,
                     options: vec![("Yes", 0), ("No", 0)],
-                    option_handler: Box::new(|idx| {
+                    option_handler: Box::new(move |idx| {
                         if idx == 0 {
+                            if let Some(ctx) = confirm_ctx {
+                                STORE::set(ctx);
+                            }
                             GLOBAL::send_action(FsAction::Delete(true));
                         }
                     }),
@@ -1497,28 +1532,24 @@ pub fn fsaction_handler(
         }
         FsAction::Confirm => {}
         FsAction::CopyPath => {
-            let mut paths = if !state.picker_ui.results.cursor_disabled() {
-                state.map_selected_to_vec(|_, s| s.path.inner())
-            } else {
-                STACK::cwd().map(PathBuf::from).into_iter().collect()
-            };
+            let (items, _) = resolve_active_targets(menu_ctx, state);
+            let mut paths: Vec<PathBuf> = items.into_iter().map(|p| p.inner()).collect();
             // mounts rows without a destination have no path to copy
             paths.retain(|p| !p.as_os_str().is_empty());
 
             copy_paths(paths, Payload::Text, true);
         }
         FsAction::CopyFiles => {
-            let paths = if !state.picker_ui.results.cursor_disabled() {
-                state.map_selected_to_vec(|_, s| s.path.inner())
-            } else {
-                STACK::cwd().map(PathBuf::from).into_iter().collect()
-            };
+            let (items, _) = resolve_active_targets(menu_ctx, state);
+            let paths: Vec<PathBuf> = items.into_iter().map(|p| p.inner()).collect();
 
             copy_paths(paths, Payload::Files(CopyMode::Copy), true);
         }
         FsAction::Reveal => {
             // the item under the cursor, or the cwd when there is none
-            let path = resolve_target(state, true)
+            let path = menu_ctx
+                .and_then(|c| c.target.or_else(|| c.targets.into_iter().next()))
+                .or_else(|| resolve_target(state, true))
                 .or_else(STACK::cwd)
                 .unwrap_or_else(STACK::_cwd);
             TOAST::push(ToastStyle::Normal, "Revealed", [short_display(&path, None)]);
@@ -1600,28 +1631,28 @@ pub fn fsaction_handler(
             let is_builtin = BUILTIN_KINDS.contains(&kind.as_str());
             if is_builtin {
                 match kind.as_str() {
-                    "move" => GLOBAL::send_action(FsAction::Move),
-                    "copy" => GLOBAL::send_action(FsAction::Copy),
+                    "move" => {
+                        if let Some(ctx) = menu_ctx {
+                            STORE::set(ctx);
+                        }
+                        GLOBAL::send_action(FsAction::Move);
+                    }
+                    "copy" => {
+                        if let Some(ctx) = menu_ctx {
+                            STORE::set(ctx);
+                        }
+                        GLOBAL::send_action(FsAction::Copy);
+                    }
                     _ => {
-                        let mut toast_vec = vec![];
-                        let items = if state.picker_ui.results.cursor_disabled() {
-                            STACK::cwd()
-                                .into_iter()
-                                .inspect(|p| toast_vec.push(short_display(p, None)))
-                                .collect::<Vec<_>>()
-                        } else {
-                            state.map_selected_to_vec(|_, s| {
-                                toast_vec.push(short_display(&s.path, s.kind()));
-                                s.path.clone()
-                            })
-                        };
+                        let (items, toast_vec) = resolve_active_targets(menu_ctx, state);
                         if !items.is_empty() {
                             QUEUE::enqueue(kind.clone(), items);
-                            TOAST::push(
-                                ToastStyle::Normal,
-                                format!("Enqueued ({kind})"),
-                                toast_vec,
-                            );
+                            let label = if kind == "symlink" {
+                                "Queued symlink".to_string()
+                            } else {
+                                format!("Enqueued ({kind})")
+                            };
+                            TOAST::push(ToastStyle::Normal, label, toast_vec);
                         }
                     }
                 }
@@ -1630,18 +1661,22 @@ pub fn fsaction_handler(
 
             let actions = menu_actions();
             if let Ok((resolved_key, action)) = actions.resolve(&kind) {
-                let ctx = MenuEvaluationContext::new(state, lessfilter_cfg());
-                if !ctx.is_applicable(action) {
-                    TOAST::notice(
-                        ToastStyle::Error,
-                        format!(
-                            "Conditions not met for action '{}'",
-                            actions.short_name(resolved_key)
-                        ),
-                    );
-                    return;
-                }
-                let targets = ctx.resolve_targets(action);
+                let targets = if let Some(ctx) = menu_ctx.filter(|c| !c.targets.is_empty()) {
+                    ctx.targets
+                } else {
+                    let ctx = MenuEvaluationContext::new(state, lessfilter_cfg());
+                    if !ctx.is_applicable(action) {
+                        TOAST::notice(
+                            ToastStyle::Error,
+                            format!(
+                                "Conditions not met for action '{}'",
+                                actions.short_name(resolved_key)
+                            ),
+                        );
+                        return;
+                    }
+                    ctx.resolve_targets(action)
+                };
                 let displays: Vec<Span<'static>> =
                     targets.iter().map(|p| short_display(p, None)).collect();
                 match action.strategy {
@@ -1882,11 +1917,6 @@ pub fn fsaction_handler(
             header,
             special: _,
         } => {
-            // we allow Lessfilter actions
-            // if STACK::in_programs() {
-            //     return;
-            // }
-
             if cursor_undetermined(state) {
                 return;
             }
@@ -2040,66 +2070,73 @@ pub fn fsaction_handler(
             }
         }
 
-        // Menu actions: they open the menu's input bar for the matching
-        // item. While another overlay is open they are left to the drain
-        // loop, so the current overlay (e.g. the queue's rename editor)
-        // gets first crack; when the menu itself is open they are handed
-        // back so the menu can trigger the matching item.
+        // Menu actions: they open the menu's input bar for the matching item.
         FsAction::New
         | FsAction::NewFolder
         | FsAction::Rename
         | FsAction::SetAlias(_)
-        | FsAction::ExecutePrompt => {
-            if state.overlay_index() == Some(OverlayId::Menu.index()) {
-                GLOBAL::send_action(a.clone());
-                return;
+        | FsAction::ExecutePrompt => match a {
+            FsAction::ExecutePrompt => {
+                // the command runs against the cursor item or the cwd
+                if menu_ctx.is_some() || state.current_raw().is_some() || STACK::nav_cwd().is_some()
+                {
+                    open_menu_prompt(
+                        state,
+                        MenuPrompt::new(PromptKind::Execute),
+                        menu_ctx.as_ref(),
+                    );
+                }
             }
-            match a {
-                FsAction::ExecutePrompt => {
-                    // the command runs against the cursor item or the cwd
-                    if state.current_raw().is_some() || STACK::nav_cwd().is_some() {
-                        open_menu_prompt(state, MenuPrompt::new(PromptKind::Execute));
-                    }
+            FsAction::New => {
+                // no support for creating outside of nav
+                if menu_ctx.is_some() || state.current_raw().is_some() || STACK::nav_cwd().is_some()
+                {
+                    open_menu_prompt(state, MenuPrompt::new(PromptKind::New), menu_ctx.as_ref());
                 }
-                FsAction::New => {
-                    // no support for creating outside of nav
-                    if state.current_raw().is_some() || STACK::nav_cwd().is_some() {
-                        open_menu_prompt(state, MenuPrompt::new(PromptKind::New));
-                    }
-                }
-                FsAction::NewFolder => {
-                    // no support for creating outside of nav
-                    if state.current_raw().is_some() || STACK::nav_cwd().is_some() {
-                        open_menu_prompt(state, MenuPrompt::new(PromptKind::NewFolder));
-                    }
-                }
-                FsAction::SetAlias(_) => {
-                    let in_prompt = STORE::contains::<PromptLocked>();
-                    if in_prompt || STACK::in_rg() || state.overlay_index().is_some() {
-                        return;
-                    }
-                    if let Some(item) = state.current_raw() {
-                        let prepop_value = item.tail_text().to_string();
-                        open_menu_prompt(
-                            state,
-                            MenuPrompt::new(PromptKind::SetAlias).initial(prepop_value),
-                        );
-                    }
-                }
-                FsAction::Rename => {
-                    // the item under the cursor, or the cwd when the cursor is
-                    // disabled (prompt mode)
-                    let Some(target) = resolve_target(state, true).or_else(STACK::cwd) else {
-                        return;
-                    };
-                    if target.file_name().is_none() {
-                        return;
-                    }
-                    open_menu_prompt(state, rename_prompt_for(&target));
-                }
-                _ => unreachable!(),
             }
-        }
+            FsAction::NewFolder => {
+                // no support for creating outside of nav
+                if menu_ctx.is_some() || state.current_raw().is_some() || STACK::nav_cwd().is_some()
+                {
+                    open_menu_prompt(
+                        state,
+                        MenuPrompt::new(PromptKind::NewFolder),
+                        menu_ctx.as_ref(),
+                    );
+                }
+            }
+            FsAction::SetAlias(_) => {
+                let in_prompt = STORE::contains::<PromptLocked>();
+                if in_prompt || STACK::in_rg() || state.overlay_index().is_some() {
+                    return;
+                }
+                if let Some(item) = state.current_raw() {
+                    let prepop_value = item.tail_text().to_string();
+                    open_menu_prompt(
+                        state,
+                        MenuPrompt::new(PromptKind::SetAlias).initial(prepop_value),
+                        menu_ctx.as_ref(),
+                    );
+                }
+            }
+            FsAction::Rename => {
+                // the item under the cursor, or the cwd when the cursor is
+                // disabled (prompt mode)
+                let Some(target) = menu_ctx
+                    .as_ref()
+                    .and_then(|c| c.target.clone().or_else(|| c.targets.first().cloned()))
+                    .or_else(|| resolve_target(state, true))
+                    .or_else(STACK::cwd)
+                else {
+                    return;
+                };
+                if target.file_name().is_none() {
+                    return;
+                }
+                open_menu_prompt(state, rename_prompt_for(&target), menu_ctx.as_ref());
+            }
+            _ => unreachable!(),
+        },
 
         // Retry the highlighted row's mount: the view's discovery refresh
         // shows the outcome, and the view is never left.
@@ -2280,6 +2317,7 @@ fn handle_db_record_removal(
     items: Vec<PathBuf>,
     no_confirm: bool,
     confirm_action: FsAction,
+    menu_ctx: Option<MenuActionContext>,
 ) {
     if !no_confirm {
         let remove_from = match (&stash_name, &history_table) {
@@ -2308,6 +2346,9 @@ fn handle_db_record_removal(
             options: vec![("Yes", 0), ("No", 0)],
             option_handler: Box::new(move |idx| {
                 if idx == 0 {
+                    if let Some(ctx) = menu_ctx {
+                        STORE::set(ctx);
+                    }
                     GLOBAL::send_action(confirm_action);
                 }
             }),
@@ -2399,7 +2440,7 @@ macro_rules! enum_from_str_display {
                                     /* ---------- Manually parsed ---------- */
                                     Jump(paths) => {
                                         if paths.is_empty() {
-                                            write!(f, "Jump(⌂,/)")
+                                            write!(f, "Jump")
                                         } else {
                                             write!(f, "Jump({})", paths
                                             .iter()

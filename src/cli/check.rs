@@ -167,24 +167,39 @@ fn check(
         }
     }
 
+    if !actions.is_file() {
+        r.warn(format!(
+            "actions file not found: {}; falling back to default actions",
+            actions.display()
+        ));
+    }
     let (actions_map, action_errors) = MenuActions::load_all(actions, actions_dir, false);
     for e in action_errors {
         r.error(e);
     }
     r.actions = actions_map.clone();
 
-    // 2. compile every menu-action command (with @file resolution against
+    // 2. validate every menu-action command (with @file resolution against
     //    the actions folder, exactly as execution does)
     for (key, action) in actions_map.iter() {
-        let Some(source) = load_script(&action.command, Some(actions_dir)) else {
-            r.error(format!(
-                "action {key:?}: failed to load command {:?}",
-                action.command
-            ));
-            continue;
-        };
-        if let Err(e) = check_compiles(&source) {
-            r.error(format!("action {key:?}: command does not compile: {e}"));
+        if action.strategy == MenuStrategy::Action {
+            if let Err(e) = action.parse_action() {
+                r.error(format!(
+                    "action {key:?}: invalid action {:?}: {e}",
+                    action.command
+                ));
+            }
+        } else {
+            let Some(source) = load_script(&action.command, Some(actions_dir)) else {
+                r.error(format!(
+                    "action {key:?}: failed to load command {:?}",
+                    action.command
+                ));
+                continue;
+            };
+            if let Err(e) = check_compiles(&source) {
+                r.error(format!("action {key:?}: command does not compile: {e}"));
+            }
         }
         for cond in &action.condition {
             if let crate::menu::MenuCondition::Repeat(rep) = cond
@@ -201,7 +216,10 @@ fn check(
     //    by the exact spelling; collisions with the builtin kinds are
     //    rejected at parse time as reserved keys)
     let mut seen: Vec<&str> = Vec::new();
-    for key in actions_map.keys() {
+    for (key, action) in actions_map.iter() {
+        if action.strategy == MenuStrategy::Action {
+            continue;
+        }
         if let Some(other) = seen.iter().find(|k| k.eq_ignore_ascii_case(key)) {
             r.warn(format!(
                 "action key {key:?} differs only in case from {other:?}: \
@@ -364,6 +382,10 @@ mod tests {
         let toml_str = include_str!("../../assets/config/actions.toml");
         let actions: MenuActions = toml::from_str(toml_str).unwrap();
         assert!(actions["chmod +x"].command.contains("chmod "));
+
+        let dev_str = include_str!("../../assets/config/actions.dev.toml");
+        let dev_actions: MenuActions = toml::from_str(dev_str).unwrap();
+        assert!(!dev_actions.is_empty());
     }
 
     #[test]
@@ -483,12 +505,22 @@ mod tests {
     fn check_bind_enqueue_validation() {
         let (_d, config, mm, lessfilter, actions_path, actions_dir, mounts_path) = setup(
             r#"
+            [copy]
+            prefix = ""
+            strategy = "Action"
+            command = "Copy"
+
+            [jump]
+            prefix = ""
+            strategy = "Action"
+            command = "Jump"
+
             [zip]
             command = "print('zip')"
             strategy = "Queue"
             "#,
         );
-        // Valid custom and builtin kinds
+        // Valid custom and builtin kinds (even when `copy` is also an Action entry)
         write(
             &mm,
             "[binds]\nctrl-z = \"Enqueue(zip)\"\nctrl-c = \"Enqueue(copy)\"\n",
@@ -502,6 +534,22 @@ mod tests {
             &mounts_path,
         );
         assert!(r.errors.is_empty(), "{}", r.errors.join("; "));
+
+        // Non-builtin Action entries cannot be queued
+        write(&mm, "[binds]\nctrl-j = \"Enqueue(jump)\"\n");
+        let r = check(
+            &config,
+            &mm,
+            &lessfilter,
+            &actions_path,
+            &actions_dir,
+            &mounts_path,
+        );
+        assert!(
+            r.errors.iter().any(|e| e.contains("jump")),
+            "{}",
+            r.errors.join("; ")
+        );
 
         // Unknown custom kind
         write(&mm, "[binds]\nctrl-z = \"Enqueue(nope)\"\n");
@@ -573,6 +621,7 @@ condition = []
         fs::remove_file(&config).unwrap();
         fs::remove_file(&mm).unwrap();
         fs::remove_file(&lessfilter).unwrap();
+        fs::remove_file(&actions_path).unwrap();
 
         let r = check(
             &config,
@@ -587,6 +636,7 @@ condition = []
         assert!(joined.contains("config file not found"), "{joined}");
         assert!(joined.contains("binds file not found"), "{joined}");
         assert!(joined.contains("lessfilter file not found"), "{joined}");
+        assert!(joined.contains("actions file not found"), "{joined}");
         assert_eq!(
             run(
                 &config,

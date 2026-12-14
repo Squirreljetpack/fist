@@ -8,6 +8,7 @@ pub use condition::{
     MenuCondition, RepeatCondition, RuleSet, SelectedCondition, condition_passes,
     deserialize_conditions, serialize_conditions,
 };
+pub use load::BUNDLED_ACTIONS;
 
 use std::collections::HashMap;
 
@@ -92,7 +93,7 @@ impl MenuActions {
 }
 
 /// A menu action is activated through [`crate::ui::menu_overlay::MenuOverlay`]
-/// and executes a user-defined lua script on the focused items.
+/// and runs a lua script or dispatches a bindable action on the focused items.
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct MenuAction {
     /// The action is visible in the menu iff at least one alternative passes;
@@ -182,17 +183,22 @@ impl MenuAction {
     }
 
     /// Whether choosing this action closes the menu: `close` overrides the
-    /// strategy default (Exec/ExecWait/ExecSilent/ExecPaged/Enqueue exit,
-    /// Queue/QueueBatch keep open).
+    /// strategy default (`Action`/Exec*/Enqueue close, Queue/QueueBatch keep open).
     pub fn closes(&self) -> bool {
         self.close.unwrap_or(matches!(
             self.strategy,
-            MenuStrategy::Exec
+            MenuStrategy::Action
+                | MenuStrategy::Exec
                 | MenuStrategy::ExecWait
                 | MenuStrategy::ExecSilent
                 | MenuStrategy::ExecPaged
                 | MenuStrategy::Enqueue
         ))
+    }
+
+    /// Parse [`Self::command`] as a bindable action (`FsAction` or matchmaker `Action`).
+    pub fn parse_action(&self) -> Result<matchmaker::action::Action<crate::run::FsAction>, String> {
+        self.command.parse()
     }
 
     /// Pure target resolution according to action condition variants.
@@ -204,22 +210,25 @@ impl MenuAction {
         cwd: Option<AbsPath>,
         nav_cwd: Option<AbsPath>,
     ) -> Vec<AbsPath> {
-        if self.condition.iter().any(|c| {
-            matches!(
-                c,
-                MenuCondition::Repeat(RepeatCondition {
-                    selected: SelectedCondition::Cwd,
-                    strict: true,
-                    ..
-                })
-            )
-        }) {
+        if cursor_disabled
+            && self.condition.iter().any(|c| {
+                matches!(
+                    c,
+                    MenuCondition::Repeat(RepeatCondition {
+                        selected: SelectedCondition::Cwd,
+                        strict: true,
+                        ..
+                    })
+                )
+            })
+        {
             cwd.or(fallback_target).into_iter().collect()
         } else if self.condition.iter().any(|c| {
             matches!(
                 c,
                 MenuCondition::Repeat(RepeatCondition {
                     selected: SelectedCondition::Cwd,
+                    strict: false,
                     ..
                 })
             )
@@ -248,6 +257,8 @@ impl MenuAction {
 /// How a menu action runs.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MenuStrategy {
+    /// Dispatch a bindable [`crate::run::FsAction`] or [`matchmaker::action::Action`].
+    Action,
     /// Run the action's command through the lua engine and wait for it.
     #[serde(alias = "Execute")]
     Exec,

@@ -62,11 +62,6 @@ const MENU_WIDTH_POINTS: &[(u16, Percentage)] = &[(40, Percentage::new(50))];
 pub struct MenuConfig {
     #[serde(with = "frame_result")]
     pub frame: Result<FrameSetting, PartialFrameSetting>,
-    /// When set, the builtin items get no aliases (custom actions keep their
-    /// configured aliases).
-    pub no_default_aliases: bool,
-    /// When set, removes Move, Copy, Open, and Trash from the menu.
-    pub compact: bool,
     /// Minimum menu width.
     pub min_width: u16,
     /// Maximum menu content width (`0` = compute automatically from all
@@ -95,8 +90,6 @@ impl Default for MenuConfig {
         };
         Self {
             frame: Err(frame),
-            no_default_aliases: false,
-            compact: false,
             min_width: 16,
             max_width: 0,
             min_height: 12,
@@ -210,11 +203,9 @@ impl MenuOverlay {
 
         let snapshot = MenuSnapshot::capture(state);
         let actions = Arc::clone(self.actions.as_ref().expect("menu actions load on enable"));
-        let compact = self.config.compact;
-        let no_default_aliases = self.config.no_default_aliases;
 
         tokio::task::spawn_blocking(move || {
-            stream_menu_items(snapshot, actions, compact, no_default_aliases, injector);
+            stream_menu_items(snapshot, actions, injector);
         });
     }
 
@@ -244,7 +235,7 @@ impl MenuOverlay {
         let mut entries: Vec<(usize, String, String)> = (0..snapshot.item_count())
             .filter_map(|i| snapshot.get_item(i))
             .filter_map(|item| {
-                let MenuItem::Custom { name, action, .. } = &item.data.item else {
+                let MenuItem::Configured { name, action, .. } = &item.data.item else {
                     return None;
                 };
                 let help = self.actions.as_deref()?.get(action)?.help.clone();
@@ -276,12 +267,8 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         if self.config.max_width == 0
             && let Some(actions) = self.actions.as_deref()
         {
-            self.config.max_width = compute_max_width(
-                actions,
-                self.config.compact,
-                self.config.no_default_aliases,
-                self.config.results.column_spacing.0,
-            );
+            self.config.max_width =
+                compute_max_width(actions, self.config.results.column_spacing.0);
         }
 
         self.active_prompt = None;
@@ -375,6 +362,9 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
                 } else {
                     self.last_click = None;
                 }
+            }
+            MouseEventKind::Drag(_) | MouseEventKind::Up(_) => {
+                return OverlayEffect::Passthrough;
             }
             _ => {}
         }
@@ -740,10 +730,12 @@ mod tests {
     #[tokio::test]
     async fn menu_lifecycle() {
         let mut bind_rx = init_globals();
+        let bundled: crate::menu::MenuActions =
+            toml::from_str(crate::menu::BUNDLED_ACTIONS).unwrap();
         let mut overlay = MenuOverlay::new(
             full_config(),
             crate::ui::prompt_overlay::PromptConfig::default(),
-            Some(crate::menu::MenuActions::default()),
+            Some(bundled),
         );
         let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
         // an empty worker has no cursor row; lock the cursor onto the cwd so
@@ -808,31 +800,6 @@ mod tests {
             BindDirective::OverrideTickrate(None)
         ));
         assert!(bind_rx.try_recv().is_err(), "no further bind directives");
-
-        // with default aliases disabled, builtins render no alias column and
-        // typing an alias does not accept
-        let mut config = full_config();
-        config.no_default_aliases = true;
-        let mut overlay = MenuOverlay::new(
-            config,
-            crate::ui::prompt_overlay::PromptConfig::default(),
-            Some(crate::menu::MenuActions::default()),
-        );
-        {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            o.on_enable(&UI_AREA, &mut mm_state);
-            o.area(
-                &UI_AREA,
-                &matchmaker::config::OverlayConfig::default().layout,
-            );
-        }
-        wait_for_population(&mut overlay).await;
-        let _ = render(&mut overlay);
-        let effect = {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            o.handle_input('F', &mut mm_state)
-        };
-        assert!(matches!(effect, OverlayEffect::None));
     }
 
     #[tokio::test]
@@ -936,6 +903,13 @@ mod tests {
             !labels.iter().any(|l| l == "txt-only"),
             "txt-only removed after cursor moves to beta.zip: {labels:?}"
         );
+        let _ = render(&mut overlay);
+        let snapshot = overlay.worker.as_ref().unwrap().nucleo.snapshot();
+        let matched: Vec<_> = snapshot
+            .matched_items(..)
+            .map(|it| (it.data.label(), it.data.alias.as_deref()))
+            .collect();
+        assert_eq!(matched, vec![("zip-only", None), ("extract", None)]);
     }
 
     #[tokio::test]
@@ -1018,10 +992,11 @@ mod tests {
         let inj = worker.injector();
         for (rank, name) in [(20, "gamma"), (10, "alpha"), (15, "beta")] {
             let _ = inj.push(MenuEntry {
-                item: MenuItem::Custom {
+                item: MenuItem::Configured {
                     name: name.to_string(),
                     action: name.to_string(),
                     alias: None,
+                    is_action: false,
                 },
                 alias: None,
                 rank,
@@ -1049,59 +1024,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn custom_alias_clobbers_builtin() {
-        let _bind_rx = init_globals();
-        let actions: crate::menu::MenuActions = toml::from_str(
-            r#"
-            [view-custom]
-            alias = "V"
-            command = "print('custom')"
-            prefix = ""
-            strategy = "ExecSilent"
-            close = false
-            "#,
-        )
-        .unwrap();
-
-        let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
-        picker.results.disable_cursor(true);
-        let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
-
-        let mut overlay = MenuOverlay::new(
-            full_config(),
-            crate::ui::prompt_overlay::PromptConfig::default(),
-            Some(actions),
-        );
-        {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            o.on_enable(&UI_AREA, &mut mm_state);
-            o.area(
-                &UI_AREA,
-                &matchmaker::config::OverlayConfig::default().layout,
-            );
-        }
-        wait_for_population(&mut overlay).await;
-
-        let _ = render(&mut overlay);
-        let text = render(&mut overlay);
-        assert!(
-            text.contains("reveal") && !text.contains("reVeal"),
-            "builtin Reveal alias is stripped and unbolded:\n{text}"
-        );
-        assert!(
-            text.contains("View-custom"),
-            "custom action keeps its alias highlight:\n{text}"
-        );
-
-        // Reveal closes the menu (Disable); the custom action has close = false (None).
-        let effect = {
-            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            o.handle_input('V', &mut mm_state)
-        };
-        assert!(matches!(effect, OverlayEffect::None));
-    }
-
-    #[tokio::test]
     async fn menu_handle_mouse() {
         use crossterm::event::KeyModifiers;
 
@@ -1113,10 +1035,12 @@ mod tests {
         picker.results.disable_cursor(true);
         let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
 
+        let bundled: crate::menu::MenuActions =
+            toml::from_str(crate::menu::BUNDLED_ACTIONS).unwrap();
         let mut overlay = MenuOverlay::new(
             full_config(),
             crate::ui::prompt_overlay::PromptConfig::default(),
-            Some(crate::menu::MenuActions::default()),
+            Some(bundled),
         );
         {
             let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
@@ -1196,8 +1120,9 @@ mod tests {
         overlay.query.clear();
         overlay.query_dirty = true;
         let _ = render(&mut overlay);
+        wait_for_population(&mut overlay).await;
 
-        // Single click on row 0 selects it; double click executes it (row 0 is `new`, opening a prompt).
+        // Single click on row 0 selects it; double click executes it (row 0 is `new`, dispatching Action and closing).
         assert!(matches!(
             overlay.handle_mouse(
                 mouse(
@@ -1209,7 +1134,6 @@ mod tests {
             ),
             OverlayEffect::None
         ));
-        assert!(overlay.active_prompt.is_none());
         assert!(matches!(
             overlay.handle_mouse(
                 mouse(
@@ -1219,11 +1143,13 @@ mod tests {
                 ),
                 &mut mm_state,
             ),
-            OverlayEffect::None
+            OverlayEffect::Disable
         ));
-        assert!(overlay.active_prompt.is_some());
+        assert!(STORE::take::<crate::run::state::MenuActionContext>().is_some());
 
         // Active prompt swallows all mouse events, even outside the menu area.
+        overlay.set_prompt(MenuPrompt::new(PromptKind::New), &mut mm_state);
+        assert!(overlay.active_prompt.is_some());
         assert!(matches!(
             overlay.handle_mouse(outside, &mut mm_state),
             OverlayEffect::None

@@ -17,17 +17,16 @@ use crate::{
         FsAction, FsView,
         item::{PathItem, short_display},
         queue::QUEUE,
-        reload::fs_reload,
         state::{
-            GLOBAL, GLOBAL::db, MenuCommandPaths, MenuPrompt, MenuPromptTarget, PromptKind, STACK,
-            STORE, TASKS, TOAST, ToastStyle, lessfilter_cfg,
+            GLOBAL, GLOBAL::db, MenuActionContext, MenuCommandPaths, MenuPrompt, MenuPromptTarget,
+            PromptKind, STACK, STORE, TASKS, TOAST, ToastStyle, lessfilter_cfg,
         },
     },
 };
 
 use super::{
     MenuOverlay,
-    items::{MenuItem, MenuOutcome},
+    items::{MenuItem, MenuOutcome, StaticMenuItem},
 };
 
 /// How a menu prompt was accepted.
@@ -119,28 +118,6 @@ fn snapshot_targets(snapshot: MenuSnapshot) -> (Option<AbsPath>, Vec<AbsPath>) {
     (path, targets)
 }
 
-/// OpenWith creates the programs view right there: the selected items (or the
-/// cursor item when nothing is selected) preload it, then the view reloads —
-/// the same bookkeeping as `FsAction::Programs`, done inline since the selection is
-/// only known here.
-fn open_with(
-    snapshot: MenuSnapshot,
-    state: &mut MMState<'_, PathItem, RenderCtx>,
-) -> OverlayEffect {
-    let (_, files) = snapshot_targets(snapshot);
-
-    let displays: Vec<_> = files.iter().map(|p| short_display(p, None)).collect();
-
-    // save input, then switch to the programs view and reload
-    let (content, index) = state.get_content_and_index();
-    STACK::save_input(content, index);
-    STACK::push(FsView::new_programs(files));
-    fs_reload(state, true, false);
-    // after the switch: entering a view clears the toasts of the one left
-    TOAST::push(ToastStyle::Normal, "Opening", displays);
-    OverlayEffect::Disable
-}
-
 impl MenuOverlay {
     pub(super) fn set_prompt(
         &mut self,
@@ -181,7 +158,7 @@ impl MenuOverlay {
         let Some((_, entry)) = worker.get_nth_indexed(self.results.index()) else {
             return OverlayEffect::Disable;
         };
-        if print_flavor && !matches!(entry.item, MenuItem::Extract) {
+        if print_flavor && !matches!(entry.item, MenuItem::Static(StaticMenuItem::Extract)) {
             return OverlayEffect::None;
         }
         let item = entry.item.clone();
@@ -197,25 +174,24 @@ impl MenuOverlay {
         print_flavor: bool,
     ) -> OverlayEffect {
         let snapshot = MenuSnapshot::capture(state);
-        if let MenuItem::Custom { action, .. } = item {
-            return self.run_custom(&action, snapshot);
-        }
-        // the listing can predate a cursor move (ReloadMenu) or a mount change:
-        // re-check the listing precondition against live state
-        if let Err(msg) = item.check(&snapshot) {
-            TOAST::notice(ToastStyle::Error, msg);
-            return OverlayEffect::None;
-        }
         match item {
-            MenuItem::OpenWith => open_with(snapshot, state),
-            item => self.run_action(item, snapshot, state, print_flavor),
+            MenuItem::Configured { action, .. } => self.run_configured(&action, snapshot),
+            MenuItem::Static(item) => {
+                // the listing can predate a cursor move (ReloadMenu) or a mount change:
+                // re-check the listing precondition against live state
+                if let Err(msg) = item.check(&snapshot) {
+                    TOAST::notice(ToastStyle::Error, msg);
+                    return OverlayEffect::None;
+                }
+                self.run_static(item, snapshot, state, print_flavor)
+            }
         }
     }
 
-    /// Apply a resolved item: open its prompt, keep the menu, or close it.
-    fn run_action(
+    /// Apply a static menu item: open its prompt, keep the menu, or close it.
+    fn run_static(
         &mut self,
-        item: MenuItem,
+        item: StaticMenuItem,
         snapshot: MenuSnapshot,
         state: &mut MMState<'_, PathItem, RenderCtx>,
         print_flavor: bool,
@@ -232,9 +208,8 @@ impl MenuOverlay {
         }
     }
 
-    /// Run a custom action on the target items (the current selection, or
-    /// the target item when nothing is selected).
-    fn run_custom(
+    /// Run a configured menu action on the resolved target items.
+    fn run_configured(
         &mut self,
         key: &str,
         snapshot: MenuSnapshot,
@@ -256,6 +231,32 @@ impl MenuOverlay {
             return OverlayEffect::None;
         }
         let targets = ctx.resolve_targets(action);
+        if action.strategy == MenuStrategy::Action {
+            let parsed = match action.parse_action() {
+                Ok(parsed) => parsed,
+                Err(e) => {
+                    log::error!("Invalid MenuStrategy::Action {key:?}: {e}");
+                    TOAST::notice(ToastStyle::Error, format!("Invalid action '{key}': {e}"));
+                    return OverlayEffect::None;
+                }
+            };
+            if matches!(parsed, matchmaker::action::Action::Custom(_)) {
+                let parent = ctx
+                    .snapshot
+                    .cursor
+                    .as_ref()
+                    .map(|p| p._parent())
+                    .or(ctx.snapshot.cwd);
+                STORE::set(MenuActionContext {
+                    targets,
+                    target: ctx.snapshot.target,
+                    parent,
+                    from_menu: true,
+                });
+            }
+            GLOBAL::send_action(parsed);
+            return OverlayEffect::Disable;
+        }
         // queue strategies need a target; the exec strategies may run with an
         // empty `paths` table
         if targets.is_empty()
@@ -276,6 +277,7 @@ impl MenuOverlay {
         }
 
         match action.strategy {
+            MenuStrategy::Action => unreachable!("handled above"),
             MenuStrategy::Queue => {
                 QUEUE::enqueue(key.to_string(), targets);
                 TOAST::push(ToastStyle::Normal, "Queued", displays);

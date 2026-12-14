@@ -84,7 +84,8 @@ pub fn programs_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
                     | FsAction::Unmount(_)
                     | FsAction::Programs
             )
-        ) {
+        ) || matches!(a, Action::Custom(FsAction::Jump(paths)) if paths.is_empty())
+        {
             Some(acs![])
         } else {
             None

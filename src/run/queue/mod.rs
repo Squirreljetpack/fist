@@ -94,6 +94,9 @@ pub fn validate_queue_kind(
         return Ok(());
     }
     match actions.map(|acts| acts.resolve(kind)) {
+        Some(Ok((_, action))) if action.strategy == crate::menu::MenuStrategy::Action => Err(
+            format!("Menu action {kind:?} uses strategy = \"Action\" and cannot be queued"),
+        ),
         Some(Ok(_)) => Ok(()),
         Some(Err(crate::menu::ActionResolveError::Ambiguous(matches))) => Err(format!(
             "Ambiguous queue kind {kind:?}; matches: {}",

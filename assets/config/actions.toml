@@ -1,10 +1,7 @@
-# Custom menu actions, keyed by name (the key is the menu item name).
-# A menu action is visible iff at least one condition is satisfied (an
-# Custom menu actions, keyed by name.
+# Menu actions, keyed by name (the key is the menu item name).
 # A menu action is visible iff at least one condition is satisfied (an
 # empty condition list = always visible). Conditions are evaluated once
-# when the menu opens, against the picker state at
-# that moment:
+# when the menu opens, against the picker state at that moment:
 #   seq = [rule, ...]            positional: rule i must match the i-th
 #                                selected item (exactly as many items
 #                                selected as there are rules)
@@ -37,18 +34,20 @@
 # `condition` inside a scoped table defaults to `*` (any target), and may be
 # an array: every rule in the set must pass.
 
-# Strategies: "Exec" (wait for completion), "ExecSilent" (run in background),
+# Strategies: "Action" (dispatch a bindable FsAction or matchmaker Action;
+# forbids `requires_dest`, `options`, and `close = false`),
+# "Exec" (wait for completion), "ExecSilent" (run in background),
 # "ExecPaged" (display the output in the pager), "Queue" (enqueue all targets as
 # one queue item), { QueueBatch = n } (queue items of at most n paths),
 # "Enqueue" (enqueue the targets as one queue item and start it immediately;
 # `requires_dest` is rejected with it).
-# `prefix` groups the row ({prefix}: {key}; ":" resolves to the declaring
-# file's stem, "" drops it) and `help` is a free-form description that is not
-# rendered yet.
-# The command is a lua script (supports the @file syntax), executed with
-# (paths, to, nav_cwd): the targeted absolute paths as a lua table `paths`,
-# the destination `to` (passed from the _to_ column of the queue, empty otherwise), and the
-# navigation directory `nav_cwd` (optional).
+# `prefix` groups the row ({prefix}: {key}; ":" resolves to "" in the root
+# actions.toml and to the declaring file's stem in actions/*.toml; "" drops it)
+# and `help` is shown in Menu Help's Action Guidance section when the action is listed.
+# For Lua strategies, `command` is a lua script (supports the @file syntax),
+# executed with (paths, to, nav_cwd): the targeted absolute paths as a lua
+# table `paths`, the destination `to` (passed from the _to_ column of the
+# queue, empty otherwise), and the navigation directory `nav_cwd` (optional).
 #
 # Queued actions (`strategy = "Queue"`/`"QueueBatch"`/`"Enqueue"`) may call
 # set_progress(0-255) to drive the item's progress bar; the global is
@@ -57,9 +56,9 @@
 # (e.g. `os.execute('cd "' .. paths[1] .. '" && git log')`).
 #
 # `prefix` is the menu group label: the row reads `{prefix}: {key}`. The
-# default `:` resolves to the stem of the file that declared the action
-# (e.g. `image` for a `["to webp"]` in image.toml), while `prefix = ""`
-# drops the prefix from the row.
+# default `:` resolves to `""` in the root actions.toml and to the stem of
+# the declaring file in actions/*.toml (e.g. `image` for `["to webp"]` in
+# image.toml), while `prefix = ""` drops the prefix from the row.
 #
 # `requires_dest = true` marks the action as requiring a non-empty
 # destination when executed from the queue.
@@ -79,10 +78,86 @@
 # sorted filename order, meaning deeper files are processed first.
 # Still, duplicate keys error.
 
+["new"]
+alias = "N"
+strategy = "Action"
+command = "New"
+help = "Create a file, or a directory when the name ends in a separator. Relative paths resolve against the current item's parent (or the pane's working directory)."
+
+["rename"]
+alias = "R"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = "cwd", strict = true }] }
+command = "Rename"
+
+["move"]
+alias = "M"
+strategy = "Action"
+condition = { selected = "active" }
+command = "Move"
+
+["copy"]
+alias = "C"
+strategy = "Action"
+condition = { selected = "active" }
+command = "Copy"
+
+["trash"]
+alias = "T"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = 1 }] }
+command = "Trash(true)"
+
+["delete"]
+alias = "D"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = 1 }] }
+command = "Delete"
+
+["open"]
+alias = "O"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = "cwd", strict = true }] }
+command = "Lessfilter(Open)"
+
+["open with"]
+alias = "W"
+strategy = "Action"
+command = "Programs"
+
+["reveal"]
+alias = "V"
+strategy = "Action"
+command = "Reveal"
+
+["switch view"]
+strategy = "Action"
+command = "ShowViews"
+
+["new folder"]
+alias = "F"
+strategy = "Action"
+command = "NewFolder"
+help = "Create a directory; a trailing separator also jumps into it. Relative paths resolve against the current item's parent (or the pane's working directory)."
+
+["symlink"]
+strategy = "Action"
+condition = { selected = "active" }
+command = "Enqueue(symlink)"
+
+["jump"]
+alias = "J"
+strategy = "Action"
+command = "Jump"
+
+["execute"]
+alias = "X"
+strategy = "Action"
+command = "ExecutePrompt"
+help = "The prompt is a command template: {} is the current item and {+} every selected item. {Print} detaches the command; {ShowPreview} pages stdout."
+
 # chmod +x: toggle executability of targeted files and directories.
 ["chmod +x"]
-prefix = ""
-
 condition = { selected = "active" }
 command = """
 local all_exec = true
@@ -108,7 +183,6 @@ toast_push("success", "set " .. mode, item)
 # neither side is ever rewritten through a copy. Both paths must live on the
 # same filesystem: a pair that spans two of them is left untouched.
 ["swap"]
-prefix = ""
 help = "Select exactly two paths to exchange their names; both must live on the same filesystem."
 
 condition = ["*", "*"]

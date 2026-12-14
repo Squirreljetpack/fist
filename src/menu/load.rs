@@ -7,9 +7,13 @@ use serde::{Deserialize, Deserializer};
 
 use crate::menu::{DEFAULT_PREFIX, MenuAction, MenuActions, MenuStrategy};
 
+/// Bundled default `actions.toml` used when the user's primary actions file
+/// is missing on disk.
+pub const BUNDLED_ACTIONS: &str = include_str!("../../assets/config/actions.toml");
+
 /// Menu action keys reserved for the builtin queue kinds and the queue
-/// selectors; defining an action under one of these (case-insensitively) or
-/// under the empty key is a config error.
+/// selectors; defining a non-`Action` menu action under one of these
+/// (case-insensitively) or any menu action under the empty key is a config error.
 pub const RESERVED_KEYS: [&str; 10] = [
     "copy", "move", "symlink", "none", "all", "builtins", "first", "last", "default", "",
 ];
@@ -27,12 +31,38 @@ impl<'de> Deserialize<'de> for MenuActions {
     }
 }
 
-/// Reject a definition that claims a reserved queue name or that can never
-/// receive the destination `requires_dest` waits for.
+/// Reject invalid keys, invalid `Action` commands/fields, or queue-strategy conflicts.
 fn check_definition(
     key: &str,
     action: &MenuAction,
 ) -> Result<(), String> {
+    if key.is_empty() {
+        return Err(format!("menu action key {key:?} cannot be empty"));
+    }
+    if action.strategy == MenuStrategy::Action {
+        action.parse_action().map_err(|e| {
+            format!(
+                "menu action {key:?} has invalid command {:?}: {e}",
+                action.command
+            )
+        })?;
+        if action.requires_dest {
+            return Err(format!(
+                "menu action {key:?} cannot set `requires_dest = true` with `strategy = \"Action\"`"
+            ));
+        }
+        if !action.options.is_empty() {
+            return Err(format!(
+                "menu action {key:?} cannot define `options` with `strategy = \"Action\"`"
+            ));
+        }
+        if action.close == Some(false) {
+            return Err(format!(
+                "menu action {key:?} cannot set `close = false` with `strategy = \"Action\"`"
+            ));
+        }
+        return Ok(());
+    }
     if RESERVED_KEYS.iter().any(|r| key.eq_ignore_ascii_case(r)) {
         return Err(format!("menu action key {key:?} is reserved"));
     }
@@ -51,9 +81,15 @@ fn check_definition(
 /// A name maps to a single definition, or to an array of tables whose
 /// definitions compete for that name — the form platform variants use to
 /// share a key.
-#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 #[serde(transparent)]
 pub(crate) struct ActionFile(IndexMap<String, Definitions>);
+
+impl Default for ActionFile {
+    fn default() -> Self {
+        toml::from_str(BUNDLED_ACTIONS).unwrap()
+    }
+}
 
 /// The definitions declared under one name: one table, or an array of tables.
 #[derive(Debug, Clone, Default)]
@@ -102,16 +138,14 @@ impl MenuActions {
         let mut merged = Self::new();
         let mut live = HashSet::new();
         let mut errors = Vec::new();
-        if primary.is_file() {
-            match std::fs::read_to_string(primary) {
-                Ok(content) => {
-                    if let Err(e) = merge_actions(&mut merged, &mut live, primary, &content, filter)
-                    {
-                        errors.push(e);
-                    }
-                }
-                Err(e) => errors.push(format!("{}: {e}", primary.display())),
-            }
+        let primary_file: ActionFile =
+            cba::bo::load_type_or_default(primary, Some(&mut |e| errors.push(e)), |s| {
+                toml::from_str(s)
+            });
+        if let Err(e) =
+            merge_action_file(&mut merged, &mut live, primary, primary_file, filter, true)
+        {
+            errors.push(e);
         }
         let mut files = Vec::new();
         fn collect_toml_files(
@@ -149,7 +183,9 @@ impl MenuActions {
         for path in files {
             match std::fs::read_to_string(&path) {
                 Ok(content) => {
-                    if let Err(e) = merge_actions(&mut merged, &mut live, &path, &content, filter) {
+                    if let Err(e) =
+                        merge_actions(&mut merged, &mut live, &path, &content, filter, false)
+                    {
                         errors.push(e);
                     }
                 }
@@ -172,13 +208,28 @@ fn merge_actions(
     path: &std::path::Path,
     content: &str,
     filter: bool,
+    is_root: bool,
 ) -> Result<(), String> {
     let file: ActionFile =
         toml::from_str(content).map_err(|e| format!("{}: {e}", path.display()))?;
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    merge_action_file(merged, live, path, file, filter, is_root)
+}
+
+fn merge_action_file(
+    merged: &mut MenuActions,
+    live: &mut HashSet<String>,
+    path: &std::path::Path,
+    file: ActionFile,
+    filter: bool,
+    is_root: bool,
+) -> Result<(), String> {
+    let stem = if is_root {
+        String::new()
+    } else {
+        path.file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
     // a file merges whole or not at all: never leave half of it behind
     let mut resolved = Vec::new();
     let mut claimed = Vec::new();
@@ -247,16 +298,16 @@ mod tests {
         )
         .unwrap();
 
+        let primary = temp_dir.join("primary.toml");
+        std::fs::write(&primary, "").unwrap();
         // the gated definition never loads, so the live one claims the key
-        let (actions, errors) =
-            MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, true);
+        let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, true);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(actions["dup"].command, "print('b')");
 
         // inspection keeps a definition for the key but still prefers the
         // one that can run
-        let (actions, errors) =
-            MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, false);
+        let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, false);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(actions["dup"].command, "print('b')");
 
@@ -277,9 +328,10 @@ mod tests {
             .unwrap();
         }
 
+        let primary = temp_dir.join("primary.toml");
+        std::fs::write(&primary, "").unwrap();
         for filter in [true, false] {
-            let (actions, errors) =
-                MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, filter);
+            let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, filter);
             // the failing file is skipped whole, the first one stays
             assert_eq!(actions.len(), 1);
             assert!(errors.iter().any(|e| e.contains("duplicate")), "{errors:?}");
@@ -316,8 +368,9 @@ mod tests {
         )
         .unwrap();
 
-        let (actions, errors) =
-            MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, true);
+        let primary = temp_dir.join("primary.toml");
+        std::fs::write(&primary, "").unwrap();
+        let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, true);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(actions.len(), 1);
         assert_eq!(actions["dup"].command, "print('live')");
@@ -344,8 +397,9 @@ mod tests {
         )
         .unwrap();
 
-        let (actions, errors) =
-            MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, true);
+        let primary = temp_dir.join("primary.toml");
+        std::fs::write(&primary, "").unwrap();
+        let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, true);
         assert!(actions.is_empty());
         assert!(errors.iter().any(|e| e.contains("duplicate")), "{errors:?}");
 
@@ -370,6 +424,7 @@ mod tests {
         .unwrap();
 
         let primary = temp_dir.join("primary.toml");
+        std::fs::write(&primary, "").unwrap();
         let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, true);
         assert!(errors.is_empty(), "unexpected load errors: {errors:?}");
 
@@ -418,8 +473,9 @@ mod tests {
         )
         .unwrap();
 
-        let (actions, errors) =
-            MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, true);
+        let primary = temp_dir.join("primary.toml");
+        std::fs::write(&primary, "").unwrap();
+        let (actions, errors) = MenuActions::load_all(&primary, &temp_dir, true);
         assert!(errors.is_empty(), "unexpected load errors: {errors:?}");
         assert!(actions.contains_key("gates: installed"));
         assert!(!actions.contains_key("gates: missing"));
@@ -429,11 +485,55 @@ mod tests {
         assert!(actions.contains_key("gates: always"));
 
         // tooling can inspect the unfiltered set
-        let (unfiltered, errors) =
-            MenuActions::load_all(&temp_dir.join("primary.toml"), &temp_dir, false);
+        let (unfiltered, errors) = MenuActions::load_all(&primary, &temp_dir, false);
         assert!(errors.is_empty(), "unexpected load errors: {errors:?}");
         assert!(unfiltered.contains_key("gates: missing"));
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn action_strategy_validation_and_fallback() {
+        // Reserved transfer keys are allowed for Action, forbidden for non-Action
+        let valid: MenuActions = toml::from_str(
+            r#"
+            [copy]
+            prefix = ""
+            strategy = "Action"
+            command = "Copy"
+            [jump]
+            prefix = ""
+            strategy = "Action"
+            command = "Jump"
+            "#,
+        )
+        .unwrap();
+        assert_eq!(valid.len(), 2);
+
+        for bad in [
+            "[\"\"]\nstrategy = \"Action\"\ncommand = \"Copy\"\n",
+            "[bad]\nstrategy = \"Action\"\ncommand = \"NotAnAction\"\n",
+            "[bad]\nstrategy = \"Action\"\ncommand = \"Copy\"\nrequires_dest = true\n",
+            "[bad]\nstrategy = \"Action\"\ncommand = \"Copy\"\nclose = false\n",
+            "[bad]\nstrategy = \"Action\"\ncommand = \"Copy\"\noptions = [{ key = \"k\", kind = \"flag\" }]\n",
+            "[copy]\ncommand = \"print(1)\"\n",
+        ] {
+            assert!(
+                toml::from_str::<MenuActions>(bad).is_err(),
+                "accepted: {bad}"
+            );
+        }
+
+        // Bundled fallback loads when primary is missing, and yields to disk file when present
+        let temp_dir = tempfile::tempdir().unwrap();
+        let primary = temp_dir.path().join("actions.toml");
+        let (fallback_loaded, errors) = MenuActions::load_all(&primary, temp_dir.path(), true);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(fallback_loaded.contains_key("new"));
+
+        std::fs::write(&primary, "").unwrap();
+        let (disk_loaded, errors) = MenuActions::load_all(&primary, temp_dir.path(), true);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(disk_loaded.is_empty());
     }
 }

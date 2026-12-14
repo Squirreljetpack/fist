@@ -1,13 +1,89 @@
 # Dev menu actions (debug builds). See actions.toml for the full schema.
 
+["new"]
+alias = "N"
+strategy = "Action"
+command = "New"
+help = "Create a file, or a directory when the name ends in a separator. Relative paths resolve against the current item's parent (or the pane's working directory)."
+
+["rename"]
+alias = "R"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = "cwd", strict = true }] }
+command = "Rename"
+
+["move"]
+alias = "M"
+strategy = "Action"
+condition = { selected = "active" }
+command = "Move"
+
+["copy"]
+alias = "C"
+strategy = "Action"
+condition = { selected = "active" }
+command = "Copy"
+
+["trash"]
+alias = "T"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = 1 }] }
+command = "Trash(true)"
+
+["delete"]
+alias = "D"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = 1 }] }
+command = "Delete"
+
+["open"]
+alias = "O"
+strategy = "Action"
+condition = { any = [{ selected = "cursor" }, { selected = "cwd", strict = true }] }
+command = "Lessfilter(Open)"
+
+["open with"]
+alias = "W"
+strategy = "Action"
+command = "Programs"
+
+["reveal"]
+alias = "V"
+strategy = "Action"
+command = "Reveal"
+
+["switch view"]
+strategy = "Action"
+command = "ShowViews"
+
+["new folder"]
+alias = "F"
+strategy = "Action"
+command = "NewFolder"
+help = "Create a directory; a trailing separator also jumps into it. Relative paths resolve against the current item's parent (or the pane's working directory)."
+
+["symlink"]
+strategy = "Action"
+condition = { selected = "active" }
+command = "Enqueue(symlink)"
+
+["jump"]
+alias = "J"
+strategy = "Action"
+command = "Jump"
+
+["execute"]
+alias = "X"
+strategy = "Action"
+command = "ExecutePrompt"
+help = "The prompt is a command template: {} is the current item and {+} every selected item. {Print} detaches the command; {ShowPreview} pages stdout."
+
 ["git: diff"]
-prefix = ""
 condition = { condition = "git", strict = true }
 command = '''os.execute('cd "' .. (...)[1] .. '" 2>/dev/null || cd "$(dirname "' .. (...)[1] .. '")"; git diff -- "' .. (...)[1] .. '"')'''
 strategy = "ExecPaged"
 
 ["git: log"]
-prefix = ""
 condition = { selected = "cwd", condition = "git", strict = false }
 command = '''os.execute('cd "' .. (...)[1] .. '" && git log')'''
 strategy = "ExecPaged"
@@ -17,7 +93,6 @@ strategy = "ExecPaged"
 # progress 0 → 255 over 5 seconds (set_progress exists only for queued
 # actions).
 ["stash: 2 items"]
-prefix = ""
 condition = ["type:f", "type:d"]
 command = '''for i = 1, 5 do os.execute("sleep 1") set_progress(math.floor(i / 5 * 255)) end'''
 strategy = "Queue"

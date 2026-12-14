@@ -57,6 +57,14 @@ pub fn run(
         }
     };
 
+    if action.strategy == MenuStrategy::Action {
+        eprintln!(
+            "error: action {:?} uses strategy = \"Action\" and can only run in the TUI",
+            action.display_name(key)
+        );
+        return 1;
+    }
+
     let to = match args.to {
         Some(d) => {
             let d = AbsPath::new(d);
