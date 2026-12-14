@@ -137,6 +137,7 @@ pub(crate) fn is_mounts_view_action(fa: &FsAction) -> bool {
             | FsAction::OpenStash(_)
             | FsAction::Programs
             | FsAction::Lessfilter { .. }
+            | FsAction::ShowPreview
     )
 }
 

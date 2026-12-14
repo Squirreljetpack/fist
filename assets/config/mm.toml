@@ -197,6 +197,8 @@ frame = { sides = "BOTTOM", fg = "red" }
 # Maximize preview
 # Incidentally, this is same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
 "ctrl-p" = "LFPaged(Preview)"
+# Page the preview command in the built-in pager
+"shift-enter" = "ShowPreview"
 # "full" or interactive terminal output
 "alt-p" = "LFPaged(Extended)"
 # open the execute bar: type a shell command to run in the current directory

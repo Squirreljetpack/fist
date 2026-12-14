@@ -291,7 +291,7 @@ impl OptionsOverlay {
             dirs_label,
             (bold_indices("all", [0], self.item_style()), Some(vis.all())),
         ];
-        if STACK::with_current(|p| matches!(p, FsView::Find { .. })) {
+        if STACK::with_current(|p| matches!(p, FsView::Find { .. } | FsView::Search { .. })) {
             ret.push((
                 bold_indices("follow symlinks", [0], self.item_style()),
                 Some(vis.follow),
@@ -673,10 +673,12 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
                 });
             }
 
-            // follow toggle (visibility column, Find pane only; dispatched before
-            // the sort arm because db views use 'f' for frecency)
+            // follow toggle (visibility column, Find and Search panes; dispatched
+            // before the sort arm because db views use 'f' for frecency)
             'f' if self.view_lens[0] > 0
-                && STACK::with_current(|p| matches!(p, FsView::Find { .. })) =>
+                && STACK::with_current(|p| {
+                    matches!(p, FsView::Find { .. } | FsView::Search { .. })
+                }) =>
             {
                 reload = STACK::with_current_mut(|p| {
                     if let Some(vis) = p.vis_mut() {

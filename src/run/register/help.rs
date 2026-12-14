@@ -3,8 +3,9 @@
 //! [`FsAction::Help`](crate::run::FsAction::Help) pages the generated keybind
 //! help (the [`matchmaker::HelpFactory`] built in `start`). While an overlay
 //! is focused it instead pages that overlay's authored document from
-//! `assets/help`, with the bind column of every markdown table filled from
-//! the live resolved keybinds ([`fill_bind_column`]). The document is selected
+//! `assets/help`, rendered from the live resolved keybinds by [`render_doc`]:
+//! markdown table bind cells are filled and `{Action}` hints in prose are
+//! substituted. The document is selected
 //! by an [`ExecutionMode`] discriminant in `state.discriminant_payload`, so the
 //! pager opens through the usual execute interrupt (terminal suspended, then
 //! restored).
@@ -152,7 +153,7 @@ pub(super) fn register_help_handler(
             let resolved = resolve_static_preview(&Text::default(), &help_factory, &help_config);
             let rule = || {
                 Line::from(Span::styled(
-                    "  ─────────────────────────────────────────",
+                    "───────────────────────────────────────────",
                     Style::default().fg(Color::DarkGray),
                 ))
             };
@@ -190,7 +191,7 @@ pub(super) fn register_help_handler(
         state.discriminant_payload = None;
         state.clear_interrupt();
 
-        let mut page = fill_bind_column(document.contents(), &binds.load(), width);
+        let mut page = render_doc(document.contents(), &binds.load(), width);
         if document == OverlayHelp::Menu {
             let actions = STORE::take::<MenuActionHelp>()
                 .map(|help| help.0)
@@ -284,7 +285,7 @@ fn mounts_extra_help(
     binds: &ResolvedBindMap<FsAction>,
     width: u16,
 ) -> String {
-    let page = fill_bind_column(include_str!("../../../assets/help/mount.txt"), binds, width);
+    let page = render_doc(include_str!("../../../assets/help/mount.txt"), binds, width);
     color_mount_markers(&page)
 }
 
@@ -353,6 +354,48 @@ fn keys_or_unbound(
     } else {
         keys
     }
+}
+
+/// Render an authored document against the resolved keybinds: `{Action}`
+/// hints in prose are substituted, then markdown table bind cells are filled.
+fn render_doc(
+    doc: &str,
+    binds: &ResolvedBindMap<crate::run::FsAction>,
+    width: u16,
+) -> String {
+    fill_bind_column(&substitute_key_hints(doc, binds), binds, width)
+}
+
+/// Replace every `{Action}` placeholder in `doc` with the printable triggers
+/// bound to that action, or `<unbound>` when there are none. Text that does not
+/// parse as an action is kept verbatim, so command templates written as `{}`
+/// and `{+}` survive.
+fn substitute_key_hints(
+    doc: &str,
+    binds: &ResolvedBindMap<crate::run::FsAction>,
+) -> String {
+    let mut out = String::with_capacity(doc.len());
+    let mut rest = doc;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('}') else {
+            out.push_str(&rest[open..]);
+            return out;
+        };
+        let inner = &after[..close];
+        match inner.parse::<Action<crate::run::FsAction>>() {
+            Ok(action) => out.push_str(&keys_or_unbound(action, binds)),
+            Err(_) => {
+                out.push('{');
+                out.push_str(inner);
+                out.push('}');
+            }
+        }
+        rest = &after[close + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Fill markdown table bind cells in `doc` from resolved triggers for each

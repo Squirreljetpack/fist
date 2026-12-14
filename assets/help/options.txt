@@ -2,8 +2,8 @@ F:st — Options
 ==============
 
 The options overlay edits the visibility, sort, and pane settings of the
-current pane. Left/Right switch panes, Up/Down move within one, Enter
-toggles the highlighted option.
+current pane. {Back}/{Advance} switch panes, {Up(1)}/{Down(1)} move within one,
+{Accept} toggles the highlighted option.
 
 Keys
 ----

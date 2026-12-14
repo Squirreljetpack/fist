@@ -7,7 +7,7 @@ pub use execute::rename_prompt_for;
 use std::sync::Arc;
 
 use crate::aliases::RenderCtx;
-use execute::ActivePrompt;
+use execute::{ActivePrompt, PromptAcceptMode};
 
 use matchmaker::{
     Selector,
@@ -319,7 +319,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
     ) -> OverlayEffect {
         if let Some(active) = self.active_prompt.clone() {
             if let OverlayEffect::Disable = self.prompt.handle_input(c, state) {
-                self.on_prompt_accept(active, false)
+                self.on_prompt_accept(active, PromptAcceptMode::Normal)
             } else {
                 OverlayEffect::None
             }
@@ -373,7 +373,12 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
             if matches!(active.kind, PromptKind::Execute | PromptKind::Extract)
                 && matches!(action, Action::Print(s) if s.is_empty())
             {
-                return self.on_prompt_accept(active, true);
+                return self.on_prompt_accept(active, PromptAcceptMode::Print);
+            }
+            if matches!(active.kind, PromptKind::Execute)
+                && matches!(action, Action::Custom(FsAction::ShowPreview))
+            {
+                return self.on_prompt_accept(active, PromptAcceptMode::Paged);
             }
             // defer to prompt
             match self.prompt.handle_action_(action) {
@@ -389,7 +394,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
                         self.start_populate(state, true);
                     }
                 }
-                Some(true) => return self.on_prompt_accept(active, false),
+                Some(true) => return self.on_prompt_accept(active, PromptAcceptMode::Normal),
             }
             return crate::run::action::overlay_fallback(action);
         }

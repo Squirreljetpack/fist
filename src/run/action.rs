@@ -60,7 +60,7 @@ use crate::{
         confirm_overlay::ConfirmPrompt,
         menu_overlay::{capture_prompt_target, rename_prompt_for},
     },
-    utils::trash::trash,
+    utils::{formatter::has_dest, trash::trash},
 };
 use fist_types::When;
 
@@ -213,6 +213,8 @@ pub enum FsAction {
     ExecDetached(String),
     /// Execute silently (null stdio, no wait) without detaching.
     ExecSilent(String),
+    /// Page the active preview command.
+    ShowPreview,
     /// Execute a command synchronously and copy its stdout to the clipboard.
     CopyCommand(String),
     /// Execute a command in the background and copy its stdout to the clipboard.
@@ -365,6 +367,18 @@ fn confirm_queue_exit(on_yes: impl FnOnce() + 'static) -> bool {
     });
     GLOBAL::send_action(FsAction::Confirm);
     true
+}
+
+/// Whether the cursor cannot be resolved to an item the formatter can act on:
+/// an empty cursor with a live picker, or an item without a destination.
+/// Actions that leave the TUI bail on these instead of running the exit dance.
+fn cursor_undetermined(state: &MMState<'_>) -> bool {
+    if state.current_raw().is_none() && !state.picker_ui.results.cursor_disabled() {
+        return true;
+    }
+    state
+        .current_raw()
+        .is_some_and(|item| !state.picker_ui.results.cursor_disabled() && !has_dest(item))
 }
 
 fn is_custom_passthrough(fa: &FsAction) -> bool {
@@ -1851,15 +1865,7 @@ pub fn fsaction_handler(
             //     return;
             // }
 
-            if state.current_raw().is_none() && !state.picker_ui.results.cursor_disabled() {
-                return;
-            };
-
-            // dont run thru the tui exit dance for undetermined cursor items
-            if let Some(item) = state.current_raw()
-                && !state.picker_ui.results.cursor_disabled()
-                && !crate::utils::formatter::has_dest(item)
-            {
+            if cursor_undetermined(state) {
                 return;
             }
 
@@ -1882,6 +1888,23 @@ pub fn fsaction_handler(
                 state.discriminant_payload = Some(ExecutionMode::Paged.discriminant());
             }
 
+            state.set_interrupt(Interrupt::Execute, template);
+        }
+
+        FsAction::ShowPreview => {
+            if cursor_undetermined(state) {
+                return;
+            }
+            // the payload set by SetPreview/Help wins over the layout command
+            let template = if let Some(Ok(s)) = state.preview_set_payload() {
+                s
+            } else {
+                state.preview_payload().clone()
+            };
+            if template.is_empty() {
+                return;
+            }
+            state.discriminant_payload = Some(ExecutionMode::Paged.discriminant());
             state.set_interrupt(Interrupt::Execute, template);
         }
 
@@ -2294,14 +2317,14 @@ enum_from_str_display! {
     Undo, Redo,
     ShowOptions, Help, ShowQueue, ShowViews, Mounts, Remount,
     ShowMenu, CycleFilter, ToggleFilter,
-    Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename, ExecutePrompt;
+    Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename, ExecutePrompt, ShowPreview;
 
     tuples:
     JumpOrAccept, SetAlias, Enqueue, SetSort,
     ExecPaged = ExecutePaged, ExecInherit = ExecuteInherit, ExecDetached = ExecuteDetached, ExecSilent = ExecuteSilent, CopyCommand, CopyCommandAsync;
 
     defaults:
-    (Delete, false), (Trash, false),     (OpenStash, String::new()), (PushStash, String::new()), (Stash, String::new())
+    (Delete, false), (Trash, false), (OpenStash, String::new()), (PushStash, String::new()), (Stash, String::new())
     ;
     options:
     LockPrompt;
