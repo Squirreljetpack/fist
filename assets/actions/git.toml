@@ -25,6 +25,18 @@ strategy = "Exec"
 condition = { selected = "active", condition = ["git:unstaged", "have:git"] }
 command = """
 local dir = path.is_dir(paths[1]) and paths[1] or path.parent(paths[1])
+local args = { "--paginate", "--literal-pathspecs", "diff", "-U10", "--color=always", "--" }
+for _, p in ipairs(paths) do
+  args[#args + 1] = p
+end
+proc.run("git", args, { cwd = dir, stdio = "inherit" })
+"""
+
+["diff (full)"]
+strategy = "Exec"
+condition = { selected = "active", condition = ["git:unstaged", "have:git"] }
+command = """
+local dir = path.is_dir(paths[1]) and paths[1] or path.parent(paths[1])
 local args = { "--paginate", "--literal-pathspecs", "diff", "-U999999", "--color=always", "--" }
 for _, p in ipairs(paths) do
   args[#args + 1] = p

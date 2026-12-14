@@ -146,6 +146,7 @@ fn is_simple_ui_action(a: &Action<FsAction>) -> bool {
             | Redraw
             | Trace(_)
             | Custom(FsAction::Help)
+            | Custom(FsAction::ShowPreview)
             | Custom(FsAction::JumpOrAccept(_))
     )
 }
@@ -209,6 +210,7 @@ fn config_as_code() -> BindMap<FsAction> {
 
         // Execute
         // ----------------------------------
+        key!(shift-enter) => FsAction::ShowPreview,
         key!(alt-x) => FsAction::ExecutePrompt,
 
         // JumpOrAccept

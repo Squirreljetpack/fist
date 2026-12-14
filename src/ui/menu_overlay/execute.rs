@@ -30,6 +30,14 @@ use super::{
     items::{MenuItem, MenuOutcome},
 };
 
+/// How a menu prompt was accepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PromptAcceptMode {
+    Normal,
+    Print,
+    Paged,
+}
+
 /// A prompt open over the menu: its kind, the paths snapshotted with it, and
 /// whether cancelling returns to the menu.
 #[derive(Debug, Clone)]
@@ -314,7 +322,7 @@ impl MenuOverlay {
     pub(super) fn on_prompt_accept(
         &mut self,
         active: ActivePrompt,
-        print_flavor: bool,
+        mode: PromptAcceptMode,
     ) -> OverlayEffect {
         match active.kind {
             PromptKind::New => {
@@ -533,10 +541,10 @@ impl MenuOverlay {
                 if input.trim().is_empty() {
                     return OverlayEffect::None;
                 }
-                GLOBAL::send_action(if print_flavor {
-                    FsAction::ExecDetached(input)
-                } else {
-                    FsAction::ExecuteWait(input)
+                GLOBAL::send_action(match mode {
+                    PromptAcceptMode::Normal => FsAction::ExecuteWait(input),
+                    PromptAcceptMode::Print => FsAction::ExecDetached(input),
+                    PromptAcceptMode::Paged => FsAction::ExecPaged(input),
                 });
             }
             PromptKind::Extract => {
@@ -549,7 +557,7 @@ impl MenuOverlay {
                 let dest = AbsPath::new_unchecked(Path::new(&input).abs(active.paths.parent));
                 let label = short_display(&source, None);
 
-                if print_flavor {
+                if mode == PromptAcceptMode::Print {
                     TOAST::push(ToastStyle::Normal, "Queued extract", [label]);
                     QUEUE::enqueue_with_data(
                         "extract".into(),

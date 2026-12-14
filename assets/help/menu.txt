@@ -12,6 +12,7 @@ Keys
 |--------|------|-------------|
 | ShowMenu | | close the menu |
 | Accept | | run the highlighted item |
+| ShowPreview | | page command stdout (Execute prompt) |
 | Up(1) | | move up |
 | Down(1) | | move down |
 | Help | | show this document |
@@ -21,7 +22,7 @@ Action Guidance
 ---------------
 Execute
   The prompt is a command template: {} is the current item and {+} every
-  selected item. alt-accept detaches the command.
+  selected item. {Print} detaches the command; {ShowPreview} pages stdout.
 
 New / New folder
   New creates a file unless the name ends in a separator, which creates a
@@ -32,4 +33,4 @@ New / New folder
 Extract
   On the cursor, opens a prompt for the destination directory. When selections
   are made, extract each archive into a unique sibling named after its basename.
-  alt-accept queues the extraction(s) instead of starting immediately.
+  {Print} queues the extraction(s) instead of starting immediately.

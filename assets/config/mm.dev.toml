@@ -144,8 +144,9 @@ max_height = 16
 # This can be used to open a *file* with $VISUAL
 "alt-8" = "LFPaged(Alternate)"
 # Maximize preview
-# Incidentally, this is same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
+# Incidentally, these are the same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
 "ctrl-p" = "LFPaged(Preview)"
+"shift-enter" = "ShowPreview"
 # "full" or interactive terminal output
 "alt-p" = "LFPaged(Extended)"
 # open the execute bar: type a shell command to run in the current directory
