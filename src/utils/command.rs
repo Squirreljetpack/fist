@@ -81,26 +81,48 @@ pub fn init_command_stderr_inherit() {
     let _ = COMMAND_STDERR.set(CommandStderr::Inherit);
 }
 
+fn open_command_log(
+    path: &Path,
+    max_size: u64,
+) -> Option<File> {
+    match open_log_file(path, LogOpenMode::Append { max_size }) {
+        Ok(file) => Some(file),
+        Err(e) => {
+            log::error!("Failed to open command log {}: {e}", path.display());
+            None
+        }
+    }
+}
+
+fn open_null_sink() -> Option<File> {
+    #[cfg(windows)]
+    const NULL_PATH: &str = "NUL";
+    #[cfg(not(windows))]
+    const NULL_PATH: &str = "/dev/null";
+
+    OpenOptions::new().write(true).open(NULL_PATH).ok()
+}
+
+/// File handle for redirecting a process's stderr: the command log file, the
+/// null device when unconfigured or the log cannot be opened, or `None` when
+/// stderr is configured to inherit (e.g. under `-v` / `-q`).
+pub fn command_stderr_file() -> Option<File> {
+    match COMMAND_STDERR.get() {
+        Some(CommandStderr::Inherit) => None,
+        Some(CommandStderr::Log { path, max_size }) => {
+            open_command_log(path, *max_size).or_else(open_null_sink)
+        }
+        None => open_null_sink(),
+    }
+}
+
 /// Stderr sink for a spawned command: the command log file, inherited stderr
 /// when explicitly configured, or `None` when unconfigured or the log cannot be
 /// opened.
 pub fn command_log_stderr() -> Option<Stdio> {
     match COMMAND_STDERR.get()? {
         CommandStderr::Inherit => Some(Stdio::inherit()),
-        CommandStderr::Log { path, max_size } => {
-            match open_log_file(
-                path,
-                LogOpenMode::Append {
-                    max_size: *max_size,
-                },
-            ) {
-                Ok(file) => Some(Stdio::from(file)),
-                Err(e) => {
-                    log::error!("Failed to open command log {}: {e}", path.display());
-                    None
-                }
-            }
-        }
+        CommandStderr::Log { path, max_size } => open_command_log(path, *max_size).map(Stdio::from),
     }
 }
 

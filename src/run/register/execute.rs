@@ -12,7 +12,11 @@ use crate::{
     lua::{execute, load_script},
     pager,
     run::state::{ExecuteHandlerShouldProcessParent, STACK, STORE, menu_actions},
-    utils::{formatter::format_state_at, prompt::await_continue},
+    utils::{
+        command::{command_log_stderr, command_stderr_file},
+        formatter::format_state_at,
+        prompt::await_continue,
+    },
 };
 
 /// Execution mode of the `FsAction::Execute*` variants, transported through
@@ -133,9 +137,11 @@ pub(super) fn run_menu_lua(
 }
 
 /// Run a menu action's lua command paged: stdout (from `os.execute`,
-/// `io.popen`, prints, …) is piped into the pager while the script runs. The
-/// command runs in the process cwd — scripts are responsible for `cd`.
-/// `set_progress` is not defined here (only queued runs have a progress cell).
+/// `io.popen`, prints, …) is piped into the pager while the script runs, and
+/// stderr is routed to the command log so child output cannot reach the TUI
+/// screen. The command runs in the process cwd — scripts are responsible for
+/// `cd`. `set_progress` is not defined here (only queued runs have a progress
+/// cell).
 pub(super) fn run_menu_lua_paged(
     command: &str,
     paths: &[AbsPath],
@@ -160,7 +166,7 @@ pub(super) fn run_menu_lua_paged(
         // the pipe; a feeder thread runs the pager on the read end. When minus
         // quits early, `page_reader` drops the read end and later script writes
         // hit EPIPE instead of blocking forever (deadlock guard, D10).
-        let redirect = match stdout_redirect::StdoutRedirect::to(&writer) {
+        let redirect = match fd_redirect::FdRedirect::redirect(1, &writer) {
             Ok(r) => r,
             Err(e) => {
                 warn!("Failed to redirect stdout for paged lua: {e}; running unpaged");
@@ -168,6 +174,22 @@ pub(super) fn run_menu_lua_paged(
                 return;
             }
         };
+        // stderr is dup'd onto the command log (or `/dev/null` when
+        // unconfigured or the log cannot be opened) for the run's duration so
+        // `os.execute`/`io.popen` children cannot print onto the TUI screen;
+        // under `-v`/`-q` (inherited stderr) `command_stderr_file()` returns
+        // `None` and fd 2 stays on the terminal.
+        let stderr_log = command_stderr_file();
+        let stderr_redirect =
+            stderr_log
+                .as_ref()
+                .and_then(|log| match fd_redirect::FdRedirect::redirect(2, log) {
+                    Ok(r) => Some(r),
+                    Err(e) => {
+                        warn!("Failed to redirect stderr for paged lua: {e}");
+                        None
+                    }
+                });
 
         let feeder = std::thread::spawn(move || {
             let _ = pager::page_reader(reader, true);
@@ -178,7 +200,10 @@ pub(super) fn run_menu_lua_paged(
             log::error!("Menu action lua error: {e}");
         }
 
-        // Restore stdout, then close the write end: EOF ends the feeder.
+        // Restore stdout and stderr, then close the write end: EOF ends the
+        // feeder.
+        drop(stderr_redirect);
+        drop(stderr_log);
         drop(redirect);
         drop(writer);
         let _ = feeder.join();
@@ -191,34 +216,38 @@ pub(super) fn run_menu_lua_paged(
 }
 
 #[cfg(unix)]
-mod stdout_redirect {
+mod fd_redirect {
     use std::io;
     use std::os::fd::{AsRawFd, RawFd};
 
-    /// Redirects fd 1 (stdout) to `target` until dropped, then restores it.
-    pub struct StdoutRedirect {
+    /// Redirects `fd` to `target` until dropped, then restores the original.
+    pub struct FdRedirect {
+        fd: RawFd,
         saved: RawFd,
     }
 
-    impl StdoutRedirect {
-        pub fn to(target: &impl AsRawFd) -> io::Result<Self> {
-            let saved = unsafe { libc::dup(1) };
+    impl FdRedirect {
+        pub fn redirect(
+            fd: RawFd,
+            target: &impl AsRawFd,
+        ) -> io::Result<Self> {
+            let saved = unsafe { libc::dup(fd) };
             if saved < 0 {
                 return Err(io::Error::last_os_error());
             }
-            if unsafe { libc::dup2(target.as_raw_fd(), 1) } < 0 {
+            if unsafe { libc::dup2(target.as_raw_fd(), fd) } < 0 {
                 let e = io::Error::last_os_error();
                 unsafe { libc::close(saved) };
                 return Err(e);
             }
-            Ok(Self { saved })
+            Ok(Self { fd, saved })
         }
     }
 
-    impl Drop for StdoutRedirect {
+    impl Drop for FdRedirect {
         fn drop(&mut self) {
             unsafe {
-                libc::dup2(self.saved, 1);
+                libc::dup2(self.saved, self.fd);
                 libc::close(self.saved);
             }
         }
@@ -253,11 +282,14 @@ pub(super) fn build_exec_command(
             // prepare to pipe stdout to the pager; stdin stays on the terminal
             // so interactive children can still read keys. `FS_PAGED=true` lets
             // lessfilter swap image tokens for metadata and hand `extended` off
-            // to `mm pager`.
+            // to `mm pager`. stderr goes to the command log (or the terminal
+            // under `-v`/`-q`): a child touching a dead mount would otherwise
+            // print kernel errors straight onto the TUI screen.
             builder
                 .env("FS_PAGED", "true")
                 .stdout(Stdio::piped())
-                .stdin(tty_or_inherit());
+                .stdin(tty_or_inherit())
+                .stderr(command_log_stderr().unwrap_or_else(Stdio::null));
         }
         ExecutionMode::Detached => {
             builder
