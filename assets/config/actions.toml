@@ -130,7 +130,7 @@ alias = "V"
 strategy = "Action"
 command = "Reveal"
 
-["switch view"]
+["views"]
 strategy = "Action"
 command = "ShowViews"
 

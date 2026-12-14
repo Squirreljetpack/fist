@@ -12,8 +12,6 @@
 //!   keeping [`ToastFlags::SUSTAINED`] and [`ToastFlags::PERSIST`].
 //! - [`TOAST::clear_sustained`] runs on cursor movement and drops both
 //!   transient and [`ToastFlags::SUSTAINED`] toasts, keeping [`ToastFlags::PERSIST`].
-//! - `TOAST::msg(..., replace = true)` evicts transient lines, keeping
-//!   sustained results and in-flight progress.
 //! - [`ToastFlags::LUA`] marks script-emitted transient toasts so targeted
 //!   `replace`/`remove`/`pop` calls do not wipe them, while broad clears do.
 //! - [`TOAST::pop`] and [`TOAST::remove`] retire non-Lua entries explicitly.
@@ -51,7 +49,7 @@ bitflags! {
         /// [`TOAST::pop`] or [`TOAST::remove`].
         const PERSIST = 1 << 1;
         /// Transient Lua-originated toast: dropped by broad clears
-        /// ([`TOAST::clear`], [`TOAST::clear_sustained`], `msg(..., true)`),
+        /// ([`TOAST::clear`], [`TOAST::clear_sustained`]),
         /// ignored by targeted `replace`/`remove`/`pop`.
         const LUA = 1 << 2;
     }
@@ -274,28 +272,32 @@ impl ToastFlags {
         wake_ui();
     }
 
-    /// Push an un-prefixed raw message line.
-    ///
-    /// When `replace` is `true`, all transient lines are evicted first so only
-    /// the latest status message is displayed; [`ToastFlags::SUSTAINED`] and
-    /// [`ToastFlags::PERSIST`] stay.
+    /// Push an un-prefixed raw message line, skipping it when an identical
+    /// transient line is already shown.
     pub fn msg(
         self,
         line: impl Into<Line<'static>>,
-        replace: bool,
     ) {
         let line = line.into();
-        toast::with_log(|entries| {
-            if replace {
-                entries.retain(keep_for_clear);
+        let discriminant = self.bits();
+        let changed = toast::with_log(|entries| {
+            if entries.iter().any(|entry| {
+                entry.discriminant == discriminant
+                    && entry.prefix.content.is_empty()
+                    && entry.message == [line.clone()]
+            }) {
+                return false;
             }
             entries.push(ToastEntry {
                 prefix: Span::raw(""),
                 message: vec![line],
-                discriminant: self.bits(),
+                discriminant,
             });
+            true
         });
-        wake_ui();
+        if changed {
+            wake_ui();
+        }
     }
 }
 
@@ -403,20 +405,16 @@ impl TOAST {
     }
 
     /// Push an un-prefixed raw message line.
-    pub fn msg(
-        line: impl Into<Line<'static>>,
-        replace: bool,
-    ) {
-        ToastFlags::empty().msg(line, replace);
+    pub fn msg(line: impl Into<Line<'static>>) {
+        ToastFlags::empty().msg(line);
     }
 
-    /// Convenience helper to display a dimmed `"No entries"` status message,
-    /// replacing any previous un-prefixed messages.
+    /// Convenience helper to display a dimmed `"No entries"` status message.
     pub fn toast_empty() {
-        TOAST::msg(
-            Span::styled("No entries", Style::new().fg(Color::DarkGray).italic()),
-            true,
-        );
+        TOAST::msg(Span::styled(
+            "No entries",
+            Style::new().fg(Color::DarkGray).italic(),
+        ));
     }
 
     /// Increment or insert a dimmed `"Skipped"` counter line.

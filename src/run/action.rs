@@ -681,7 +681,7 @@ pub fn fsaction_aliaser(
                 if s.is_empty()
                     && STACK::with_current(|c| matches!(c, FsView::Custom { cmd: None, .. })) =>
             {
-                TOAST::msg("Cannot reload streams", false);
+                TOAST::msg("Cannot reload streams");
                 acs![]
             }
 
@@ -1092,13 +1092,10 @@ pub fn fsaction_handler(
                     enter_dir_view(state, abs_target);
                 }
             } else {
-                TOAST::msg(
-                    vec![
-                        Span::styled(target_path.to_string_lossy().to_string(), Color::Red),
-                        Span::raw(" is not a valid directory!"),
-                    ],
-                    false,
-                );
+                TOAST::msg(vec![
+                    Span::styled(target_path.to_string_lossy().to_string(), Color::Red),
+                    Span::raw(" is not a valid directory!"),
+                ]);
             }
         }
         FsAction::Unmount(mount_point) => handle_unmount_path(state, mount_point),
@@ -1231,7 +1228,7 @@ pub fn fsaction_handler(
             };
             let mut line = Line::from(vec![Span::styled(prefix, ToastStyle::Normal)]);
             line.spans.extend(toast_vec);
-            TOAST::msg(line, false);
+            TOAST::msg(line);
         }
 
         // Add the selection to the named stash; with nothing selected,
@@ -1572,7 +1569,7 @@ pub fn fsaction_handler(
                     ToastStyle::Error,
                     "Missing destination for the queued items.",
                 ),
-                SelectorResult::NoItems => TOAST::msg("No items queued.", true),
+                SelectorResult::NoItems => TOAST::msg("No items queued."),
             }
         }
         FsAction::ExecuteQueue(selector) => {
@@ -1583,18 +1580,18 @@ pub fn fsaction_handler(
                     ToastStyle::Error,
                     "Missing destination for the queued items.",
                 ),
-                SelectorResult::NoItems => TOAST::msg("No items queued.", true),
+                SelectorResult::NoItems => TOAST::msg("No items queued."),
             }
         }
         FsAction::ClearQueue(selector, no_confirm) => {
             if no_confirm {
                 if !QUEUE::clear_selected(&selector) {
-                    TOAST::msg("No items queued.", true);
+                    TOAST::msg("No items queued.");
                 }
             } else {
                 // report an empty selection without opening the prompt
                 if QUEUE::select(&selector, STACK::nav_cwd().as_ref()) == SelectorResult::NoItems {
-                    TOAST::msg("No items queued.", true);
+                    TOAST::msg("No items queued.");
                     return;
                 }
                 STORE::set(ConfirmPrompt {

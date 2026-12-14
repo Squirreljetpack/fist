@@ -211,9 +211,6 @@ fn finalize(
         .push(item.clone());
     if item.kind == "extract" {
         register_extraction(item, target, error);
-        if target == QueueItemState::CompleteErr {
-            TOAST::notice(ToastStyle::Error, "Extraction failed");
-        }
         // retire the persistent toast pushed when entering the archive
         if let Some(first) = item.src.first() {
             TOAST::pop("Extracting", &short_display(first, None));

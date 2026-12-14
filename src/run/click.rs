@@ -7,20 +7,26 @@
 //! to filesystem navigation. When `process_right_clicks` is set, a right click
 //! on a results row jumps to the row and opens the context menu, or toggles
 //! that row's selection and reloads the menu when the menu is already open.
+//! On the query bar a right click toggles the menu. A double right click
+//! leaves the prompt and opens the current directory with the system opener,
+//! without opening the menu (any menu the first click opened is closed).
 
 use std::time::{Duration, Instant};
 
+use cba::{bait::ResultExt, unwrap};
 use crossterm::event::MouseButton;
 use matchmaker::render::{Click, ClickTarget};
 
+use crate::run::state::GLOBAL::db;
 use crate::{
     aliases::MMState,
     run::{
         action::{FsAction, launch_program_in_place},
         query_prompt,
         reload::enter_dir_view,
-        state::{GLOBAL, STACK, STORE, TOAST},
+        state::{GLOBAL, STACK, STORE, TASKS, TOAST},
     },
+    spawn::{Opener, open_wrapped},
     ui::OverlayId,
 };
 
@@ -42,8 +48,11 @@ pub fn click_handler(state: &mut MMState<'_>) {
     }
     // a click that only passes through an open menu is not an activation: keep
     // it out of the double-click memory so the click after the menu closes
-    // still counts as a fresh one
-    let double = if menu_open {
+    // still counts as a fresh one. Right clicks on the query bar are the
+    // exception: their double opens the cwd and closes the menu.
+    let right_query =
+        click.button == MouseButton::Right && matches!(click.target, ClickTarget::Query { .. });
+    let double = if menu_open && !right_query {
         STORE::take::<LastClick>();
         false
     } else {
@@ -78,6 +87,28 @@ pub fn click_handler(state: &mut MMState<'_>) {
             if menu_open {
                 if hit {
                     toggle_selection(state);
+                }
+            } else {
+                GLOBAL::send_action(FsAction::ShowMenu);
+            }
+        }
+        (MouseButton::Right, ClickTarget::Query { .. }) => {
+            if double {
+                let in_prompt = query_prompt::in_prompt();
+                leave_prompt(state);
+                if in_prompt {
+                    if let Some(cwd) = STACK::cwd() {
+                        let path = cwd.inner().into();
+                        TASKS::spawn("open", async move {
+                            let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
+                            open_wrapped(Some(conn), Opener::system_detached(), &[path])
+                                .await
+                                ._elog();
+                        });
+                    }
+                }
+                if menu_open {
+                    GLOBAL::send_action(FsAction::ShowMenu);
                 }
             } else {
                 GLOBAL::send_action(FsAction::ShowMenu);

@@ -926,7 +926,7 @@ impl QUEUE {
             return;
         }
 
-        TOAST::msg(format!("Starting {} items.", queue.len()), true);
+        TOAST::msg(format!("Starting {} items.", queue.len()));
 
         for item in queue {
             let nav = nav_cwd.clone();

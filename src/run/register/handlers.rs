@@ -125,7 +125,7 @@ pub fn paste_handler(
                 ToastStyle::Error,
                 "Missing destination for the queued items.",
             ),
-            SelectorResult::NoItems => TOAST::msg("No items queued.", true),
+            SelectorResult::NoItems => TOAST::msg("No items queued."),
         }
         String::new()
     } else {

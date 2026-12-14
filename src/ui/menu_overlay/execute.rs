@@ -524,13 +524,10 @@ impl MenuOverlay {
                 if dest.is_dir() {
                     GLOBAL::send_action(FsAction::Jump(vec![dest.into()]));
                 } else {
-                    TOAST::msg(
-                        vec![
-                            Span::styled(dest.to_string_lossy().to_string(), Color::Red),
-                            Span::raw(" is not a valid directory!"),
-                        ],
-                        false,
-                    );
+                    TOAST::msg(vec![
+                        Span::styled(dest.to_string_lossy().to_string(), Color::Red),
+                        Span::raw(" is not a valid directory!"),
+                    ]);
                 }
             }
             PromptKind::Execute => {

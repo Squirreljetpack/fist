@@ -214,7 +214,7 @@ fn register_toast_globals(lua: &Lua) -> Result<(), String> {
                     if toasts_to_stderr() {
                         eprintln!("{msg}");
                     } else {
-                        TOAST::LUA.msg(Span::raw(msg), false);
+                        TOAST::LUA.msg(Span::raw(msg));
                     }
                 } else if toasts_to_stderr() {
                     eprintln!("{prefix}: {msg}");

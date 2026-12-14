@@ -566,13 +566,10 @@ impl FsView {
                     if toast_on_empty && count == 0 {
                         TOAST::toast_empty();
                         if is_recaching {
-                            TOAST::msg(
-                                Line::from(vec![
-                                    Span::styled("Populating programs, ", ToastStyle::Normal),
-                                    Span::raw("please wait"),
-                                ]),
-                                false,
-                            );
+                            TOAST::msg(Line::from(vec![
+                                Span::styled("Populating programs, ", ToastStyle::Normal),
+                                Span::raw("please wait"),
+                            ]));
                         }
                     }
 
@@ -606,13 +603,10 @@ impl FsView {
                             crate::mount::discovery::record_rendered(&rows);
                             if toast_on_empty && !MOUNTS_EMPTY_TOASTED.swap(true, Ordering::Relaxed)
                             {
-                                TOAST::msg(
-                                    Span::styled(
-                                        "Nothing mounted",
-                                        Style::new().fg(Color::DarkGray).italic(),
-                                    ),
-                                    true,
-                                );
+                                TOAST::msg(Span::styled(
+                                    "Nothing mounted",
+                                    Style::new().fg(Color::DarkGray).italic(),
+                                ));
                             }
                         }
                         return anyhow::Ok(());
