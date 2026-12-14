@@ -166,6 +166,9 @@ pub struct MiscConfig {
     pub max_log_size: u64,
     /// Pass the spawning command to this instead of invoking it directly.
     pub spawn_with: Vec<String>,
+    /// Shell to execute scripts with, e.g. `["bash", "-c"]`. Empty (the
+    /// default) uses `$SHELL` (or `/bin/sh`).
+    pub shell: Vec<String>,
     pub list_absolute_paths: bool,
 }
 
@@ -176,6 +179,7 @@ impl Default for MiscConfig {
             tools_append_mode_logging: false,
             max_log_size: DEFAULT_MAX_LOG_SIZE,
             spawn_with: Vec::new(),
+            shell: Vec::new(),
             list_absolute_paths: false,
         }
     }

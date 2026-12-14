@@ -12,7 +12,7 @@ use crate::{
     lua::{execute, load_script},
     pager,
     run::state::{ExecuteHandlerShouldProcessParent, STACK, STORE, menu_actions},
-    utils::{formatter::format_state_at, prompt::await_continue},
+    utils::{command::command_from_script, formatter::format_state_at, prompt::await_continue},
 };
 
 /// Execution mode of the `FsAction::Execute*` variants, transported through
@@ -157,9 +157,11 @@ pub(super) fn run_menu_lua_paged(
             }
         };
         // The pipe write end is dup'd onto fd 1 so the script's stdout lands in
-        // the pipe; a feeder thread runs the pager on the read end. When minus
-        // quits early, `page_reader` drops the read end and later script writes
-        // hit EPIPE instead of blocking forever (deadlock guard, D10).
+        // the pipe while stderr stays on the terminal for interactive children
+        // (e.g. `fx`, which draws its TUI on stderr while stdout is piped); a
+        // feeder thread runs the pager on the read end. When minus quits early,
+        // `page_reader` drops the read end and later script writes hit EPIPE
+        // instead of blocking forever (deadlock guard, D10).
         let redirect = match stdout_redirect::StdoutRedirect::to(&writer) {
             Ok(r) => r,
             Err(e) => {
@@ -235,7 +237,7 @@ pub(super) fn build_exec_command(
     cwd: Option<AbsPath>,
     vars: EnvVars,
 ) -> Option<Command> {
-    let mut builder = Command::from_script(cmd, &[]);
+    let mut builder = command_from_script(cmd);
     builder.envs(vars);
     if let Some(c) = cwd {
         builder.current_dir(c);
@@ -250,10 +252,14 @@ pub(super) fn build_exec_command(
         }
         ExecutionMode::Inherit => {}
         ExecutionMode::Paged => {
-            // prepare to pipe stdout to the pager; stdin stays on the terminal
-            // so interactive children can still read keys. `FS_PAGED=true` lets
-            // lessfilter swap image tokens for metadata and hand `extended` off
-            // to `mm pager`.
+            // Pipe stdout to the pager; leave stdin and stderr on the terminal
+            // so interactive children (e.g. `fx`, which draws its TUI on stderr
+            // while stdout is piped) can run normally and exit without opening
+            // the pager when stdout stays empty. Note: kernel mount errors
+            // (e.g. macOS NFS "not responding") go straight to `/dev/tty` via
+            // `tprintf`, not stderr, so redirecting stderr does not catch them.
+            // `FS_PAGED=true` lets lessfilter swap image tokens for metadata
+            // and hand `extended` off to `mm pager`.
             builder
                 .env("FS_PAGED", "true")
                 .stdout(Stdio::piped())
