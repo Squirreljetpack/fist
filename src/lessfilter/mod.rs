@@ -196,6 +196,10 @@ pub async fn handle(
                         framed && header.is_none(),
                         framed,
                     ),
+                    CommandStrategy::Raw(_) => paths
+                        .iter()
+                        .all(|path| pager::page_file(path)._elog().is_some()),
+
                     CommandStrategy::Image(p, options) => {
                         if fs_paged() {
                             print_image_metadata(&p);
@@ -394,7 +398,7 @@ fn run_diagnose(
         prints!(
             format!("{}", path.display());
             format!(
-                "  mime: {}  kind: {}  filetype: {}  perms: {}{}{}",
+                "  mime: {}  kind: {}  filetype: {}  size: {}  perms: {}{}{}",
                 mime.mime
                     .as_ref()
                     .map(|m| m.to_string())
@@ -404,6 +408,9 @@ fn run_diagnose(
                     .map(|k| k.to_string())
                     .unwrap_or_default(),
                 data.ft(),
+                data.size()
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| "-".to_string()),
                 if perms[0] { 'r' } else { '-' },
                 if perms[1] { 'w' } else { '-' },
                 if perms[2] { 'x' } else { '-' },
@@ -480,6 +487,7 @@ fn describe_strategy(
                 format!("<extract {}>", path.display())
             }
         }
+        CommandStrategy::Raw(p) => format!("<raw {}>", p.display()),
         CommandStrategy::ShowError(msg) => format!("<showerror \"{msg}\">"),
         CommandStrategy::Image(p, _) => format!("<image {}>", p.display()),
         CommandStrategy::SystemOpen => format!("<open {}>", path.display()),

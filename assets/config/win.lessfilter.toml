@@ -25,6 +25,7 @@
 # ext:         Max(30)
 # mime:        Max(20)
 # cat:         Max(20)
+# size:        Max(1)
 # *:           Max(0)
 # have:        Req
 # filetype:    Req
@@ -38,6 +39,7 @@
 # ext:{ext}, .{ext} file extension (e.g. .txt, .rs, .html, .png)
 # mime:{m}, {m}     MIME type (e.g. text/plain, image/*, application/vnd.sqlite3)
 # cat:{cat}         file category (built-in category, or defined in [categories])
+# size:>{n}, size:<{n}  file size in bytes, exclusive (e.g. size:>5242880)
 # have:{cmd}        check whether this program exists in PATH.
 # filetype:{type}   file, directory, symlink, blockdevice, chardevice, executable, empty, socket, pipe, text
 # git               path is inside a Git work tree.
@@ -85,6 +87,7 @@ preview = [
         { kind = ["Image", "Directory"], execution = "Until" },
         ["application"],
     ],
+    [["Raw"], ["1|ext:log", "1|glob:*.log.*"]],
     [["sqlite"], ["application/vnd.sqlite3", "have:sqlite3"]],
 ]
 
@@ -128,6 +131,7 @@ display = [
         ["Metadata"],
         ["1|cat:compressed"],
     ],
+    [["Raw"], ["1|ext:log", "1|glob:*.log.*"]],
 ]
 
 # the 'la' alias

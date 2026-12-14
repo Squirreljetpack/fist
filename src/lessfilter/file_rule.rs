@@ -77,6 +77,9 @@ pub enum FileRuleKind {
     /// value, `env:NAME=value` an exact one.
     Env(EnvRule),
 
+    /// Matches the size of a regular file in bytes, see [`SizeRule`].
+    Size(SizeRule),
+
     /// Check if the file matches a known [`FileType`]
     /// A few additional broad file types are supported:
     /// - Text
@@ -106,6 +109,57 @@ pub enum GitRule {
     Untracked,
     /// Ignored by git (`git:ignored`).
     Ignored,
+}
+
+/// A file-size predicate in bytes, parsed from `size:<spec>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SizeRule {
+    /// `size:<n`
+    Less(u64),
+    /// `size:>n`
+    Greater(u64),
+}
+
+impl SizeRule {
+    fn passes(
+        self,
+        size: u64,
+    ) -> bool {
+        match self {
+            SizeRule::Less(n) => size < n,
+            SizeRule::Greater(n) => size > n,
+        }
+    }
+
+    fn parse(s: &str) -> Result<Self, ParseFileRuleError> {
+        let (greater, n) = if let Some(n) = s.strip_prefix('>') {
+            (true, n)
+        } else if let Some(n) = s.strip_prefix('<') {
+            (false, n)
+        } else {
+            return Err(ParseFileRuleError::InvalidSize(s.to_string()));
+        };
+        let n = n
+            .parse::<u64>()
+            .map_err(|_| ParseFileRuleError::InvalidSize(s.to_string()))?;
+        Ok(if greater {
+            SizeRule::Greater(n)
+        } else {
+            SizeRule::Less(n)
+        })
+    }
+}
+
+impl std::fmt::Display for SizeRule {
+    fn fmt(
+        &self,
+        f: &mut std::fmt::Formatter<'_>,
+    ) -> std::fmt::Result {
+        match self {
+            SizeRule::Less(n) => write!(f, "<{n}"),
+            SizeRule::Greater(n) => write!(f, ">{n}"),
+        }
+    }
 }
 
 /// The graphical session the process runs in, read from the environment.
@@ -175,6 +229,7 @@ pub struct FileData<'a> {
     permissions: OnceLock<[bool; 3]>,
     children: OnceLock<Vec<OsString>>,
     is_text: OnceLock<bool>,
+    size: OnceLock<Option<u64>>,
     git: OnceLock<Option<WorktreePath>>,
 }
 
@@ -193,6 +248,7 @@ impl<'a> FileData<'a> {
             permissions: OnceLock::new(),
             children: OnceLock::new(),
             is_text: OnceLock::new(),
+            size: OnceLock::new(),
             git: OnceLock::new(),
         }
     }
@@ -239,6 +295,17 @@ impl<'a> FileData<'a> {
     fn is_text(&self) -> bool {
         *self.is_text.get_or_init(|| {
             self.mime().kind.as_ref().is_some_and(|x| x.is_text()) || is_text_file(&self.path)
+        })
+    }
+
+    /// Size of the target in bytes for [`FileRuleKind::Size`].
+    ///
+    /// `None` when the target is not a regular file (directories report their
+    /// entry size) or cannot be stat'ed.
+    pub fn size(&self) -> Option<u64> {
+        *self.size.get_or_init(|| {
+            let meta = std::fs::metadata(&self.path).ok()?;
+            meta.is_file().then_some(meta.len())
         })
     }
 
@@ -316,6 +383,8 @@ impl Test<Path> for FileRule {
 
             FileRuleKind::Env(env) => env.passes(),
 
+            FileRuleKind::Size(size_rule) => data.size().is_some_and(|size| size_rule.passes(size)),
+
             FileRuleKind::Any => true,
 
             FileRuleKind::Git(git_rule) => match git_rule {
@@ -347,6 +416,7 @@ impl DefaultScore for FileRule {
             FileRuleKind::Have(_) => Score::Req,
             FileRuleKind::Session(_) => Score::Req,
             FileRuleKind::Env(_) => Score::Req,
+            FileRuleKind::Size(_) => Score::Max(1),
             FileRuleKind::FileType(_) => Score::Req,
             FileRuleKind::Application => Score::Max(60),
             FileRuleKind::Any => Score::Max(0),
@@ -424,6 +494,9 @@ pub enum ParseFileRuleError {
 
     #[error("an env rule needs a variable name")]
     InvalidEnv,
+
+    #[error("invalid size specifier (bytes: <n, >n): {0}")]
+    InvalidSize(String),
 
     #[error(transparent)]
     InvalidGlob(#[from] globset::Error),
@@ -507,6 +580,12 @@ impl FromStr for FileRule {
                     invert,
                 });
             }
+            "size" => {
+                return Ok(FileRule {
+                    kind: FileRuleKind::Size(SizeRule::parse(rest)?),
+                    invert,
+                });
+            }
             "cat" | "category" => {
                 return Ok(FileRule {
                     kind: FileRuleKind::Cat(rest.to_string()),
@@ -566,6 +645,7 @@ impl std::fmt::Display for FileRule {
                 name,
                 value: Some(value),
             }) => write!(f, "{invert}env:{name}={value}"),
+            FileRuleKind::Size(size_rule) => write!(f, "{invert}size:{size_rule}"),
             FileRuleKind::FileType(ft) => write!(f, "{invert}type:{ft}"),
             FileRuleKind::Application => write!(f, "{invert}application"),
             FileRuleKind::Any => write!(f, "{invert}*"),
@@ -730,6 +810,35 @@ mod tests {
         let data = file_data(&readme, &categories);
         assert!(rule("child:src").passes(&readme, &data));
         assert!(!rule("child:dist").passes(&readme, &data));
+    }
+
+    #[test]
+    fn size_rules_compare_bytes() {
+        let dir = tempdir().unwrap();
+        let categories = Categories::default();
+
+        let small = dir.path().join("small.log");
+        File::create(&small)
+            .unwrap()
+            .write_all(&[b'a'; 10])
+            .unwrap();
+        let data = file_data(&small, &categories);
+        assert!(rule("size:>9").passes(&small, &data));
+        assert!(!rule("size:>10").passes(&small, &data));
+        assert!(rule("size:<11").passes(&small, &data));
+        assert!(!rule("size:<10").passes(&small, &data));
+        assert!(rule("!size:>10").passes(&small, &data));
+
+        // directories are not sized by their entry length
+        let data = file_data(dir.path(), &categories);
+        assert!(!rule("size:<4096").passes(dir.path(), &data));
+
+        for s in ["size:10", "size:>1k", "size:", "size:<=10", "size:>"] {
+            assert!(s.parse::<FileRule>().is_err(), "{s} should be rejected");
+        }
+        for s in ["size:>10", "size:<10"] {
+            assert_eq!(rule(s).to_string(), s);
+        }
     }
 
     #[test]
