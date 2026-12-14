@@ -21,7 +21,7 @@ use matchmaker::{
         CursorSetting, FrameSetting, OverlayLayoutSettings, PartialFrameSetting, Percentage,
         QueryConfig, ResultsConfig, RowConnectionStyle,
     },
-    message::BindDirective,
+    message::{BindDirective, Event},
     nucleo::Worker,
     render::MMState,
     ui::{
@@ -123,8 +123,8 @@ pub struct MenuOverlay {
     // required to update table
     selector: Selector,
 
-    /// Set when `ReloadMenu` arrives while a prompt is open so we refresh
-    /// once the prompt is cancelled.
+    /// Set when `CursorChange` or `SelectionChange` arrives while a prompt is open so we
+    /// refresh once the prompt is cancelled.
     reload_pending: bool,
     /// Visual row and timestamp of the most recent left-click in results, for
     /// double-click execution.
@@ -409,15 +409,6 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         action: &Action<FsAction>,
         state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
-        if let Action::Custom(FsAction::ReloadMenu) = action {
-            if self.active_prompt.is_some() {
-                self.reload_pending = true;
-            } else {
-                self.start_populate(state, true);
-            }
-            return OverlayEffect::None;
-        }
-
         // help is available even while a prompt is open; opening it closes
         // the menu and requests the pager directly
         if let Action::Custom(FsAction::Help) = action {
@@ -590,6 +581,23 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
 
         // Results
         self.results.render(frame, results);
+    }
+
+    fn post_render(
+        &mut self,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) {
+        state.sync_cursor_events();
+        if state
+            .events()
+            .intersects(Event::CursorChange | Event::SelectionChange)
+        {
+            if self.active_prompt.is_some() {
+                self.reload_pending = true;
+            } else {
+                self.start_populate(state, true);
+            }
+        }
     }
 }
 
@@ -834,11 +842,7 @@ mod tests {
         // Let nucleo ingest and match the two items so current_raw() and results status settle.
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
         loop {
-            picker.results.update_table(
-                &mut picker.worker,
-                &picker.selector,
-                &mut matchmaker::matcher::matcher(),
-            );
+            picker.update_table(&mut matchmaker::matcher::matcher());
             if picker.results.status.matched_count == 2 && !picker.results.status.running {
                 break;
             }
@@ -880,7 +884,7 @@ mod tests {
         );
 
         // Simulate scrolling the main picker to beta.zip while the menu remains
-        // open, then dispatching ReloadMenu as the CursorChange handler does.
+        // open, then notifying the overlay of CursorChange.
         picker.results.cursor_next();
         assert_eq!(
             picker.current_indexed().unwrap().1.path.as_path(),
@@ -890,8 +894,7 @@ mod tests {
             let mut mm_state =
                 state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
             let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
-            let effect = o.handle_action(&Action::Custom(FsAction::ReloadMenu), &mut mm_state);
-            assert!(matches!(effect, OverlayEffect::None));
+            o.post_render(&mut mm_state);
         }
         wait_for_population(&mut overlay).await;
         let labels = snapshot_labels(&overlay);

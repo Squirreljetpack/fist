@@ -101,8 +101,7 @@ impl Host for StateHost<'_, '_> {
     fn selection(&self) -> Vec<Ctx<'_>> {
         let mut out: Vec<Ctx> = self
             .state
-            .picker_ui
-            .selector
+            .selections()
             .iter()
             .filter_map(|&idx| {
                 let item = self.state.picker_ui.worker.get_by_idx(idx)?;

@@ -50,7 +50,7 @@ pub fn click_handler(state: &mut MMState<'_>) {
         is_double(&click)
     };
     match (click.button, &click.target) {
-        (MouseButton::Left, ClickTarget::Results { row }) => {
+        (MouseButton::Left, ClickTarget::Results { .. }) => {
             // matchmaker already re-enabled the cursor and jumped it to the
             // row, but the prompt marker would otherwise stay set behind it
             leave_prompt(state);
@@ -62,9 +62,6 @@ pub fn click_handler(state: &mut MMState<'_>) {
                 }
             } else {
                 TOAST::clear_sustained();
-                if menu_open && state.picker_ui.results.get_index_of_row(*row).is_some() {
-                    GLOBAL::send_action(FsAction::ReloadMenu);
-                }
             }
         }
         // the offset only places the query cursor; focus and unfocus ignore it
@@ -73,9 +70,6 @@ pub fn click_handler(state: &mut MMState<'_>) {
                 prompt_to_nav(state);
             } else if GLOBAL::cfg().interface.focus_cwd_on_click {
                 query_prompt::enter_prompt(state);
-                if menu_open {
-                    GLOBAL::send_action(FsAction::ReloadMenu);
-                }
             }
         }
         (MouseButton::Right, ClickTarget::Results { row }) => {
@@ -84,7 +78,6 @@ pub fn click_handler(state: &mut MMState<'_>) {
             if menu_open {
                 if hit {
                     toggle_selection(state);
-                    GLOBAL::send_action(FsAction::ReloadMenu);
                 }
             } else {
                 GLOBAL::send_action(FsAction::ShowMenu);
@@ -156,16 +149,16 @@ fn prompt_to_nav(state: &mut MMState<'_>) {
 /// swallows [`Action::ToggleSelection`](matchmaker::action::Action::ToggleSelection)
 /// while the menu is open, so clicks change the selection directly.
 fn toggle_selection(state: &mut MMState<'_>) {
-    let picker = &mut state.picker_ui;
-    let Some(idx) = picker.current_indexed().map(|(idx, _)| idx) else {
+    let Some(idx) = state.picker_ui.current_indexed().map(|(idx, _)| idx) else {
         return;
     };
-    if picker.selector.contains(&idx) {
-        picker.selector.shift_remove(&idx);
+    let selector = state.selector_mut();
+    if selector.contains(&idx) {
+        selector.shift_remove(&idx);
     } else {
-        picker.selector.insert(idx);
+        selector.insert(idx);
     }
-    picker.results.set_dirty();
+    state.picker_ui.results.set_dirty();
 }
 
 /// Move the cursor onto the clicked row so the dispatched action applies to it.

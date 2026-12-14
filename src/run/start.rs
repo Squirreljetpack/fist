@@ -40,7 +40,6 @@ use crate::{
     },
     spawn::{Opener, Program, open_wrapped},
     ui::{
-        OverlayId,
         confirm_overlay::ConfirmOverlay,
         empty_overlay::EmptyOverlay,
         menu_overlay::MenuOverlay,
@@ -156,13 +155,9 @@ fn make_mm(
     mm.register_event_handler(Event::Synced, sync_handler);
     mm.register_event_handler(Event::QueryChange, query_handler);
 
-    // cwd prompt <=> cursor_disabled can change on any cursor movement;
-    // the open menu's items depend on the cursor/selection state
+    // cwd prompt <=> cursor_disabled can change on any cursor movement
     mm.register_event_handler(Event::CursorChange, |state, _| {
         query_prompt::refresh_prompt(state);
-        if state.overlay_index() == Some(OverlayId::Menu.index()) {
-            GLOBAL::send_action(crate::run::FsAction::ReloadMenu);
-        }
     });
     mm.register_event_handler(Event::ResultsScrolled, |_, _| {
         TOAST::clear_sustained();

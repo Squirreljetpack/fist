@@ -24,13 +24,14 @@ pub fn sync_handler(
     _: &Event,
 ) {
     // reload saved state
-    if let Some(seek) = STORE::take()
-        && let Some(i) = state
+    let seek_pos = STORE::take().and_then(|seek| {
+        state
             .picker_ui
             .worker
             .matched_results()
             .position(|x| x.path == seek)
-    {
+    });
+    if let Some(i) = seek_pos {
         state.picker_ui.results.cursor_jump(i as u32);
         STORE::take::<u32>();
     } else
@@ -55,8 +56,10 @@ pub fn sync_handler(
     {
         let items = state.picker_ui.worker.nucleo.items();
         let indices = selection::rehydrate(&hashes, items.iter());
-        state.picker_ui.clear_selections();
-        state.picker_ui.selector.extend(indices);
+        state.clear_selections();
+        if !indices.is_empty() {
+            state.selector_mut().extend(indices);
+        }
     }
 }
 

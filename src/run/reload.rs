@@ -33,7 +33,7 @@ pub fn enter_dir_view(
     }
 
     // always clear selections
-    state.picker_ui.clear_selections();
+    state.clear_selections();
 
     // start view
     let old = STACK::nav_cwd();
@@ -106,10 +106,9 @@ pub fn fs_reload(
     {
         let refill =
             GLOBAL::cfg().interface.refill_selections_after_reload && !is_new && !dir_changed;
-        if refill && !state.picker_ui.selector.is_empty() {
+        if refill && !state.selections().is_empty() {
             let hashes: Vec<u64> = state
-                .picker_ui
-                .selector
+                .selections()
                 .iter()
                 .filter_map(|&idx| state.picker_ui.worker.get_by_idx(idx))
                 .map(|item| selection::hash_path(&item.path))
@@ -118,7 +117,7 @@ pub fn fs_reload(
         } else {
             STORE::take::<selection::PendingSelections>();
         }
-        state.picker_ui.clear_selections();
+        state.clear_selections();
     }
 
     sort::set_sort_from_view(state, false);
@@ -289,7 +288,7 @@ pub fn fs_post_reload_new(state: &mut MMState<'_>) {
         .picker_ui
         .query
         .set(STACK::with_current(FsView::get_input), u16::MAX);
-    state.picker_ui.clear_selections();
+    state.clear_selections();
 
     fs_post_reload(state);
 }

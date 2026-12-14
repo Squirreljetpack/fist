@@ -253,9 +253,8 @@ pub enum FsAction {
     /// Accept on the prompt cwd: `true` prints, `false` opens.
     AcceptPrompt(bool),
     Filtering(Option<bool>),
+    /// Set status bar text.
     SetStatus(Option<Line<'static>>),
-    /// Reload the menu overlay items for the current selection/cursor state.
-    ReloadMenu,
 }
 // print, accept
 
@@ -443,19 +442,11 @@ pub fn fsaction_aliaser(
     let raw_input = state.overlay_index().is_some();
     let is_internal = matches!(
         &a,
-        Action::Custom(fa) if matches!(fa, FsAction::ReloadMenu) || is_custom_passthrough(fa)
+        Action::Custom(fa) if is_custom_passthrough(fa)
     );
 
     let result = match a {
         Action::Custom(fa) => match fa {
-            FsAction::ReloadMenu => {
-                if state.overlay_index() == Some(OverlayId::Menu.index()) {
-                    acs![fa]
-                } else {
-                    acs![]
-                }
-            }
-
             // Actions which only trigger when not in the prompt:
             // -------------------------------------------------
             FsAction::Back => {
@@ -1292,7 +1283,7 @@ pub fn fsaction_handler(
                 Cow::Owned(format!("Stashed to {name}"))
             };
             TOAST::push(ToastStyle::Normal, prefix, toast_vec);
-            state.picker_ui.clear_selections();
+            state.clear_selections();
             state.picker_ui.results.set_dirty();
         }
 
@@ -2032,7 +2023,7 @@ pub fn fsaction_handler(
 
                     db().bump_path(true, p);
 
-                    state.picker_ui.clear_selections();
+                    state.clear_selections();
                     state.should_quit = true;
                 } else {
                     // accepting on nav view prompt opens the displayed directory
@@ -2062,7 +2053,7 @@ pub fn fsaction_handler(
 
                     db().bump_path(true, cwd);
 
-                    state.picker_ui.clear_selections();
+                    state.clear_selections();
                     state.should_quit = true;
                     return;
                 }
@@ -2464,7 +2455,7 @@ macro_rules! enum_from_str_display {
                                         write!(f, "ClearQueue({selector})")
                                     }
                                 }
-                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | AutoSortName(_) | ApplyDirStates | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMenu | ReloadMounts => Ok(()), // internal
+                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | AutoSortName(_) | ApplyDirStates | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMounts => Ok(()), // internal
                                 Lessfilter { preset, paging, .. } => {
                                     if *paging {
                                         write!(f, "LFPaged({preset})")

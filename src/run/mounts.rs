@@ -541,7 +541,7 @@ pub(crate) fn handle_mounts_unmount(
         return;
     }
 
-    state.picker_ui.clear_selections();
+    state.clear_selections();
 
     let mut fg_custom = Vec::new();
     let mut bg_ids = Vec::new();

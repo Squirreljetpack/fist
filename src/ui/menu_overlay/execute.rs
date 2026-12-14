@@ -12,14 +12,14 @@ use crate::{
     aliases::RenderCtx,
     config::StashViewKind,
     db::DbTable,
-    menu::{MenuEvaluationContext, MenuSnapshot, MenuStrategy},
+    menu::{MenuSnapshot, MenuStrategy},
     run::{
         FsAction, FsView,
         item::{PathItem, short_display},
         queue::QUEUE,
         state::{
             GLOBAL, GLOBAL::db, MenuActionContext, MenuCommandPaths, MenuPrompt, MenuPromptTarget,
-            PromptKind, STACK, STORE, TASKS, TOAST, ToastStyle, lessfilter_cfg,
+            PromptKind, STACK, STORE, TASKS, TOAST, ToastStyle,
         },
     },
 };
@@ -152,11 +152,13 @@ impl MenuOverlay {
         state: &mut MMState<'_, PathItem, RenderCtx>,
         print_flavor: bool,
     ) -> OverlayEffect {
-        let Some(worker) = self.worker.as_ref() else {
-            return OverlayEffect::Disable;
-        };
-        let Some((_, entry)) = worker.get_nth_indexed(self.results.index()) else {
-            return OverlayEffect::Disable;
+        let Some((_, entry)) = self
+            .worker
+            .as_ref()
+            .and_then(|worker| worker.get_nth_indexed(self.results.index()))
+        else {
+            TOAST::push_skipped();
+            return OverlayEffect::None;
         };
         if print_flavor && !matches!(entry.item, MenuItem::Static(StaticMenuItem::Extract)) {
             return OverlayEffect::None;
@@ -177,7 +179,7 @@ impl MenuOverlay {
         match item {
             MenuItem::Configured { action, .. } => self.run_configured(&action, snapshot),
             MenuItem::Static(item) => {
-                // the listing can predate a cursor move (ReloadMenu) or a mount change:
+                // the listing can predate a mount change:
                 // re-check the listing precondition against live state
                 if let Err(msg) = item.check(&snapshot) {
                     TOAST::notice(ToastStyle::Error, msg);
@@ -218,19 +220,13 @@ impl MenuOverlay {
             log::error!("Menu action not found: {key}");
             return OverlayEffect::None;
         };
-        let lcfg = lessfilter_cfg();
-        let ctx = MenuEvaluationContext::from_snapshot(snapshot, lcfg);
-        if !ctx.is_applicable(action) {
-            TOAST::notice(
-                ToastStyle::Error,
-                format!(
-                    "Conditions not met for action '{}'",
-                    action.display_name(key)
-                ),
-            );
-            return OverlayEffect::None;
-        }
-        let targets = ctx.resolve_targets(action);
+        let targets = action.resolve_targets(
+            snapshot.selected,
+            snapshot.target.clone(),
+            snapshot.cursor_disabled,
+            snapshot.cwd.clone(),
+            snapshot.nav_cwd.clone(),
+        );
         if action.strategy == MenuStrategy::Action {
             let parsed = match action.parse_action() {
                 Ok(parsed) => parsed,
@@ -241,15 +237,14 @@ impl MenuOverlay {
                 }
             };
             if matches!(parsed, matchmaker::action::Action::Custom(_)) {
-                let parent = ctx
-                    .snapshot
+                let parent = snapshot
                     .cursor
                     .as_ref()
                     .map(|p| p._parent())
-                    .or(ctx.snapshot.cwd);
+                    .or(snapshot.cwd);
                 STORE::set(MenuActionContext {
                     targets,
-                    target: ctx.snapshot.target,
+                    target: snapshot.target,
                     parent,
                     from_menu: true,
                 });
@@ -284,7 +279,7 @@ impl MenuOverlay {
             }
             MenuStrategy::Enqueue => {
                 if let Some(index) = QUEUE::enqueue_one(key.to_string(), targets) {
-                    QUEUE::dispatch(vec![index], ctx.snapshot.nav_cwd.clone());
+                    QUEUE::dispatch(vec![index], snapshot.nav_cwd.clone());
                     TOAST::push(ToastStyle::Normal, "Started", displays);
                 }
             }
