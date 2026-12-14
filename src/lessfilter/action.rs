@@ -20,6 +20,9 @@ pub enum Action {
     // core
     Directory,
     Text,
+    /// Page the file's bytes as they are: no highlighting, markdown, or image
+    /// dispatch (a `cat` that pages itself when stdout is a terminal).
+    Raw,
     Image,
     Extract,
     Metadata,
@@ -75,6 +78,9 @@ pub enum CommandStrategy {
     Image(PathBuf, Option<String>),
     /// Show the app header in-process.
     Header,
+    /// Write [PathBuf]'s bytes verbatim: paged by the in-process minus pager
+    /// when stdout is a terminal, streamed straight through otherwise.
+    Raw(PathBuf),
     /// Show metadata for [PathBuf] in-process.
     Metadata(PathBuf),
     /// Show an error message and wait for keypress in-process.
@@ -142,6 +148,7 @@ impl Action {
                     self,
                     Action::Directory
                         | Action::Text
+                        | Action::Raw
                         | Action::Image
                         | Action::Extract
                         | Action::Metadata
@@ -279,6 +286,16 @@ impl Action {
 
             Action::Open => (arr![SystemOpen], [false, false, false]),
             Action::Header => (arr![Header], [true, false, false]),
+            Action::Raw => match preset {
+                Preset::Edit => (arr![infer_editor(path)], [true, true, false]),
+                Preset::Default | Preset::Open | Preset::Alternate | Preset::Alternate2 => {
+                    unreachable!()
+                }
+                _ => (
+                    arr![CommandStrategy::Raw(path.to_path_buf())],
+                    [true, false, false],
+                ),
+            },
             Action::Custom(_) => unreachable!(),
             Action::Extract => match preset {
                 Preset::Preview | Preset::Display => (

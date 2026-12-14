@@ -98,31 +98,33 @@ An entry may carry an execution policy instead of a bare action list:
 | `!{rule}` | invert the test                     |
 | `\{rule}` | treat modifier characters literally |
 
-Default scores: `application` Max(60), `glob` Max(50), `child` Max(50), `ext` Max(30), `mime` Max(20), `cat` Max(20), `*` Max(0); `have`, `session`, `env`, `filetype`, `git` are Req.
+Default scores: `application` Max(60), `glob` Max(50), `child` Max(50), `ext` Max(30), `mime` Max(20), `cat` Max(20), `size` Max(1), `*` Max(0); `have`, `session`, `env`, `filetype`, `git` are Req.
 
 Because `default` rules are appended **after** the preset's own rules, a plain `ext:` match in `default` (Max 30) beats a plain `mime:` override in a preset (Max 20). Use explicit prefixes (`40|mime:image/*`, `>50|...`) when combining.
 
 ### Patterns
 
-| Pattern              | Tests                                                                                    |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| `glob:{pat}`         | Full path against a glob                                                                 |
-| `child:{pat}`        | Any child name matches (siblings, for a file)                                            |
-| `ext:{e}`, `.{e}`    | File extension                                                                           |
-| `mime:{m}`, `{m}`    | MIME type (`text/plain`, `image/*`, `*/*`)                                               |
-| `cat:{name}`         | Built-in or configured category                                                          |
-| `have:{cmd}`         | Executable exists on PATH (a requirement, not a score)                                   |
-| `session`            | A graphical session is attached; `session:wayland` / `session:x11` narrow it             |
-| `env:{var}`          | Variable is set and non-empty; `env:{var}={value}` requires that exact value             |
-| `filetype:{t}`       | file, directory, symlink, blockdevice, chardevice, executable, empty, socket, pipe, text |
-| `git`                | Path inside a git work tree                                                              |
-| `application`, `app` | Platform application bundle/launcher/executable                                          |
-| `*`                  | Any path                                                                                 |
+| Pattern                 | Tests                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `glob:{pat}`            | Full path against a glob                                                                 |
+| `child:{pat}`           | Any child name matches (siblings, for a file)                                            |
+| `ext:{e}`, `.{e}`       | File extension                                                                           |
+| `mime:{m}`, `{m}`       | MIME type (`text/plain`, `image/*`, `*/*`)                                               |
+| `cat:{name}`            | Built-in or configured category                                                          |
+| `size:>{n}`/`size:<{n}` | File size in raw bytes is greater/less than `n` (`size:>5242880`)                        |
+| `have:{cmd}`            | Executable exists on PATH (a requirement, not a score)                                   |
+| `session`               | A graphical session is attached; `session:wayland` / `session:x11` narrow it             |
+| `env:{var}`             | Variable is set and non-empty; `env:{var}={value}` requires that exact value             |
+| `filetype:{t}`          | file, directory, symlink, blockdevice, chardevice, executable, empty, socket, pipe, text |
+| `git`                   | Path inside a git work tree                                                              |
+| `application`, `app`    | Platform application bundle/launcher/executable                                          |
+| `*`                     | Any path                                                                                 |
 
 ## Built-in actions
 
 - `Directory` — directory listing per preset (eza-backed via `fs :tool liza`).
 - `Text` — delegates to `PG_IMAGE=false mm pager` when `mm` is on `PATH` (handling `bat`, markdown, and `PG_*` env vars), falling back to f:st's uncolored built-in `minus` pager otherwise; `edit` infers `$VISUAL`.
+- `Raw` — the file's bytes verbatim (no highlighting, markdown, or image dispatch), paged by the built-in `minus` pager on a terminal and streamed through otherwise; `edit` infers `$EDITOR`.
 - `Image` — `<MM_IMAGE>` header when piped, or `mm image` when stdout is a terminal; for non-image files (applications, videos, etc.), resolves a native icon/thumbnail and fails silently on miss so `Until` can fall through.
 - `Metadata` — metadata dump (`file -bL`), stats for directories.
 - `Extract` — built-in document extraction (PDF and Office) as text or rendered markdown per `extract_mode`.
