@@ -278,6 +278,9 @@ pub struct NavViewSettings {
     /// matched against paths relative to the listed directory). Ignored
     /// entirely while visibility.all is engaged.
     pub ignore_patterns: Vec<String>,
+    /// When enabled, if all entries in the scanned directory have a numeric
+    /// character immediately after their longest common prefix, sort by name.
+    pub sort_numeric_by_name: bool,
 }
 
 impl Default for NavViewSettings {
@@ -292,6 +295,7 @@ impl Default for NavViewSettings {
             default_sort: Some(SortOrder::mtime),
             default_visibility: Default::default(),
             ignore_patterns: Default::default(),
+            sort_numeric_by_name: false,
         }
     }
 }

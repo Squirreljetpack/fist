@@ -242,6 +242,9 @@ pub enum FsAction {
     ReSort,
     /// Leaner re-sort when background size computation completes (preserves HideMetadata).
     ResortSizes,
+    /// Switch the Nav view for the given directory to `SortOrder::name` after a
+    /// directory scan detects numeric suffixes after the longest common prefix.
+    AutoSortName(AbsPath),
     /// Apply off-thread empty-dir probe results and evict newly empty rows.
     ApplyDirStates,
     /// Sync visibility view ← global, then reload (db/rg/vis change) or fill+resort (sort change).
@@ -388,6 +391,7 @@ fn is_custom_passthrough(fa: &FsAction) -> bool {
             | FsAction::ReloadMounts
             | FsAction::ReSort
             | FsAction::ResortSizes
+            | FsAction::AutoSortName(_)
             | FsAction::ApplyDirStates
             | FsAction::Refilter
             | FsAction::SaveInput
@@ -747,6 +751,24 @@ pub fn fsaction_handler(
             if sort::get_sort().order == SortOrder::size
                 && STACK::with_current(FsView::sort_order) == SortOrder::size
             {
+                state.worker_resort();
+                state.picker_ui.results.set_dirty();
+            }
+        }
+        FsAction::AutoSortName(path) => {
+            let changed = STACK::with_current_mut(|v| {
+                if let FsView::Nav { cwd, sort, .. } = v
+                    && *cwd == path
+                    && *sort != SortOrder::name
+                {
+                    *sort = SortOrder::name;
+                    true
+                } else {
+                    false
+                }
+            });
+            if changed {
+                sort::set_sort_from_view(state, false);
                 state.worker_resort();
                 state.picker_ui.results.set_dirty();
             }
@@ -2401,7 +2423,7 @@ macro_rules! enum_from_str_display {
                                         write!(f, "ClearQueue({selector})")
                                     }
                                 }
-                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | ApplyDirStates | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMenu | ReloadMounts => Ok(()), // internal
+                                SaveInput | SetHeader(_) | Reload | ReSort | ResortSizes | AutoSortName(_) | ApplyDirStates | Refilter | AcceptPrompt(_) | Filtering(_) | SetStatus(_) | Confirm | MenuAction(_) | MenuActionWait(_) | MenuActionSilent(_) | MenuActionExecPaged(_) | Unmount(_) | ReloadMenu | ReloadMounts => Ok(()), // internal
                                 Lessfilter { preset, paging, .. } => {
                                     if *paging {
                                         write!(f, "LFPaged({preset})")

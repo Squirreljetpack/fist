@@ -9,6 +9,7 @@
 # === VIEWS ===
 [views.nav]
 show_preview = 60
+sort_numeric_by_name = true
 
 # ignore_patterns = [ ".DS_Store" ]
 # default_visibility = { hidden = true }

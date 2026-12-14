@@ -683,15 +683,24 @@ impl FsView {
                 let depth = *depth;
                 let complete = complete.clone();
                 let ignore_patterns = cfg.views.nav.ignore_patterns.clone();
+                let sort_numeric_by_name = cfg.views.nav.sort_numeric_by_name;
 
                 spawn_blocking(move || {
                     let mut empty = toast_on_empty;
+                    let mut numeric_tracker = (sort_numeric_by_name && sort != SortOrder::name)
+                        .then(NumericPrefixTracker::new);
 
                     for (path, kind) in list_dir_entries(&cwd, vis, depth, &ignore_patterns) {
                         if injector.is_closed() {
                             return anyhow::Ok(());
                         }
                         empty = false;
+                        if let Some(tracker) = &mut numeric_tracker {
+                            match path.file_name().and_then(|n| n.to_str()) {
+                                Some(name) => tracker.push(name),
+                                None => numeric_tracker = None,
+                            }
+                        }
                         let item = PathItem::new_unchecked(path);
                         item.set_kind(kind);
                         sort::store_sort_value(&item, sort::get_sort().order);
@@ -700,6 +709,8 @@ impl FsView {
 
                     if empty {
                         TOAST::toast_empty();
+                    } else if numeric_tracker.is_some_and(|t| t.is_numeric()) {
+                        GLOBAL::send_action(FsAction::AutoSortName(cwd));
                     }
 
                     complete.store(true, Ordering::Release);
@@ -731,6 +742,81 @@ impl FsView {
                 .unwrap_or(true)
         })
         .await
+    }
+}
+
+fn common_prefix_len(
+    a: &str,
+    b: &str,
+) -> usize {
+    a.char_indices()
+        .zip(b.chars())
+        .take_while(|((_, ca), cb)| ca == cb)
+        .last()
+        .map(|((idx, ca), _)| idx + ca.len_utf8())
+        .unwrap_or(0)
+}
+
+fn starts_with_prefix_then_digit(
+    name: &str,
+    prefix: &str,
+) -> bool {
+    name.strip_prefix(prefix)
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(|c| c.is_ascii_digit())
+}
+
+/// Computes the common prefix of the first two non-hidden entries with any
+/// trailing ASCII digits trimmed, and checks whether every non-hidden entry
+/// starts with that prefix followed by an ASCII digit.
+struct NumericPrefixTracker {
+    first: Option<String>,
+    prefix: Option<String>,
+    valid: bool,
+}
+
+impl NumericPrefixTracker {
+    fn new() -> Self {
+        Self {
+            first: None,
+            prefix: None,
+            valid: true,
+        }
+    }
+
+    fn push(
+        &mut self,
+        name: &str,
+    ) {
+        if !self.valid || name.starts_with('.') {
+            return;
+        }
+
+        if let Some(prefix) = &self.prefix {
+            if !starts_with_prefix_then_digit(name, prefix) {
+                self.valid = false;
+            }
+            return;
+        }
+
+        let Some(first) = self.first.take() else {
+            self.first = Some(name.to_string());
+            return;
+        };
+
+        let len = common_prefix_len(&first, name);
+        let prefix = first[..len].trim_end_matches(|c: char| c.is_ascii_digit());
+        if starts_with_prefix_then_digit(&first, prefix)
+            && starts_with_prefix_then_digit(name, prefix)
+        {
+            self.prefix = Some(prefix.to_string());
+        } else {
+            self.valid = false;
+        }
+    }
+
+    fn is_numeric(&self) -> bool {
+        self.valid && self.prefix.is_some()
     }
 }
 
@@ -1025,5 +1111,26 @@ mod tests {
         } else {
             panic!("Expected Custom view");
         }
+    }
+
+    fn check_numeric(names: &[&str]) -> bool {
+        let mut tracker = NumericPrefixTracker::new();
+        for name in names {
+            tracker.push(name);
+        }
+        tracker.is_numeric()
+    }
+
+    #[test]
+    fn test_numeric_prefix_tracker() {
+        assert!(!check_numeric(&[]));
+        assert!(!check_numeric(&["ep1.mkv"]));
+        assert!(!check_numeric(&[".hidden", "ep1.mkv"]));
+        assert!(check_numeric(&[".DS_Store", "01.txt", "02.txt", "10.txt"]));
+        assert!(check_numeric(&["ep01.mkv", "ep02.mkv", "ep10.mkv"]));
+        assert!(check_numeric(&["1a", "1b", "2c"]));
+        assert!(!check_numeric(&["a", "a1", "a2"]));
+        assert!(!check_numeric(&["ep1.mkv", "ep2.mkv", "notes.txt"]));
+        assert!(!check_numeric(&["file_1.txt", "file_2.txt", "file_a.txt"]));
     }
 }
