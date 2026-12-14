@@ -220,8 +220,9 @@ pub struct InterfaceConfig {
     /// Milliseconds within a which a second click needs to occur to count as a double click.
     /// Set to 0 to disable double clicks.
     pub double_click_interval_ms: u64,
-    /// Whether right clicks act on the results: a right click toggles the
-    /// clicked row's selection, and a double right click also opens the menu.
+    /// Whether right clicks act on the results: a right click jumps to the
+    /// clicked row and opens the context menu, or toggles the row's selection
+    /// while the menu is open.
     pub process_right_clicks: bool,
     /// Which action deletes records in database-backed views (stashes and the files/folders/programs history).
     /// When `Trash`, Trash removes the database record while Delete operates on the real path.

@@ -4,7 +4,12 @@ mod items;
 pub(crate) use execute::capture_prompt_target;
 pub use execute::rename_prompt_for;
 
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 
 use crate::aliases::RenderCtx;
 use execute::{ActivePrompt, PromptAcceptMode};
@@ -24,7 +29,10 @@ use matchmaker::{
         SizeHint, utils,
     },
 };
-use ratatui::widgets::{Borders, Clear, Padding};
+use ratatui::{
+    layout::Position,
+    widgets::{Borders, Clear, Padding},
+};
 
 use crate::{
     menu::{MenuActions, MenuSnapshot},
@@ -125,6 +133,9 @@ pub struct MenuOverlay {
     /// Set when `ReloadMenu` arrives while a prompt is open so we refresh
     /// once the prompt is cancelled.
     reload_pending: bool,
+    /// Visual row and timestamp of the most recent left-click in results, for
+    /// double-click execution.
+    last_click: Option<(u16, Instant)>,
 }
 
 impl MenuOverlay {
@@ -157,6 +168,7 @@ impl MenuOverlay {
             actions: actions.map(Arc::new),
             selector: Selector::new(),
             reload_pending: false,
+            last_click: None,
         }
     }
 
@@ -248,10 +260,6 @@ impl MenuOverlay {
 }
 
 impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
-    fn allow_mouse(&self) -> Option<bool> {
-        Some(true)
-    }
-
     fn on_enable(
         &mut self,
         _area: &Rect,
@@ -278,6 +286,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
 
         self.active_prompt = None;
         self.reload_pending = false;
+        self.last_click = None;
 
         if let Some(prompt) = STORE::take::<MenuPrompt>() {
             self.set_prompt(prompt, state);
@@ -305,11 +314,71 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         GLOBAL::send_bind(BindDirective::OverrideTickrate(None));
         self.reload_pending = false;
         self.active_prompt = None;
+        self.last_click = None;
         self.prompt.on_disable();
         // don't carry the search text into the next open
         self.query.clear();
         // Stops the matcher worker; rebuilt on the next enable.
         self.worker = None;
+    }
+
+    fn handle_mouse(
+        &mut self,
+        mouse: MouseEvent,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) -> OverlayEffect {
+        if self.active_prompt.is_some() {
+            return OverlayEffect::None;
+        }
+        let pos = Position::from((mouse.column, mouse.row));
+        if !self.area.contains(pos) {
+            return OverlayEffect::Passthrough;
+        }
+        match mouse.kind {
+            MouseEventKind::ScrollUp => {
+                self.results.cursor_prev();
+            }
+            MouseEventKind::ScrollDown => {
+                self.results.cursor_next();
+            }
+            MouseEventKind::Down(MouseButton::Right) => {
+                return OverlayEffect::Disable;
+            }
+            MouseEventKind::Down(MouseButton::Left) => {
+                let inner = self.frame().inner_of(self.area);
+                let [input, results] = self.inner_chunks(inner);
+                let results_inner = self.results.config.frame.inner_of(results);
+                if results_inner.contains(pos) {
+                    let row = pos.y - results_inner.top();
+                    if let Some(idx) = self.results.get_index_of_row(row) {
+                        self.results.cursor_jump(idx);
+                        let interval = GLOBAL::cfg().interface.double_click_interval_ms;
+                        let double = interval > 0
+                            && self.last_click.take().is_some_and(|(last_row, at)| {
+                                last_row == row && at.elapsed() < Duration::from_millis(interval)
+                            });
+                        if double {
+                            return self.accept(state, false);
+                        }
+                        self.last_click = (interval > 0).then(|| (row, Instant::now()));
+                    } else {
+                        self.last_click = None;
+                    }
+                } else if input.contains(pos) {
+                    self.last_click = None;
+                    let text_start_x = input.x + self.query.left();
+                    if pos.x >= text_start_x {
+                        self.query.set_at_visual_offset(pos.x - text_start_x);
+                    } else {
+                        self.query.set(None::<String>, 0);
+                    }
+                } else {
+                    self.last_click = None;
+                }
+            }
+            _ => {}
+        }
+        OverlayEffect::None
     }
 
     fn handle_input(
@@ -557,6 +626,12 @@ mod tests {
     };
 
     fn init_globals() -> tokio::sync::mpsc::UnboundedReceiver<BindDirective<FsAction>> {
+        init_globals_with(crate::config::GlobalConfig::default())
+    }
+
+    fn init_globals_with(
+        cfg: crate::config::GlobalConfig
+    ) -> tokio::sync::mpsc::UnboundedReceiver<BindDirective<FsAction>> {
         let (bind_tx, bind_rx) = tokio::sync::mpsc::unbounded_channel();
         let (render_tx, _render_rx) =
             tokio::sync::mpsc::unbounded_channel::<matchmaker::message::RenderCommand<FsAction>>();
@@ -576,14 +651,7 @@ mod tests {
             depth: 0,
         };
 
-        GLOBAL::init(
-            crate::config::GlobalConfig::default(),
-            render_tx,
-            watcher_tx,
-            pool,
-            view,
-            bind_tx,
-        );
+        GLOBAL::init(cfg, render_tx, watcher_tx, pool, view, bind_tx);
         bind_rx
     }
 
@@ -1031,5 +1099,145 @@ mod tests {
             o.handle_input('V', &mut mm_state)
         };
         assert!(matches!(effect, OverlayEffect::None));
+    }
+
+    #[tokio::test]
+    async fn menu_handle_mouse() {
+        use crossterm::event::KeyModifiers;
+
+        let mut cfg = crate::config::GlobalConfig::default();
+        cfg.interface.double_click_interval_ms = 500;
+        let _bind_rx = init_globals_with(cfg);
+
+        let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
+        picker.results.disable_cursor(true);
+        let mut mm_state = state.dispatcher(&mut ui, &mut picker, &mut footer, &mut preview, &tx);
+
+        let mut overlay = MenuOverlay::new(
+            full_config(),
+            crate::ui::prompt_overlay::PromptConfig::default(),
+            Some(crate::menu::MenuActions::default()),
+        );
+        {
+            let o = &mut overlay as &mut dyn Overlay<FsAction, PathItem, RenderCtx>;
+            o.on_enable(&UI_AREA, &mut mm_state);
+            o.area(
+                &UI_AREA,
+                &matchmaker::config::OverlayConfig::default().layout,
+            );
+        }
+        wait_for_population(&mut overlay).await;
+        let _ = render(&mut overlay);
+        let _ = render(&mut overlay);
+
+        let mouse = |kind: MouseEventKind, x: u16, y: u16| MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        };
+
+        // Outside menu area passes through.
+        let outside = mouse(MouseEventKind::Down(MouseButton::Left), 0, 0);
+        assert!(matches!(
+            overlay.handle_mouse(outside, &mut mm_state),
+            OverlayEffect::Passthrough
+        ));
+
+        let inner = overlay.frame().inner_of(overlay.area);
+        let [input, results] = overlay.inner_chunks(inner);
+
+        // Scroll inside menu moves menu cursor.
+        assert_eq!(overlay.results.index(), 0);
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(MouseEventKind::ScrollDown, results.x, results.y),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
+        assert_eq!(overlay.results.index(), 1);
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(MouseEventKind::ScrollUp, results.x, results.y),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
+        assert_eq!(overlay.results.index(), 0);
+
+        // Right-click inside menu closes it.
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(
+                    MouseEventKind::Down(MouseButton::Right),
+                    results.x,
+                    results.y
+                ),
+                &mut mm_state,
+            ),
+            OverlayEffect::Disable
+        ));
+
+        // Left-click in query bar positions cursor.
+        overlay.query.set("abc".to_string(), 0);
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(
+                    MouseEventKind::Down(MouseButton::Left),
+                    input.x + overlay.query.left() + 2,
+                    input.y,
+                ),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
+        assert_eq!(overlay.query.cursor(), 2);
+        overlay.query.clear();
+        overlay.query_dirty = true;
+        let _ = render(&mut overlay);
+
+        // Single click on row 0 selects it; double click executes it (row 0 is `new`, opening a prompt).
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(
+                    MouseEventKind::Down(MouseButton::Left),
+                    results.x,
+                    results.y
+                ),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
+        assert!(overlay.active_prompt.is_none());
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(
+                    MouseEventKind::Down(MouseButton::Left),
+                    results.x,
+                    results.y
+                ),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
+        assert!(overlay.active_prompt.is_some());
+
+        // Active prompt swallows all mouse events, even outside the menu area.
+        assert!(matches!(
+            overlay.handle_mouse(outside, &mut mm_state),
+            OverlayEffect::None
+        ));
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(
+                    MouseEventKind::Down(MouseButton::Right),
+                    results.x,
+                    results.y
+                ),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
     }
 }

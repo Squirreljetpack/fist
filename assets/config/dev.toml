@@ -52,7 +52,7 @@ focus_cwd_on_click = true
 # Set to 0 to disable double clicks.
 double_click_interval_ms = 300
 
-# Toggle the clicked row's selection on a right click; also open its action menu on a double right click.
+# Right-click a results row to open the context menu, or toggle selection when the menu is open.
 process_right_clicks = true
 
 [notify]

@@ -1,10 +1,12 @@
 //! Mouse click dispatch: a left click on the query bar focuses the cwd (when
-//! `focus_cwd_on_click` is set), a left click on a results row leaves that
-//! focus and clears the toast, and a right click toggles the clicked row's
-//! selection. A second click within
+//! `focus_cwd_on_click` is set) and reloads an open menu, while a left click
+//! on a results row leaves that focus and clears the toast. A second left click
+//! within
 //! [`double_click_interval_ms`](crate::config::InterfaceConfig::double_click_interval_ms)
-//! advances into the row, or returns a focused prompt to filesystem
-//! navigation, or additionally opens the action menu of the right-clicked row.
+//! while the menu is closed advances into the row, or returns a focused prompt
+//! to filesystem navigation. When `process_right_clicks` is set, a right click
+//! on a results row jumps to the row and opens the context menu, or toggles
+//! that row's selection and reloads the menu when the menu is already open.
 
 use std::time::{Duration, Instant};
 
@@ -28,12 +30,11 @@ pub fn click_handler(state: &mut MMState<'_>) {
     let Some(click) = state.click().cloned() else {
         return;
     };
-    // The menu allows background mouse so its selection can change underneath
-    // it; every other overlay owns the input and clicks behind it are inert.
+    // Clicks inside the menu's own area are consumed by `MenuOverlay::handle_mouse`,
+    // so when `menu_open` is true only clicks outside the menu reach here.
+    // Every other overlay consumes all mouse input.
     let menu_open = state.overlay_index() == Some(OverlayId::Menu.index());
-    let select =
-        click.button == MouseButton::Right && matches!(click.target, ClickTarget::Results { .. });
-    if state.overlay_index().is_some() && !(menu_open && select) {
+    if state.overlay_index().is_some() && !menu_open {
         return;
     }
     if click.button == MouseButton::Right && !GLOBAL::cfg().interface.process_right_clicks {
@@ -45,7 +46,7 @@ pub fn click_handler(state: &mut MMState<'_>) {
             // matchmaker already re-enabled the cursor and jumped it to the
             // row, but the prompt marker would otherwise stay set behind it
             leave_prompt(state);
-            if double {
+            if !menu_open && double {
                 if STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs {
                     launch_program_in_place(state);
                 } else {
@@ -57,20 +58,24 @@ pub fn click_handler(state: &mut MMState<'_>) {
         }
         // the offset only places the query cursor; focus and unfocus ignore it
         (MouseButton::Left, ClickTarget::Query { .. }) => {
-            if double {
+            if !menu_open && double {
                 prompt_to_nav(state);
             } else if GLOBAL::cfg().interface.focus_cwd_on_click {
                 query_prompt::enter_prompt(state);
+                if menu_open {
+                    GLOBAL::send_action(FsAction::ReloadMenu);
+                }
             }
         }
-        // right clicks only apply to an active cursor: jumping the cursor would
-        // otherwise leave the prompt's marker set behind an enabled cursor
-        (MouseButton::Right, ClickTarget::Results { row })
-            if !state.picker_ui.results.cursor_disabled() =>
-        {
-            jump_to_row(state, *row);
-            toggle_selection(state);
-            if double {
+        (MouseButton::Right, ClickTarget::Results { row }) => {
+            leave_prompt(state);
+            let hit = jump_to_row(state, *row);
+            if menu_open {
+                if hit {
+                    toggle_selection(state);
+                    GLOBAL::send_action(FsAction::ReloadMenu);
+                }
+            } else {
                 GLOBAL::send_action(FsAction::ShowMenu);
             }
         }
@@ -158,9 +163,12 @@ fn toggle_selection(state: &mut MMState<'_>) {
 fn jump_to_row(
     state: &mut MMState<'_>,
     row: u16,
-) {
+) -> bool {
     if let Some(idx) = state.picker_ui.results.get_index_of_row(row) {
         state.picker_ui.results.cursor_jump(idx);
+        true
+    } else {
+        false
     }
 }
 
