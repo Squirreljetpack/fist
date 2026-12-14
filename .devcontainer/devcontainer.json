@@ -1,0 +1,9 @@
+{
+  "name": "fist demo",
+  "build": {
+    "dockerfile": "../Containerfile",
+    "context": ".."
+  },
+  "remoteUser": "demo",
+  "postCreateCommand": "sh -c 'mkdir -p ~/.config; [ -d ~/.config/fist ] || cp -RP /opt/fist/config ~/.config/fist; [ -d ~/demo ] || cp -RP /opt/fist/demo ~/demo'"
+}
