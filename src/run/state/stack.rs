@@ -305,6 +305,14 @@ impl STACK {
         })
     }
 
+    pub fn has_prev() -> bool {
+        STACK.with(|cell| cell.borrow().index > 0)
+    }
+
+    pub fn has_next() -> bool {
+        !Self::is_last()
+    }
+
     pub fn is_last() -> bool {
         STACK.with(|cell| {
             let Self { stack, index, .. } = &*cell.borrow();

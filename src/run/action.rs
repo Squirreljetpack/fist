@@ -297,7 +297,7 @@ fn accept_print_flavor(is_print: bool) -> bool {
 
 /// Launch the highlighted program on the programs view's pending files without exiting the TUI.
 /// When pending files were stored and a previous pane exists, steps backwards in the stack.
-fn launch_program_in_place(state: &mut MMState<'_>) {
+pub(crate) fn launch_program_in_place(state: &mut MMState<'_>) {
     let Some(prog) = state.current_raw() else {
         return;
     };

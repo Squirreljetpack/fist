@@ -76,6 +76,9 @@ _fs() {
             fs__subcmd__:tool,liza)
                 cmd="fs__subcmd__:tool__subcmd__liza"
                 ;;
+            fs__subcmd__:tool,mount)
+                cmd="fs__subcmd__:tool__subcmd__mount"
+                ;;
             fs__subcmd__:tool,shell)
                 cmd="fs__subcmd__:tool__subcmd__shell"
                 ;;
@@ -541,7 +544,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool)
-            opts="-q -v --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener colors liza shell lessfilter bump trash showbinds types diskspace info check action"
+            opts="-q -v --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener colors liza shell lessfilter bump trash showbinds types diskspace info mount check action"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -913,6 +916,52 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__liza)
+            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --config)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --mm-config)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --style)
+                    COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
+                    return 0
+                    ;;
+                --fullscreen)
+                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
+                    return 0
+                    ;;
+                --lock-prompt)
+                    COMPREPLY=($(compgen -W "never auto always" -- "${cur}"))
+                    return 0
+                    ;;
+                --output-sep)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --format)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --opener)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        fs__subcmd__:tool__subcmd__mount)
             opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --simple-ui --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )

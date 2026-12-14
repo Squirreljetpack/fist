@@ -68,6 +68,8 @@ pub enum SubTool {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<OsString>,
     },
+    /// Mounts and extractions.
+    Mount,
     /// Validate configuration and scripts; exits non-zero on errors.
     Check,
     /// Run a menu action directly (name as shown in the menu).

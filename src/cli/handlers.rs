@@ -92,6 +92,15 @@ pub async fn handle_subcommand(
     }
 }
 
+async fn handle_mounts(
+    cli: CliOpts,
+    cfg: Config,
+) -> Result<(), CliError> {
+    let pool = Pool::new_from_cfg(&cfg).await?;
+    let mm_cfg = resolve_mm_cfg(&cli, &cfg);
+    start(FsView::new_mounts(), cfg, mm_cfg, pool, cli).await
+}
+
 async fn handle_open(
     cli: CliOpts,
     cmd: OpenCmd,
@@ -768,6 +777,7 @@ async fn handle_tools(
             SubTool::Types { args: args.clone() },
             SubTool::DiskSpace { args: args.clone() },
             SubTool::Info { args: args.clone() },
+            SubTool::Mount,
         ])
         .await?
     };
@@ -810,6 +820,7 @@ async fn handle_tools(
 
             handle_info(cli, cmd, cfg).await
         }
+        SubTool::Mount => handle_mounts(cli, cfg).await,
         SubTool::Colors => {
             display_ratatui_styles()?;
             Ok(())

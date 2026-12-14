@@ -14,7 +14,7 @@ use matchmaker::render::{Click, ClickTarget};
 use crate::{
     aliases::MMState,
     run::{
-        action::FsAction,
+        action::{FsAction, launch_program_in_place},
         query_prompt,
         reload::enter_dir_view,
         state::{GLOBAL, STACK, STORE, TOAST},
@@ -46,7 +46,11 @@ pub fn click_handler(state: &mut MMState<'_>) {
             // row, but the prompt marker would otherwise stay set behind it
             leave_prompt(state);
             if double {
-                GLOBAL::send_action(FsAction::Advance);
+                if STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs {
+                    launch_program_in_place(state);
+                } else {
+                    GLOBAL::send_action(FsAction::Advance);
+                }
             } else {
                 TOAST::clear_sustained();
             }

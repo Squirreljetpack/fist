@@ -38,6 +38,7 @@ const WIDTH_POINTS: &[(u16, Percentage)] = &[(40, Percentage::new(50))];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ViewKind {
     Nav,
+    Parent,
     Find,
     Search,
     Folders,
@@ -111,8 +112,9 @@ impl ColumnIndexable for ViewItem {
 }
 
 /// The static picker rows: kind, name, description, autoselect alias.
-const VIEW_ITEMS: [(ViewKind, &str, &str, char); 9] = [
+const VIEW_ITEMS: [(ViewKind, &str, &str, char); 10] = [
     (ViewKind::Nav, "nav", "directory listing", 'L'),
+    (ViewKind::Parent, "parent", "parent directory", 'P'),
     (ViewKind::Find, "find", "recursive file search", 'F'),
     (ViewKind::Search, "search", "full-text search", 'R'),
     (ViewKind::Folders, "folders", "visited folders", 'D'),
@@ -126,8 +128,15 @@ const VIEW_ITEMS: [(ViewKind, &str, &str, char); 9] = [
 /// The static rows followed by one entry per configured stash, the unnamed
 /// default stash included.
 fn view_items() -> Vec<ViewItem> {
+    let has_prev = STACK::has_prev();
+    let has_next = STACK::has_next();
     let mut items: Vec<ViewItem> = VIEW_ITEMS
         .iter()
+        .filter(|(kind, ..)| match kind {
+            ViewKind::Undo => has_prev,
+            ViewKind::Redo => has_next,
+            _ => true,
+        })
         .map(|(kind, name, description, alias)| {
             ViewItem::new(kind.clone(), name, description, *alias)
         })
@@ -229,6 +238,7 @@ impl SwitchViewOverlay {
     ) {
         match kind {
             ViewKind::Nav => enter_dir_view(state, STACK::_cwd()),
+            ViewKind::Parent => GLOBAL::send_action(FsAction::Back),
             ViewKind::Find => GLOBAL::send_action(FsAction::Find),
             ViewKind::Search => GLOBAL::send_action(FsAction::Search),
             ViewKind::Folders => open_history(state, true),
