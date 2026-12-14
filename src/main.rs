@@ -15,7 +15,9 @@ use fist::{
     },
     config::Config,
     errors::CliError,
-    utils::command::{LogOpenMode, init_command_log, init_command_stderr_inherit, open_log_file},
+    utils::command::{
+        LogOpenMode, init_command_log, init_command_stderr_inherit, init_shell, open_log_file,
+    },
 };
 use matchmaker::MatchError;
 
@@ -105,6 +107,7 @@ async fn async_main() {
         cfg.command_log_path(),
         cfg.misc.max_log_size,
     );
+    init_shell(&cfg.misc.shell);
 
     log::debug!("{cfg:?}");
     match handle_subcommand(cli, cfg).await {

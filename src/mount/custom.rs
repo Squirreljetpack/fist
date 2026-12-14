@@ -10,7 +10,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{
         Arc, LazyLock, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
@@ -19,9 +19,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cba::broc::{CommandExt, tty_or_inherit};
+use cba::broc::tty_or_inherit;
 
-use crate::config::CustomMount;
+use crate::{config::CustomMount, utils::command::command_from_script};
 
 use super::{
     MountError, MountRegistry, MountRow, MountStatus, MountTable, discovery, extract_process_error,
@@ -74,14 +74,14 @@ pub fn get_config(name: &str) -> Option<CustomMount> {
     lock_customs().get(name).cloned()
 }
 
-/// Run `cmd` using the user's current shell (`SHELL`). With a `timeout`, a
-/// command still running at the deadline is killed and reaped, and reported as
-/// a timeout.
+/// Run `cmd` using the configured custom shell (`misc.shell`, falling back
+/// to `SHELL`). With a `timeout`, a command still running at the deadline is
+/// killed and reaped, and reported as a timeout.
 pub fn run_shell(
     cmd: &str,
     timeout: Option<Duration>,
 ) -> Result<String, MountError> {
-    let mut child = Command::from_script(cmd, &[])
+    let mut child = command_from_script(cmd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -160,12 +160,12 @@ fn tee_pipe(
     }))
 }
 
-/// Run `cmd` in the foreground terminal using the user's current shell
-/// (`SHELL`), inheriting `/dev/tty` on stdin so interactive prompts (`sudo`,
-/// passphrases, etc.) work while teeing stdout/stderr to the terminal and
-/// capturing diagnostics on failure.
+/// Run `cmd` in the foreground terminal using the configured custom shell
+/// (`misc.shell`, falling back to `SHELL`), inheriting `/dev/tty` on stdin so
+/// interactive prompts (`sudo`, passphrases, etc.) work while teeing
+/// stdout/stderr to the terminal and capturing diagnostics on failure.
 fn run_shell_fg(cmd: &str) -> Result<(), MountError> {
-    let mut child = Command::from_script(cmd, &[])
+    let mut child = command_from_script(cmd)
         .stdin(tty_or_inherit())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -61,6 +61,8 @@ process_right_clicks = true
 append_mode_logging = true
 # Maximum size in bytes for append-mode log files before starting fresh on open (0 = unlimited).
 # max_log_size = 65536
+# Shell used to run execute commands, custom mounts, and lessfilter custom actions (empty = $SHELL / /bin/sh).
+# shell = ["bash", "-c"]
 
 [history]
 refind = "Search"

@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -8,18 +9,48 @@ use std::sync::{
 
 use cba::broc::SHELL;
 
-/// [`tokio::process::Command`] counterpart of `cba`'s `Command::from_script`,
-/// always using the default [`SHELL`] (fist has no configurable shell).
-pub fn tokio_from_script(script: &str) -> tokio::process::Command {
+static CUSTOM_SHELL: OnceLock<Vec<OsString>> = OnceLock::new();
+
+fn default_shell() -> Vec<OsString> {
     let (def_sh, def_arg) = &*SHELL;
+    vec![OsString::from(def_sh), OsString::from(def_arg)]
+}
 
-    let mut cmd = tokio::process::Command::new(def_sh);
-    cmd.arg(def_arg);
-    cmd.arg(script);
+/// Configure the custom shell used to run execute commands, custom mounts, and
+/// script actions (for example `["bash", "-c"]`). When empty, stores [`SHELL`].
+pub fn init_shell(shell: &[String]) {
+    let resolved = if shell.first().is_some_and(|s| !s.is_empty()) {
+        shell.iter().map(OsString::from).collect()
+    } else {
+        default_shell()
+    };
+    let _ = CUSTOM_SHELL.set(resolved);
+}
 
+/// Build `(program, args)` to run `script` through the configured shell (or
+/// [`SHELL`] when unconfigured), appending the empty `$0` placeholder on unix.
+pub fn script_parts(script: &str) -> (OsString, Vec<OsString>) {
+    let shell = CUSTOM_SHELL.get_or_init(default_shell);
+    let mut args = Vec::with_capacity(shell.len() + usize::from(cfg!(unix)));
+    args.extend_from_slice(&shell[1..]);
+    args.push(OsString::from(script));
+
+    // The placeholder keeps `$0` clear so arguments appended later reach the
+    // script as `$1`..`$n`, whichever shell runs it.
+    #[cfg(unix)]
+    args.push(OsString::new());
+
+    (shell[0].clone(), args)
+}
+
+/// Build a [`std::process::Command`] to run `script` through the configured shell
+/// (or [`SHELL`] when unconfigured), appending the empty `$0` placeholder on unix.
+pub fn command_from_script(script: &str) -> std::process::Command {
+    let shell = CUSTOM_SHELL.get_or_init(default_shell);
+    let mut cmd = std::process::Command::new(&shell[0]);
+    cmd.args(&shell[1..]).arg(script);
     #[cfg(unix)]
     cmd.arg("");
-
     cmd
 }
 

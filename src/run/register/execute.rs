@@ -13,7 +13,7 @@ use crate::{
     pager,
     run::state::{ExecuteHandlerShouldProcessParent, STACK, STORE, menu_actions},
     utils::{
-        command::{command_log_stderr, command_stderr_file},
+        command::{command_from_script, command_log_stderr, command_stderr_file},
         formatter::format_state_at,
         prompt::await_continue,
     },
@@ -264,7 +264,7 @@ pub(super) fn build_exec_command(
     cwd: Option<AbsPath>,
     vars: EnvVars,
 ) -> Option<Command> {
-    let mut builder = Command::from_script(cmd, &[]);
+    let mut builder = command_from_script(cmd);
     builder.envs(vars);
     if let Some(c) = cwd {
         builder.current_dir(c);

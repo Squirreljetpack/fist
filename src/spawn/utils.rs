@@ -1,16 +1,10 @@
 use std::process::Stdio;
 
-use cba::{StringError, bait::ResultExt, broc::SHELL};
+use cba::{StringError, bait::ResultExt};
 use tokio::process::{ChildStdout, Command};
 
 pub fn tokio_command_from_script(script: &str) -> tokio::process::Command {
-    let (shell, arg) = &*SHELL;
-
-    let mut ret = tokio::process::Command::new(shell);
-
-    ret.arg(arg).arg(script).arg(""); //
-
-    ret
+    crate::utils::command::command_from_script(script).into()
 }
 
 pub fn spawn_piped_tokio(cmd: &mut Command) -> Result<ChildStdout, StringError> {

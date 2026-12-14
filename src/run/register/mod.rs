@@ -7,7 +7,6 @@ pub use handlers::{paste_handler, query_handler, sync_handler};
 pub use help::{OverlayHelp, request_menu_help, request_overlay_help};
 
 use std::{
-    ffi::OsString,
     process::Stdio,
     sync::{
         Arc,
@@ -15,10 +14,7 @@ use std::{
     },
 };
 
-use cba::{
-    bait::ResultExt,
-    broc::{CommandExt, SHELL},
-};
+use cba::{bait::ResultExt, broc::CommandExt};
 use easy_ext::ext;
 use log::{info, warn};
 use matchmaker::{message::Interrupt, preview::AppendOnly};
@@ -35,7 +31,7 @@ use crate::{
         view::FsView,
     },
     utils::{
-        command::{forward_stderr, tokio_from_script},
+        command::{command_from_script, forward_stderr, script_parts},
         formatter::{format_item, format_state, format_state_at},
         prompt::await_continue,
     },
@@ -75,11 +71,7 @@ impl FsMatchmaker {
             if state.current_raw().is_some() {
                 let script = format_state(template, state);
                 log::debug!("Reloading: {script}");
-                let (shell, arg) = &*SHELL;
-                let command = (
-                    OsString::from(shell),
-                    vec![OsString::from(arg), script.into()],
-                );
+                let command = script_parts(&script);
                 let view = FsView::new_custom(
                     STACK::_cwd(),
                     STACK::visibility(),
@@ -267,7 +259,7 @@ impl FsMatchmaker {
 
             if payload < 2 {
                 TASKS::spawn("execute copy", async move {
-                    let mut builder = tokio_from_script(&cmd);
+                    let mut builder = tokio::process::Command::from(command_from_script(&cmd));
                     builder
                         .envs(vars)
                         .stdin(Stdio::null())
@@ -320,7 +312,7 @@ impl FsMatchmaker {
             };
 
             TASKS::spawn("execute async", async move {
-                let mut builder = tokio_from_script(&cmd);
+                let mut builder = tokio::process::Command::from(command_from_script(&cmd));
                 builder
                     .envs(vars)
                     .stdin(Stdio::null())
