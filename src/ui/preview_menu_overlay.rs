@@ -540,7 +540,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PreviewMenuOverlay {
         self.query.update_width(input.width);
 
         let old = (self.results.width(), self.results.height());
-        self.results.update_dimensions(results);
+        self.results.update_dimensions(results, None);
         if (self.results.width(), self.results.height()) != old {
             self.results.invalidate_widths();
         }
@@ -583,7 +583,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PreviewMenuOverlay {
             .update_active_column(worker.query.active_column_index(cursor_byte));
         self.results
             .update_table(worker, &self.selector, &mut matchmaker::matcher::matcher());
-        self.results.render(frame, results);
+        self.results.render(frame, results, None);
     }
 
     fn post_render(

@@ -1,6 +1,6 @@
-# F:st
+# F:st - file manager tui
 
-Doing stuff with files mostly reduces to 2 steps: browse, act — and repeat until ~~dead~~ done. `f:st` makes this loop as natural as it was always meant to be.
+Doing stuff with files mostly reduces to 2 steps: browse, act — and repeat until ~~dead~~ done.
 
 ---
 

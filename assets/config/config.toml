@@ -86,13 +86,15 @@ show_unmounted_volumes = true
 # Maximum size in bytes before an appended log file starts fresh on open (0 = unlimited).
 # Also applies to the spawned-command log, which is always appended.
 # max_log_size = 65536
-# Shell used to run execute commands, custom mounts, and lessfilter custom actions (empty = $SHELL / /bin/sh).
-# shell = ["bash", "-c"]
+
+# Shell used to run execute commands, custom mounts, and lessfilter custom actions.
+# shell = ["zsh", "-lic"] # includes ~/.zshrc aliases
 
 [history]
 refind = "Search"
 # Paths matching these globs are not recorded in history.
 # exclude = ["~/ignore_exact", "/logs/secret/*"]
+# query_strategy = "Monotonic" # Substring | Monotonic
 
 [queue]
 # Keep completed queue rows after closing the queue overlay

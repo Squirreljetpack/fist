@@ -437,7 +437,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
         self.query.update_width(input.width);
 
         let old = (self.results.width(), self.results.height());
-        self.results.update_dimensions(results);
+        self.results.update_dimensions(results, None);
         if (self.results.width(), self.results.height()) != old {
             self.results.invalidate_widths();
         }
@@ -478,7 +478,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
         }
         frame.render_widget(self.query.make_input(), input);
 
-        self.results.render(frame, results);
+        self.results.render(frame, results, None);
     }
 }
 

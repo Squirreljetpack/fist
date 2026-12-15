@@ -487,7 +487,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         self.query.update_width(input.width);
 
         let old = (self.results.width(), self.results.height());
-        self.results.update_dimensions(results);
+        self.results.update_dimensions(results, None);
         if (self.results.width(), self.results.height()) != old {
             self.results.invalidate_widths();
         }
@@ -534,7 +534,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         frame.render_widget(self.query.make_input(), input);
 
         // Results
-        self.results.render(frame, results);
+        self.results.render(frame, results, None);
     }
 
     fn post_render(
@@ -783,7 +783,7 @@ mod tests {
 
         let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
         picker.worker.set_stability(5);
-        picker.results.update_dimensions(UI_AREA);
+        picker.results.update_dimensions(UI_AREA, None);
         let inj = picker.worker.injector();
         let _ = inj.push(PathItem::new_unchecked(std::path::PathBuf::from(
             "/tmp/alpha.txt",

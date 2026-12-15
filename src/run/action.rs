@@ -611,12 +611,12 @@ pub fn fsaction_aliaser(
                 } else if state.picker_ui.results.cursor_disabled() {
                     // locked onto the cwd: leave the prompt (unlocks) and move
                     lock_prompt(state, false);
-                    if !state.picker_ui.reverse() {
+                    if !state.ui.reverse() {
                         acs![a]
                     } else {
                         acs![Action::Up(i.saturating_sub(1))]
                     }
-                } else if i as u32 > state.picker_ui.results.index() && !state.picker_ui.reverse() {
+                } else if i as u32 > state.picker_ui.results.index() && !state.ui.reverse() {
                     // going up past the first item: enter the prompt and lock
                     // the active item onto the cwd. Programs views never enter
                     // the prompt — the Up then passes through untouched.
@@ -633,12 +633,12 @@ pub fn fsaction_aliaser(
                 } else if state.picker_ui.results.cursor_disabled() {
                     // locked onto the cwd: leave the prompt (unlocks) and move
                     lock_prompt(state, false);
-                    if state.picker_ui.reverse() {
+                    if state.ui.reverse() {
                         acs![a]
                     } else {
                         acs![Action::Down(i.saturating_sub(1))]
                     }
-                } else if i as u32 > state.picker_ui.results.index() && state.picker_ui.reverse() {
+                } else if i as u32 > state.picker_ui.results.index() && state.ui.reverse() {
                     // mirror of Up: past the last item in reverse mode enters
                     // the prompt and locks onto the cwd (Programs views pass the
                     // Down through untouched)

@@ -113,7 +113,7 @@ pub fn get_mm_cfg(
 
     // Render display
     let RenderConfig {
-        ui: _,
+        ui,
         query: _,
         results,
         status,
@@ -134,7 +134,7 @@ pub fn get_mm_cfg(
     results.hidden_columns = HiddenColumns::from_iter([2]);
 
     if cfg.mm.reverse.is_some() {
-        results.reverse = cfg.mm.reverse
+        ui.reverse = cfg.mm.reverse
     }
 
     if status.template.is_empty() {

@@ -60,7 +60,7 @@ scroll_wrap = true
 frame = { type = "Rounded", fg = "DarkGray", padding = 1 }
 
 [query]
-frame = { sides = "BOTTOM" }
+frame = { sides = "BOTTOM", ui_reverse = true }
 # word movement stops at these characters in addition to whitespace
 word_boundaries = ['.', '/']
 reset_cursor_on_query_change = true
@@ -78,7 +78,7 @@ max_height = 16
 
 [prompt_locked.query]
 # Frame while the prompt is locked.
-frame = { sides = "BOTTOM", fg = "red" }
+frame = { sides = "BOTTOM", fg = "red", ui_reverse = true }
 
 [prompt]
 # recenter the cursor at the middle of the bar when it reaches the left scroll edge
