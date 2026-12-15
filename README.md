@@ -84,7 +84,7 @@ docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "${PWD}:/work" ghcr.io/squirreljetpack/fist:latest /work
 ```
 
-Or try it in your browser with [GitHub Codespaces](https://github.com/codespaces/new?hide_repo_select=true&ref=codespaces&repo=1125682843)[^codespaces].
+Or try it from your shell in a GitHub Codespace[^codespaces].
 
 [^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`. If without docker on macos, `brew install container && container system start && container run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest`. On Windows, use Docker Desktop and drop `--user`.
 
