@@ -2,7 +2,7 @@ name: Codespaces image
 
 on:
   push:
-    branches: [main]
+    branches: [main, codespaces]
   workflow_dispatch:
 
 permissions:
