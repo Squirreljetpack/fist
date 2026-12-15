@@ -33,8 +33,9 @@ use crate::{
         register::{MMExt, emit_print, paste_handler, query_handler, sync_handler},
         reload::{fs_post_reload_new, sync_mode},
         state::{
-            AcceptAsPrint, DB_FILTER, GLOBAL, HideMetadata, LockPromptSetting, STACK, STORE,
-            SmartGitVisibility, TASKS, TOAST, context::ActionContext, sort, ui::global_ui_init,
+            AcceptAsPrint, DB_FILTER, GLOBAL, HasExplicitOpener, HideMetadata, LockPromptSetting,
+            STACK, STORE, SmartGitVisibility, TASKS, TOAST, context::ActionContext, sort,
+            ui::global_ui_init,
         },
         view::FsView,
     },
@@ -366,6 +367,9 @@ pub async fn start(
     }
     if STACK::with_current(FsView::on_default_sort) {
         STORE::set(HideMetadata);
+    }
+    if output.opener_parts().0.is_some() {
+        STORE::set(HasExplicitOpener);
     }
     sort::set_global_sort_from_view(false);
     clipboard::init(osc52, copy_trailing_newline);

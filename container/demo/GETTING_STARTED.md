@@ -8,7 +8,7 @@ Start typing and the list filters as you go.
 - `Tab` selects an item, so later actions apply to everything you've selected.
 
 > [!NOTE]
-> `Enter` opens an item with the system default app. The container has no desktop, so use `Right` here.
+> `Enter` opens an item with the system default app. The container has no desktop, so automatically remaps to `Shift-Right` here.
 
 ## Things to try
 

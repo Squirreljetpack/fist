@@ -89,6 +89,12 @@ pub struct SmartGitVisibility;
 #[derive(Debug)]
 pub struct AcceptAsPrint;
 
+/// Marker set in [`STORE`] when the TUI was started with an explicit `--opener`
+/// program, so open-flavor accept launches that program rather than the
+/// platform system opener.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HasExplicitOpener;
+
 /// Set by the queue-exit confirmation just before it re-dispatches the
 /// intercepted accept; session-ending accept paths take it to skip the
 /// in-flight-queue check that staged the confirmation.

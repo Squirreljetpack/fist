@@ -12,21 +12,17 @@
 
 use std::time::{Duration, Instant};
 
-use cba::{bait::ResultExt, unwrap};
 use crossterm::event::MouseButton;
 use matchmaker::render::{Click, ClickTarget};
 
-use crate::run::state::GLOBAL::db;
 use crate::{
-    abspath::AbsPath,
     aliases::MMState,
     run::{
-        action::{FsAction, launch_program_in_place},
+        action::{FsAction, launch_program_in_place, system_open},
         query_prompt,
         reload::enter_dir_view,
-        state::{GLOBAL, STACK, STORE, TASKS, TOAST},
+        state::{GLOBAL, STACK, STORE, TOAST},
     },
-    spawn::{Opener, open_wrapped},
     ui::OverlayId,
 };
 
@@ -59,8 +55,7 @@ pub fn click_handler(state: &mut MMState<'_>) {
                     if jump_to_row(state, *row) {
                         toggle_selection(state);
                     }
-                } else if STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs
-                {
+                } else if STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs {
                     launch_program_in_place(state);
                 } else {
                     GLOBAL::send_action(FsAction::Advance);
@@ -80,10 +75,12 @@ pub fn click_handler(state: &mut MMState<'_>) {
         (MouseButton::Right, ClickTarget::Results { row }) => {
             if double {
                 leave_prompt(state);
-                if jump_to_row(state, *row)
-                    && let Some(path) = state.current_raw().map(|item| item.path.clone())
-                {
-                    system_open(path);
+                if jump_to_row(state, *row) {
+                    if !crate::lessfilter::has_desktop_session() {
+                        GLOBAL::send_action(FsAction::Advance);
+                    } else if let Some(path) = state.current_raw().map(|item| item.path.clone()) {
+                        system_open(path);
+                    }
                 }
                 if menu_open {
                     GLOBAL::send_action(FsAction::ShowMenu);
@@ -100,10 +97,11 @@ pub fn click_handler(state: &mut MMState<'_>) {
             if double {
                 let in_prompt = query_prompt::in_prompt();
                 leave_prompt(state);
-                if in_prompt {
-                    if let Some(cwd) = STACK::cwd() {
-                        system_open(cwd);
-                    }
+                if in_prompt
+                    && crate::lessfilter::has_desktop_session()
+                    && let Some(cwd) = STACK::cwd()
+                {
+                    system_open(cwd);
                 }
                 if menu_open {
                     GLOBAL::send_action(FsAction::ShowMenu);
@@ -172,17 +170,6 @@ fn prompt_to_nav(state: &mut MMState<'_>) {
     } else if let Some(cwd) = STACK::cwd() {
         enter_dir_view(state, cwd);
     }
-}
-
-/// Open `path` with the detached system opener.
-fn system_open(path: AbsPath) {
-    let path = path.inner().into();
-    TASKS::spawn("open", async move {
-        let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
-        open_wrapped(Some(conn), Opener::system_detached(), &[path])
-            .await
-            ._elog();
-    });
 }
 
 /// Toggle the selection of the row under the cursor. The overlay dispatch

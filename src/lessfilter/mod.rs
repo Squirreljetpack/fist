@@ -12,7 +12,7 @@ pub mod thumbnail;
 #[cfg(target_os = "linux")]
 mod xdg_icon;
 pub use config::*;
-pub use helpers::{application_has_icon, editor_cmd};
+pub use helpers::{application_has_icon, editor_cmd, has_desktop_session};
 pub mod env;
 pub mod mime_helpers;
 
@@ -35,7 +35,7 @@ use crate::db::{DbTable, Pool};
 use crate::errors::{CliError, DbError};
 use crate::lessfilter::env::line_column;
 use crate::lessfilter::helpers::{
-    extract, fs_paged, has_desktop_session, print_image_metadata, show_header, show_simple_metadata,
+    extract, fs_paged, print_image_metadata, show_header, show_simple_metadata,
 };
 use crate::pager;
 use crate::spawn::{Opener, init_spawn_with, open_wrapped};

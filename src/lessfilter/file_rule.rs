@@ -179,13 +179,7 @@ impl Session {
         match self {
             Session::Wayland => env_nonempty("WAYLAND_DISPLAY"),
             Session::X11 => !env_nonempty("WAYLAND_DISPLAY") && env_nonempty("DISPLAY"),
-            // macOS and Windows desktops are always reachable; XWayland alone
-            // does not make a Wayland session an X11 one.
-            Session::Any => {
-                cfg!(any(target_os = "macos", target_os = "windows"))
-                    || Self::Wayland.active()
-                    || Self::X11.active()
-            }
+            Session::Any => crate::lessfilter::has_desktop_session(),
         }
     }
 }

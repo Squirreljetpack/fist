@@ -49,9 +49,9 @@ use crate::{
         reload::{enter_dir_view, enter_programs_view, fs_reload},
         state::{
             AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL,
-            MenuActionContext, MenuPrompt, MenuPromptTarget, PromptKind, PromptLocked,
-            QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle, context::ActionContext,
-            lessfilter_cfg, menu_actions, sort,
+            HasExplicitOpener, MenuActionContext, MenuPrompt, MenuPromptTarget, PromptKind,
+            PromptLocked, QueueExitConfirmed, STACK, STORE, TASKS, TOAST, ToastStyle,
+            context::ActionContext, lessfilter_cfg, menu_actions, sort,
         },
         view::FsView,
     },
@@ -293,6 +293,25 @@ impl FsAction {
 /// accept to print, and the programs view always keeps the open flavor.
 fn accept_print_flavor(is_print: bool) -> bool {
     (GLOBAL::cfg().interface.alt_accept ^ is_print) && !STACK::in_programs()
+}
+
+/// Whether an open-flavor accept in the current view would invoke the platform
+/// system opener without a desktop session, and should remap to `Advance`.
+fn remap_system_open_to_advance() -> bool {
+    !STACK::in_programs()
+        && !STORE::contains::<HasExplicitOpener>()
+        && !crate::lessfilter::has_desktop_session()
+}
+
+/// Open `path` with the detached system opener and record the visit.
+pub(crate) fn system_open(path: AbsPath) {
+    let path = path.inner().into();
+    TASKS::spawn("open", async move {
+        let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
+        open_wrapped(Some(conn), Opener::system_detached(), &[path])
+            .await
+            ._elog();
+    });
 }
 
 /// Launch the highlighted program on the programs view's pending files without exiting the TUI.
@@ -567,15 +586,20 @@ pub fn fsaction_aliaser(
                         // emitted actions are not re-aliased: the mounts row
                         // is resolved here instead of through a second Accept
                         actions
-                    } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
-                        // the Pos jump lands before the overlay opens, so the
-                        // re-dispatched accept picks the same item
-                        acs![Action::Pos((digit - 1) as i32), FsAction::Confirm.into()]
                     } else {
-                        if GLOBAL::cfg().interface.alt_accept && !STACK::in_programs() {
-                            STORE::set(AcceptAsPrint);
+                        let print_flavor = accept_print_flavor(false);
+                        if !print_flavor && remap_system_open_to_advance() {
+                            acs![Action::Pos((digit - 1) as i32), FsAction::Advance.into()]
+                        } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
+                            // the Pos jump lands before the overlay opens, so the
+                            // re-dispatched accept picks the same item
+                            acs![Action::Pos((digit - 1) as i32), FsAction::Confirm.into()]
+                        } else {
+                            if print_flavor {
+                                STORE::set(AcceptAsPrint);
+                            }
+                            acs![Action::Pos((digit - 1) as i32), Action::Accept]
                         }
-                        acs![Action::Pos((digit - 1) as i32), Action::Accept]
                     }
                 } else {
                     acs![Action::Pos((digit - 1) as i32),]
@@ -652,20 +676,19 @@ pub fn fsaction_aliaser(
                     } else {
                         let print_flavor = accept_print_flavor(is_print);
 
-                        // the emitted accepts end the session: confirm in-flight
-                        // queue operations first
-                        if in_prompt() {
-                            if state.picker_ui.results.cursor_disabled() {
-                                acs![FsAction::AcceptPrompt(print_flavor)]
-                            } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
-                                acs![FsAction::Confirm]
+                        if in_prompt() && state.picker_ui.results.cursor_disabled() {
+                            acs![FsAction::AcceptPrompt(print_flavor)]
+                        } else if !print_flavor && remap_system_open_to_advance() {
+                            acs![FsAction::Advance]
+                        } else if confirm_queue_exit(move || {
+                            GLOBAL::send_action(if is_print {
+                                Action::Print(String::new())
                             } else {
-                                if print_flavor {
-                                    STORE::set(AcceptAsPrint);
-                                }
-                                acs![Action::Accept]
-                            }
-                        } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
+                                Action::Accept
+                            })
+                        }) {
+                            // the emitted accepts end the session: confirm in-flight
+                            // queue operations first
                             acs![FsAction::Confirm]
                         } else {
                             if print_flavor {
@@ -1983,6 +2006,9 @@ pub fn fsaction_handler(
 
         FsAction::AcceptPrompt(is_print) => {
             if let Some(p) = STACK::nav_cwd() {
+                if !is_print && !crate::lessfilter::has_desktop_session() {
+                    return;
+                }
                 // the print flavor always exits; the open flavor only when no
                 // selection keeps the session alive
                 if (is_print || state.selections().is_empty())
@@ -2002,13 +2028,7 @@ pub fn fsaction_handler(
                     state.should_quit = true;
                 } else {
                     // accepting on nav view prompt opens the displayed directory
-                    let path = p.inner().into();
-                    TASKS::spawn("open", async move {
-                        let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
-                        open_wrapped(Some(conn), Opener::system_detached(), &[path])
-                            .await
-                            ._elog();
-                    });
+                    system_open(p);
 
                     // this one is conditional unlike the rest
                     if state.selections().is_empty() {

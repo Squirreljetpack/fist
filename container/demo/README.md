@@ -25,8 +25,8 @@ Select `GETTING_STARTED.md` and press `ctrl-p` to read it in the pager. It walks
 
 - **No desktop session.** `Enter` opens files with the system default app, which doesn't exist here. Use `Right` to step into a file, or `alt-n` to edit it.
 - **Few menu actions.** Only `chmod +x`, `swap`, `diff`, and `compare` are installed. The rest are available in [`assets/actions/`](https://github.com/Squirreljetpack/fist/tree/main/assets/actions).
-- **No mounts.** Obviously no volume or remote mounts were included in the container system. The Mounts (Show Mounts) view still shows extractions if present.
-- **No video thumbnails.** They're left out to keep the image small, so `media/clip.mp4` shows metadata instead. Pull the `:full` tag, or build with `--build-arg WITH_FFMPEG=1`, to enable them.
+- **No mounts.** Obviously no volume or remote mounts were included in the container system. The Mounts (`Menu -> views -> M`) view still shows extractions if present.
+- **No video thumbnails.** They're left out to keep the image small, so `media/clip.mp4` shows metadata instead. Pull the `:full` tag to enable them.
 
 ## Learn more
 
