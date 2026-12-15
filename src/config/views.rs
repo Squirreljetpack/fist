@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use cba::vec_;
 
-use crate::run::FsView;
+use crate::run::{FsView, policy::UiTier};
 use fist_types::{When, filters::*};
 use matchmaker::config::{ShowCondition, StyleSetting};
 use ratatui::style::Color;
@@ -434,6 +434,10 @@ pub struct ProgramsViewSettings {
     pub programs_scan_directories: Vec<PathBuf>,
     /// Only list programs whose icon file can be resolved. Defaults to true on macOS.
     pub require_icon: bool,
+    /// Capability tier applied on entry to the programs view.
+    pub ui_tier: UiTier,
+    /// Allow multi-select in the programs view.
+    pub multi: bool,
 }
 
 impl Default for ProgramsViewSettings {
@@ -446,6 +450,8 @@ impl Default for ProgramsViewSettings {
             preview_layout_index: 0,
             programs_scan_directories: Vec::new(),
             require_icon: cfg!(target_os = "macos"),
+            ui_tier: UiTier::Restricted,
+            multi: false,
         }
     }
 }
@@ -470,6 +476,8 @@ pub struct MountViewSettings {
     /// Whether a pass also lists unmounted filesystems the system reports as
     /// mountable rows (udisks2 on Linux, `diskutil` on macOS).
     pub show_unmounted_volumes: bool,
+    /// Allow multi-select in the mounts view.
+    pub multi: bool,
 }
 
 impl Default for MountViewSettings {
@@ -482,6 +490,7 @@ impl Default for MountViewSettings {
             preview_layout_index: 0,
             poll_ms: std::time::Duration::from_millis(2000),
             show_unmounted_volumes: false,
+            multi: false,
         }
     }
 }

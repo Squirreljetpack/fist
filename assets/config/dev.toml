@@ -41,6 +41,10 @@ show_preview = true
 # Only show programs that have icons. Defaults to true on macOS.
 # require_icon = true
 
+# Capability tier applied when entering the programs view
+# (restricted | basic | standard | locked | full)
+# ui_tier = "restricted"
+
 [views.files]
 default_sort = "atime"
 prompt = "◷ > "
@@ -108,17 +112,19 @@ refind = "Search"
 
 ### MISC ###
 
-[interface]
-# Remap Trash, Delete, Back, and Advance in the programs view like --simple-ui does.
-# allow_nav_in_programs = true
+[mouse]
+# Window for a second click on the same spot to count as a double click.
+double_click_ms = 300
+# Left-clicking the query bar locks the prompt onto the cwd.
+# focus_cwd_on_click = false
+# Right-clicking opens context menus (results/query -> Menu, preview -> PreviewMenu).
+# right_click = false
 
+[interface]
 # hide the preview when in the query bar
 # hide_preview_when_cursor_disabled = true
 
 remove_db_record_action = "Trash" # Trash | Delete | None
-
-# Window for a second click on the same spot to count as a double click.
-double_click_interval_ms = 300
 
 # prompt prefix when in the query bar: https://squirreljetpack.github.io/fist-docs/16-output-templates#the-format-template
 # cwd_prompt = '{2~2} '

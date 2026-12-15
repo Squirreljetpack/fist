@@ -41,7 +41,6 @@ use crate::{
     lessfilter::{self, LessfilterConfig},
     run::{
         FsView,
-        binds::retain_simple_ui,
         mm_config::{MMConfig, get_mm_binds, get_mm_cfg},
         start,
         state::{InitialNoRelative, InitialPreserveWhitespaceInSearch, STORE},
@@ -62,17 +61,12 @@ use fist_types::{
     filters::PartialVisibility,
 };
 
-/// The matchmaker config for this run, with `--simple-ui` restricting the
-/// binds to the low-risk set.
+/// The matchmaker config for this run.
 fn resolve_mm_cfg(
     cli: &CliOpts,
     cfg: &Config,
 ) -> MMConfig {
-    let mut mm_cfg = get_mm_cfg(&cli.mm_config, cfg);
-    if cli.simple_ui {
-        retain_simple_ui(&mut mm_cfg.binds);
-    }
-    mm_cfg
+    get_mm_cfg(&cli.mm_config, cfg)
 }
 
 pub async fn handle_subcommand(
@@ -110,7 +104,7 @@ async fn handle_open(
 
     // fs :o without files opens the programs view
     if cmd.files.is_empty() {
-        cfg.global.interface.no_multi_print = true;
+        cfg.global.interface.no_multi_print = !cfg.global.views.programs.multi;
         // the files ride on the programs view; the program picked there opens them
         let view =
             FsView::new_programs(cmd.files.into_iter().map(AbsPath::new_unchecked).collect());

@@ -45,6 +45,7 @@ use crate::{
         empty_overlay::EmptyOverlay,
         menu_overlay::MenuOverlay,
         options_overlay::OptionsOverlay,
+        preview_menu_overlay::PreviewMenuOverlay,
         queue_overlay::{ProgramsOverlay, QueueOverlay},
         switch_view_overlay::SwitchViewOverlay,
     },
@@ -228,8 +229,10 @@ pub async fn start(
     let CliOpts {
         lock_prompt,
         output,
+        ui_tier,
         ..
     } = cli;
+    crate::run::state::policy::set_base_tier(ui_tier);
 
     // init configs
     let MMConfig {
@@ -283,6 +286,7 @@ pub async fn start(
     // init previewer
     let formatter: AttachmentFormatter<PathItem, RenderCtx> = Either::Right(preview_formatter);
     let binds_ptr = event_loop.get_binds_ptr();
+    let preview_menu_binds = binds_ptr.clone();
     let previewer = make_previewer(
         &mut mm,
         previewer,
@@ -310,6 +314,8 @@ pub async fn start(
     );
     let switch_view_overlay =
         SwitchViewOverlay::new(menu.frame.as_ref().unwrap().clone(), overlay.outer_dim);
+    let preview_menu_overlay =
+        PreviewMenuOverlay::new(preview_menu_binds, menu.frame.as_ref().unwrap().clone());
     let builder = PickOptions::new()
         .previewer(previewer)
         .event_loop(event_loop)
@@ -344,7 +350,8 @@ pub async fn start(
     let mut builder = builder
         .overlay(MenuOverlay::new(menu, prompt, None))
         .overlay(empty_overlay)
-        .overlay(switch_view_overlay);
+        .overlay(switch_view_overlay)
+        .overlay(preview_menu_overlay);
 
     let render_tx = builder.render_tx();
 

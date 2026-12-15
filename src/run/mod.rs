@@ -14,6 +14,7 @@ pub use start::*;
 pub mod action;
 pub use action::FsAction;
 pub(crate) mod mounts;
+pub mod policy;
 mod populate;
 mod populate_rg;
 pub mod selection;

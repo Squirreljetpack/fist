@@ -1,6 +1,6 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_fs_global_optspecs
-    string join \n q v config= mm-config= dump-config style= fullscreen= lock-prompt= alt-accept simple-ui output-sep= format= opener= sort= h H i I u U F f cd t/types= transform= list help V/version
+    string join \n q v config= mm-config= dump-config style= fullscreen= lock-prompt= alt-accept ui-tier= output-sep= format= opener= sort= h H i I u U F f cd t/types= transform= list help V/version
 end
 
 function __fish_fs_needs_command
@@ -37,6 +37,11 @@ false\t''"
 complete -c fs -n "__fish_fs_needs_command" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_needs_command" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_needs_command" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_needs_command" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_needs_command" -l opener -d 'Program used to open files on accept' -r
@@ -51,7 +56,6 @@ complete -c fs -n "__fish_fs_needs_command" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_needs_command" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_needs_command" -l dump-config -d 'If piped, prints the current configuration. Otherwise, writes default settings to disk, skipping existing files'
 complete -c fs -n "__fish_fs_needs_command" -l alt-accept
-complete -c fs -n "__fish_fs_needs_command" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_needs_command" -s h -d 'Show hidden files and folders'
 complete -c fs -n "__fish_fs_needs_command" -s H -d 'Hide hidden files and folders'
 complete -c fs -n "__fish_fs_needs_command" -s i -d 'Show ignored files'
@@ -89,6 +93,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :open" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :open" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :open" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :open" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :open" -l opener -d 'Program used to open files on accept' -r
@@ -97,7 +106,6 @@ complete -c fs -n "__fish_fs_using_subcommand :open" -l help -d 'initial query'
 complete -c fs -n "__fish_fs_using_subcommand :open" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :open" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :open" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :open" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :o" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :o" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :o" -l style -r -f -a "icons\t''
@@ -111,6 +119,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :o" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :o" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :o" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :o" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :o" -l opener -d 'Program used to open files on accept' -r
@@ -119,7 +132,6 @@ complete -c fs -n "__fish_fs_using_subcommand :o" -l help -d 'initial query'
 complete -c fs -n "__fish_fs_using_subcommand :o" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :o" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :o" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :o" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :file" -l sort -d 'history sort order' -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -141,6 +153,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :file" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :file" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :file" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :file" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :file" -l opener -d 'Program used to open files on accept' -r
@@ -149,7 +166,6 @@ complete -c fs -n "__fish_fs_using_subcommand :file" -l help
 complete -c fs -n "__fish_fs_using_subcommand :file" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :file" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :file" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :file" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l sort -d 'history sort order' -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -171,6 +187,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :dir" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l opener -d 'Program used to open files on accept' -r
@@ -179,7 +200,6 @@ complete -c fs -n "__fish_fs_using_subcommand :dir" -l help
 complete -c fs -n "__fish_fs_using_subcommand :dir" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :dir" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :dir" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l sort -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -200,6 +220,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :fd" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l opener -d 'Program used to open files on accept' -r
@@ -217,7 +242,6 @@ complete -c fs -n "__fish_fs_using_subcommand :fd" -l help
 complete -c fs -n "__fish_fs_using_subcommand :fd" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :fd" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :fd" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand ::" -l sort -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -238,6 +262,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand ::" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand ::" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand ::" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand ::" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand ::" -l opener -d 'Program used to open files on accept' -r
@@ -255,7 +284,6 @@ complete -c fs -n "__fish_fs_using_subcommand ::" -l help
 complete -c fs -n "__fish_fs_using_subcommand ::" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand ::" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand ::" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand ::" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l sort -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -277,6 +305,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :custom" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l opener -d 'Program used to open files on accept' -r
@@ -294,7 +327,6 @@ complete -c fs -n "__fish_fs_using_subcommand :custom" -l help
 complete -c fs -n "__fish_fs_using_subcommand :custom" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :custom" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :custom" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :c" -l sort -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -316,6 +348,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :c" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :c" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :c" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :c" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :c" -l opener -d 'Program used to open files on accept' -r
@@ -333,7 +370,6 @@ complete -c fs -n "__fish_fs_using_subcommand :c" -l help
 complete -c fs -n "__fish_fs_using_subcommand :c" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :c" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :c" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :c" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l sort -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -359,6 +395,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :rg" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l opener -d 'Program used to open files on accept' -r
@@ -385,7 +426,6 @@ complete -c fs -n "__fish_fs_using_subcommand :rg" -l help
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :rg" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :" -l sort -r -f -a "name\t''
 mtime\t''
 atime\t''
@@ -411,6 +451,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :" -l opener -d 'Program used to open files on accept' -r
@@ -437,7 +482,6 @@ complete -c fs -n "__fish_fs_using_subcommand :" -l help
 complete -c fs -n "__fish_fs_using_subcommand :" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l style -r -f -a "icons\t''
@@ -451,6 +495,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l opener -d 'Program used to open files on accept' -r
@@ -458,7 +507,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcomm
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -a "colors"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -a "liza" -d 'List directory (eza wrapper)'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -a "shell" -d 'Dump the initialization code for your shell'
@@ -485,13 +533,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from colors" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l style -r -f -a "icons\t''
@@ -505,13 +557,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l style -r -f -a "icons\t''
@@ -525,13 +581,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l style -r -f -a "icons\t''
@@ -545,13 +605,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l style -r -f -a "icons\t''
@@ -565,13 +629,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l style -r -f -a "icons\t''
@@ -585,13 +653,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l style -r -f -a "icons\t''
@@ -605,13 +677,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l style -r -f -a "icons\t''
@@ -625,13 +701,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l style -r -f -a "icons\t''
@@ -645,13 +725,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l style -r -f -a "icons\t''
@@ -665,13 +749,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l style -r -f -a "icons\t''
@@ -685,13 +773,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l style -r -f -a "icons\t''
@@ -705,13 +797,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l to -d 'Destination directory for actions that write somewhere' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l mm-config -d 'matchmaker config path' -r -F
@@ -726,13 +822,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l style -r -f -a "icons\t''
@@ -746,6 +846,11 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l opener -d 'Program used to open files on accept' -r
@@ -753,7 +858,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -a "colors"
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -a "liza" -d 'List directory (eza wrapper)'
 complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from colors liza shell lessfilter bump trash showbinds types diskspace info mount check action" -a "shell" -d 'Dump the initialization code for your shell'
@@ -780,13 +884,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from colors" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l style -r -f -a "icons\t''
@@ -800,13 +908,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l style -r -f -a "icons\t''
@@ -820,13 +932,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l style -r -f -a "icons\t''
@@ -840,13 +956,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l style -r -f -a "icons\t''
@@ -860,13 +980,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l style -r -f -a "icons\t''
@@ -880,13 +1004,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l style -r -f -a "icons\t''
@@ -900,13 +1028,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l style -r -f -a "icons\t''
@@ -920,13 +1052,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l style -r -f -a "icons\t''
@@ -940,13 +1076,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l style -r -f -a "icons\t''
@@ -960,13 +1100,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l style -r -f -a "icons\t''
@@ -980,13 +1124,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l style -r -f -a "icons\t''
@@ -1000,13 +1148,17 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l simple-ui -d 'Start the interface with a minimal keymap'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l to -d 'Destination directory for actions that write somewhere' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l mm-config -d 'matchmaker config path' -r -F
@@ -1021,10 +1173,14 @@ false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l opener -d 'Program used to open files on accept' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l alt-accept
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l simple-ui -d 'Start the interface with a minimal keymap'

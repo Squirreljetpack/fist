@@ -4,7 +4,8 @@ use crate::{
         FsView,
         action::FsAction,
         item::PathItem,
-        state::{GLOBAL, STACK, sort},
+        policy::UiTier,
+        state::{GLOBAL, STACK, policy, sort},
     },
     utils::{serde::frame_result, text::bold_indices},
 };
@@ -66,20 +67,21 @@ pub struct OptionsConfig {
     pub filter: OptionsViewConfig,
     pub sort: OptionsViewConfig,
     pub view: OptionsViewConfig,
+    pub mode: OptionsViewConfig,
 }
 
 impl OptionsConfig {
-    pub fn into_tuple(self) -> (OptionsBaseConfig, [OptionsViewConfig; 3]) {
-        (self.base, [self.filter, self.sort, self.view])
+    pub fn into_tuple(self) -> (OptionsBaseConfig, [OptionsViewConfig; 4]) {
+        (self.base, [self.filter, self.sort, self.view, self.mode])
     }
 }
 
 #[derive(Default)]
 pub struct OptionsOverlay {
     cursor: [usize; 2], // [view_index, item_index]
-    view_lens: [usize; 3],
+    view_lens: [usize; 4],
     config: OptionsBaseConfig,
-    pub configs: [OptionsViewConfig; 3],
+    pub configs: [OptionsViewConfig; 4],
     area: Rect, // inner area
 }
 
@@ -347,11 +349,64 @@ impl OptionsOverlay {
                     (regex, Some(!*fixed_strings)),
                 ]
             }
-            // FsView::Fd { .. } => {
-
-            // }
             _ => vec![],
         })
+    }
+
+    fn mode_label() -> Option<&'static str> {
+        let non_full = policy::entered_non_full();
+        STACK::with_current(|p| match p {
+            FsView::Mounts { allow_exec, .. } => {
+                if *allow_exec {
+                    Some("exec")
+                } else if non_full {
+                    Some(policy::active_tier().as_str())
+                } else {
+                    Some("simple")
+                }
+            }
+            _ if non_full => Some(policy::active_tier().as_str()),
+            _ => None,
+        })
+    }
+
+    fn get_mode_items(&self) -> Vec<(Vec<Span<'static>>, Option<bool>)> {
+        let Some(label) = Self::mode_label() else {
+            return vec![];
+        };
+        let mut spans = bold_indices("keys: ", [0], self.item_style());
+        spans.push(Span::raw(label));
+        vec![(spans, None)]
+    }
+
+    fn cycle_mode(&self) {
+        let non_full = policy::entered_non_full();
+        STACK::with_current_mut(|p| match p {
+            FsView::Mounts { allow_exec, .. } if !non_full => {
+                *allow_exec = !*allow_exec;
+            }
+            FsView::Mounts { allow_exec, .. } => {
+                if *allow_exec {
+                    *allow_exec = false;
+                    policy::set_active_tier(UI_TIERS[0]);
+                } else {
+                    let active = policy::active_tier();
+                    let idx = UI_TIERS.iter().position(|&t| t == active).unwrap_or(0);
+                    if idx + 1 == UI_TIERS.len() {
+                        *allow_exec = true;
+                    } else {
+                        policy::set_active_tier(UI_TIERS[idx + 1]);
+                    }
+                }
+            }
+            _ if non_full => {
+                let active = policy::active_tier();
+                let idx = UI_TIERS.iter().position(|&t| t == active).unwrap_or(0);
+                policy::set_active_tier(UI_TIERS[(idx + 1) % UI_TIERS.len()]);
+            }
+            _ => {}
+        });
+        crate::run::reload::sync_mode();
     }
 
     fn on_inactive_y(&self) -> bool {
@@ -427,6 +482,7 @@ impl OptionsOverlay {
             self.get_visibility_items(),
             self.get_sort_items(),
             self.get_view_items(),
+            self.get_mode_items(),
         ]
         .iter()
         .enumerate()
@@ -539,7 +595,6 @@ impl OptionsOverlay {
             }
 
             2 => {
-                reload = true;
                 STACK::with_current_mut(|p| match p {
                     FsView::Search {
                         context,
@@ -547,25 +602,30 @@ impl OptionsOverlay {
                         one_line,
                         fixed_strings,
                         ..
-                    } => match y {
-                        1 => {
-                            context[0] += 1;
-                            context[1] += 1;
+                    } => {
+                        reload = true;
+                        match y {
+                            1 => {
+                                context[0] += 1;
+                                context[1] += 1;
+                            }
+                            2 => {
+                                reload = *context != [0, 0];
+                                context[0].ssub(1);
+                                context[1].ssub(1);
+                            }
+                            4 => case.cycle(),
+                            5 => *one_line = !(*one_line),
+                            6 => *fixed_strings = !(*fixed_strings),
+                            _ => {}
                         }
-                        2 => {
-                            reload = *context != [0, 0];
-                            context[0].ssub(1);
-                            context[1].ssub(1);
-                        }
-                        4 => case.cycle(),
-                        5 => *one_line = !(*one_line),
-                        6 => *fixed_strings = !(*fixed_strings),
-                        _ => {}
-                    },
+                    }
 
                     _ => {}
                 });
             }
+
+            3 if y == 0 => self.cycle_mode(),
 
             _ => {}
         }
@@ -577,6 +637,14 @@ impl OptionsOverlay {
         }
     }
 }
+
+const UI_TIERS: [UiTier; 5] = [
+    UiTier::Restricted,
+    UiTier::Basic,
+    UiTier::Standard,
+    UiTier::Locked,
+    UiTier::Full,
+];
 
 impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
     fn handle_input(
@@ -590,13 +658,14 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
         match c {
             'q' => return OverlayEffect::Disable,
 
+            'k' if self.view_lens[3] > 0 => self.cycle_mode(),
+
             // context keys. The rg view shows the context view alongside
             // the sort and visibility views, and 'c' (a sort key on db
             // views) and 'd'/'D' (dirs/files visibility keys) collide
             // with those views' keys, so they must be dispatched first.
             'b' | 'B' | 'd' | 'D' | 'c' | 'C' | 'e' | '1' | 'r' if self.view_lens[2] > 0 => {
                 reload = true;
-
                 STACK::with_current_mut(|p| match p {
                     FsView::Search {
                         context,
@@ -625,7 +694,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
 
                         _ => reload = false,
                     },
-                    _ => {}
+                    _ => reload = false,
                 });
             }
 
@@ -818,6 +887,8 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
 
         self.view_lens[2] = self.get_view_items().len();
 
+        self.view_lens[3] = self.get_mode_items().len();
+
         self.cursor = [
             self.view_lens
                 .iter()
@@ -902,7 +973,7 @@ mod tests {
     #[test]
     fn test_options_overlay_cursor_clamping() {
         let mut overlay = OptionsOverlay {
-            view_lens: [4, 3, 0],
+            view_lens: [4, 3, 0, 0],
             cursor: [0, 0],
             ..Default::default()
         };
@@ -939,7 +1010,7 @@ mod tests {
             ]
         );
 
-        overlay.view_lens = [0, orders.len(), 0];
+        overlay.view_lens = [0, orders.len(), 0, 0];
         // Position on 'atime' row (index 1)
         overlay.cursor = [1, 1];
 
@@ -973,7 +1044,7 @@ mod tests {
             ]
         );
 
-        overlay.view_lens = [0, orders.len(), 0];
+        overlay.view_lens = [0, orders.len(), 0, 0];
         // Position on 'mtime' row (index 1)
         overlay.cursor = [1, 1];
 
@@ -1003,7 +1074,7 @@ mod tests {
 
         let mut overlay = OptionsOverlay::default();
         let orders = overlay.sort_orders();
-        overlay.view_lens = [0, orders.len(), 0];
+        overlay.view_lens = [0, orders.len(), 0, 0];
         // Position on 'mtime' row (index 1)
         overlay.cursor = [1, 1];
 

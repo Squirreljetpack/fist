@@ -108,61 +108,6 @@ pub(crate) fn in_mounts_view() -> bool {
     STACK::with_current(|p| matches!(p, FsView::Mounts { .. }))
 }
 
-/// The actions the mounts view opts in to. Anything else is dropped there:
-/// file mutations have no meaning on a mount row, and their handlers would
-/// act on the row's destination directory (or on an empty path) instead.
-pub(crate) fn is_mounts_view_action(fa: &FsAction) -> bool {
-    matches!(
-        fa,
-        // the view's own operations
-        FsAction::Confirm
-            | FsAction::Advance
-            | FsAction::Back
-            | FsAction::Remount
-            | FsAction::ReloadMounts
-            | FsAction::Unmount(_)
-            | FsAction::Delete(_)
-            | FsAction::Trash(_)
-            | FsAction::Mounts
-            | FsAction::Help
-            | FsAction::CopyPath
-            | FsAction::LockPrompt(_)
-            | FsAction::JumpOrAccept(_)
-        // safe view and UI switches
-            | FsAction::Undo
-            | FsAction::Redo
-            | FsAction::ShowQueue
-            | FsAction::ShowViews
-            | FsAction::History
-            | FsAction::OpenStash(_)
-            | FsAction::Programs
-            | FsAction::Lessfilter { .. }
-            | FsAction::ShowPreview
-    )
-}
-
-/// Bindmap whitelist applied while the mounts view is active: delegates custom
-/// actions to [`is_mounts_view_action`] and drops shell/command execution
-/// builtins (while keeping empty `Reload`/`Print` which the view handles).
-pub(crate) fn mounts_view_action_filter(
-    a: &matchmaker::action::Action<FsAction>
-) -> Option<Actions<FsAction>> {
-    use matchmaker::action::Action;
-    let keep = match a {
-        Action::Custom(fa) => is_mounts_view_action(fa),
-        Action::Execute(_)
-        | Action::ExecuteAsync(_)
-        | Action::ExecuteThen(_)
-        | Action::ExecuteSilent(_)
-        | Action::Become(_)
-        | Action::BecomeSilent(_)
-        | Action::Store(_) => false,
-        Action::Reload(s) | Action::Print(s) => s.is_empty(),
-        _ => true,
-    };
-    if keep { None } else { Some(acs![]) }
-}
-
 /// The accept behavior of the mounts view, when it is current: `None` accepts a
 /// settled row through the normal path, which leaves `fs` for its destination.
 /// A row whose mount is not up is retried in place, and a row with nothing to

@@ -9,6 +9,7 @@ use crate::{
         paths::{BINARY_SHORT, config_path, mm_cfg_path},
     },
     db::DbTable,
+    run::policy::UiTier,
 };
 use fist_types::filters::SortOrder;
 use fist_types::{When, filetypes::FileTypeArg, filters::PartialVisibility};
@@ -117,9 +118,9 @@ pub struct CliOpts {
     #[arg(long, global = true)]
     pub alt_accept: bool,
 
-    /// Start the interface with a minimal keymap.
-    #[arg(long = "simple-ui", global = true)]
-    pub simple_ui: bool,
+    /// Capability tier restricting the available actions.
+    #[arg(long = "ui-tier", global = true, default_value_t = UiTier::Full)]
+    pub ui_tier: UiTier,
 
     #[command(flatten)]
     pub output: OutputOpts,

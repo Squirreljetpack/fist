@@ -128,6 +128,9 @@ impl std::ops::DerefMut for Config {
 pub struct GlobalConfig {
     pub interface: InterfaceConfig,
 
+    /// Mouse click and double-click behavior.
+    pub mouse: MouseConfig,
+
     /// Configure various view related settings.
     pub views: ViewsConfig,
 
@@ -195,6 +198,21 @@ pub enum RemoveDbRecordAction {
     Delete,
 }
 
+/// Mouse click and double-click settings.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MouseConfig {
+    /// Milliseconds within which a second click on the same target counts as a
+    /// double click. Set to 0 to disable double clicks.
+    pub double_click_ms: u64,
+    /// Lock the prompt onto the view's cwd when the query bar is clicked:
+    /// the results cursor is disabled and actions apply to the cwd.
+    pub focus_cwd_on_click: bool,
+    /// Whether right clicks open context menus (results/query -> action menu,
+    /// preview -> preview menu) and double right clicks system-open.
+    pub right_click: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 /// Settings related to the behavior of the main interface.
@@ -203,10 +221,6 @@ pub struct InterfaceConfig {
     // actions
     /// The command template to execute when [FsAction::Advance](`crate::run::FsAction::Advance`) is invoked on a file.
     pub advance_command: String,
-    /// When false, `Trash`, `Delete`, `Back`, and `Advance` are remapped in
-    /// the programs view to `DeleteWord`, `BackwardChar`, and `ForwardChar`, as they
-    /// are under `--simple-ui`. When true, they run their actions there.
-    pub allow_nav_in_programs: bool,
     /// If true, the functions of the Accept and Print actions will be swapped.
     pub alt_accept: bool,
     /// If true, a print emits the current item instead of the selection; a sink
@@ -214,16 +228,6 @@ pub struct InterfaceConfig {
     pub no_multi_print: bool,
     /// When outside the prompt, whether to register paste as characters or an action.
     pub always_paste: bool,
-    /// Lock the prompt onto the view's cwd when the query bar is clicked:
-    /// the results cursor is disabled and actions apply to the cwd.
-    pub focus_cwd_on_click: bool,
-    /// Milliseconds within a which a second click needs to occur to count as a double click.
-    /// Set to 0 to disable double clicks.
-    pub double_click_interval_ms: u64,
-    /// Whether right clicks act on the results: a right click jumps to the
-    /// clicked row and opens the context menu, or toggles the row's selection
-    /// while the menu is open.
-    pub process_right_clicks: bool,
     /// Which action deletes records in database-backed views (stashes and the files/folders/programs history).
     /// When `Trash`, Trash removes the database record while Delete operates on the real path.
     /// When `Delete`, Delete removes the database record while Trash operates on the real path.
@@ -280,11 +284,7 @@ impl Default for InterfaceConfig {
             alt_accept: false,
             no_multi_print: false,
             always_paste: false,
-            focus_cwd_on_click: false,
-            double_click_interval_ms: 0,
-            process_right_clicks: false,
             advance_command: Preset::Edit.to_command_string(When::Auto, false),
-            allow_nav_in_programs: false,
             cwd_prompt: "{=} ".into(),
             toast_on_empty: true,
             jump_or_advance: false,

@@ -186,51 +186,27 @@ pub fn fs_reload(
     sync_mode();
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ActiveViewFilter {
-    None,
-    Mounts,
-    Programs,
-}
-
 /// Replace the matchmaker mode stack with the current view's mode, keeping
-/// the `prompt` tag while the query bar is active, and sync the per-view
-/// action filter when entering or leaving filtered views. Called from
-/// [`fs_reload`] and the prompt transitions; startup calls it once for the
-/// initial view.
+/// the `prompt` tag while the query bar is active, and sync the action filter
+/// for the current view and UI tier. Called from [`fs_reload`] and the prompt
+/// transitions; startup calls it once for the initial view.
 pub fn sync_mode() {
-    thread_local! {
-        static LAST_FILTER: std::cell::Cell<ActiveViewFilter> =
-            const { std::cell::Cell::new(ActiveViewFilter::None) };
-    }
-
-    let (mode, next_filter) = STACK::with_current(|view| {
+    let (mode, effective, view_kind) = STACK::with_current(|view| {
         let mode = if STORE::contains::<PromptLocked>() {
             format!("{},prompt", view.mode())
         } else {
             view.mode().to_string()
         };
-        let next_filter = match view {
-            FsView::Mounts { .. } => ActiveViewFilter::Mounts,
-            FsView::Programs { .. } => ActiveViewFilter::Programs,
-            _ => ActiveViewFilter::None,
-        };
-        (mode, next_filter)
+        let (effective, view_kind) = crate::run::state::policy::sync_view(view);
+        (mode, effective, view_kind)
     });
     // the view stack is thread-local: publish mounts-view visibility so the
     // discovery task wakes on entry and parks on exit
-    crate::mount::discovery::set_view_active(next_filter == ActiveViewFilter::Mounts);
-    if LAST_FILTER.with(|cell| cell.replace(next_filter)) != next_filter {
-        let filter = match next_filter {
-            ActiveViewFilter::None => None,
-            ActiveViewFilter::Mounts => Some(std::sync::Arc::new(
-                crate::run::mounts::mounts_view_action_filter,
-            )
-                as matchmaker::message::ActionFilter<crate::run::FsAction>),
-            ActiveViewFilter::Programs => Some(crate::run::binds::programs_view_action_filter(
-                GLOBAL::cfg().interface.allow_nav_in_programs,
-            )),
-        };
+    crate::mount::discovery::set_view_active(
+        view_kind == crate::run::policy::ViewFilterKind::Mounts,
+    );
+    if crate::run::state::policy::filter_changed(effective, view_kind) {
+        let filter = crate::run::policy::build_action_filter(effective, view_kind);
         GLOBAL::send_bind(BindDirective::SetActionFilter(filter));
     }
     GLOBAL::send_bind(BindDirective::SetMode(mode));

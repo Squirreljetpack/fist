@@ -36,9 +36,10 @@ use crate::{
         launch_program,
         mounts::{
             advance_file_mount, advance_mount_row, handle_mounts_unmount, handle_unmount_path,
-            in_mounts_view, is_mounts_view_action, mounts_accept, pop_mounts_view,
-            reload_mounts_view, remount_selected, toggle_mounts_view,
+            in_mounts_view, mounts_accept, pop_mounts_view, reload_mounts_view, remount_selected,
+            toggle_mounts_view,
         },
+        policy::{ViewFilterKind, is_action_allowed},
         programs_pending_files,
         query_prompt::{enter_prompt, in_prompt, lock_prompt, refresh_prompt},
         queue::{
@@ -129,6 +130,8 @@ pub enum FsAction {
     // ----------------------------------
     /// Show available actions on the current item(s).
     ShowMenu,
+    /// Toggle the preview/lessfilter context menu.
+    ShowPreviewMenu,
     /// Cycle sort order (in database/stash views) or directory/file visibility (in other views).
     CycleFilter,
     /// Set the sort order to the named display label (e.g. `SetSort(count)`).
@@ -342,13 +345,6 @@ pub(crate) fn launch_program_in_place(state: &mut MMState<'_>) {
     TOAST::push(ToastStyle::Normal, "Opened", [display]);
 }
 
-/// Whether filesystem nav actions are remapped in the current view: the
-/// programs view remaps them the way `--simple-ui` does unless
-/// `allow_nav_in_programs` opts out.
-fn nav_gated_in_programs() -> bool {
-    STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs
-}
-
 /// Session-ending actions (accepts and quits) funnel through here: while queue
 /// operations are in flight, stage the quit-anyway confirmation instead and run
 /// `on_yes` (re-dispatching the intercepted action) when the user answers Yes.
@@ -469,29 +465,15 @@ pub fn fsaction_aliaser(
             // Actions which only trigger when not in the prompt:
             // -------------------------------------------------
             FsAction::Back => {
-                if raw_input || nav_gated_in_programs() {
+                if raw_input {
                     acs![Action::BackwardChar]
                 } else {
                     acs![Action::Custom(fa)]
                 }
             }
             FsAction::Advance => {
-                if raw_input || nav_gated_in_programs() {
+                if raw_input {
                     acs![Action::ForwardChar]
-                } else {
-                    acs![Action::Custom(fa)]
-                }
-            }
-            FsAction::Delete(_) => {
-                if nav_gated_in_programs() {
-                    acs![Action::DeleteWord]
-                } else {
-                    acs![Action::Custom(fa)]
-                }
-            }
-            FsAction::Trash(_) => {
-                if nav_gated_in_programs() {
-                    acs![Action::DeleteWord]
                 } else {
                     acs![Action::Custom(fa)]
                 }
@@ -504,12 +486,24 @@ pub fn fsaction_aliaser(
             fa if !raw_input
                 && in_mounts_view()
                 && !is_custom_passthrough(&fa)
-                && !is_mounts_view_action(&fa) =>
+                && !is_action_allowed(
+                    &Action::Custom(fa.clone()),
+                    crate::run::state::policy::effective_caps_current(),
+                    ViewFilterKind::Mounts,
+                ) =>
             {
                 acs![]
             }
 
             //  ------------- Overlay aliases --------------
+            FsAction::ShowPreviewMenu
+                if state.overlay_index() == Some(OverlayId::PreviewMenu.index()) =>
+            {
+                acs![fa]
+            }
+            FsAction::ShowPreviewMenu => {
+                acs![Action::Overlay(OverlayId::PreviewMenu.index())]
+            }
             FsAction::ShowQueue
             | FsAction::ShowOptions
             | FsAction::Confirm
@@ -2365,7 +2359,7 @@ enum_from_str_display! {
     Advance, Back, Find, Search, History, Programs,
     Undo, Redo,
     ShowOptions, Help, ShowQueue, ShowViews, Mounts, Remount,
-    ShowMenu, CycleFilter, ToggleFilter,
+    ShowMenu, ShowPreviewMenu = PreviewMenu, CycleFilter, ToggleFilter,
     Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename, ExecutePrompt, ShowPreview;
 
     tuples:
@@ -2605,6 +2599,16 @@ macro_rules! enum_from_str_display {
                                     Ok(Self::ExecuteOrConfirm(cmd.into()))
                                 }
                                 // ExecuteWait is not bindable
+
+                                n if n.eq_ignore_ascii_case("show-preview-menu")
+                                    || n.eq_ignore_ascii_case("preview-menu") =>
+                                {
+                                    if data.is_some() {
+                                        Err(format!("Unexpected data for {}", name))
+                                    } else {
+                                        Ok(Self::ShowPreviewMenu)
+                                    }
+                                }
 
                                 /* ------------------------------------- */
 

@@ -4,12 +4,9 @@ mod items;
 pub(crate) use execute::capture_prompt_target;
 pub use execute::rename_prompt_for;
 
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::sync::Arc;
 
-use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+use crossterm::event::MouseEvent;
 
 use crate::aliases::RenderCtx;
 use execute::{ActivePrompt, PromptAcceptMode};
@@ -29,10 +26,7 @@ use matchmaker::{
         SizeHint, utils,
     },
 };
-use ratatui::{
-    layout::Position,
-    widgets::{Borders, Clear, Padding},
-};
+use ratatui::widgets::{Borders, Clear, Padding};
 
 use crate::{
     menu::{MenuActions, MenuSnapshot},
@@ -43,6 +37,7 @@ use crate::{
     },
     ui::{
         OVERLAY_TICK_RATE,
+        picker_mouse::{PickerMouse, PickerMouseEvent},
         prompt_overlay::{PromptConfig, PromptOverlay},
     },
     utils::serde::frame_result,
@@ -126,9 +121,7 @@ pub struct MenuOverlay {
     /// Set when `CursorChange` or `SelectionChange` arrives while a prompt is open so we
     /// refresh once the prompt is cancelled.
     reload_pending: bool,
-    /// Visual row and timestamp of the most recent left-click in results, for
-    /// double-click execution.
-    last_click: Option<(u16, Instant)>,
+    mouse: PickerMouse,
 }
 
 impl MenuOverlay {
@@ -161,7 +154,7 @@ impl MenuOverlay {
             actions: actions.map(Arc::new),
             selector: Selector::new(),
             reload_pending: false,
-            last_click: None,
+            mouse: PickerMouse::default(),
         }
     }
 
@@ -273,7 +266,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
 
         self.active_prompt = None;
         self.reload_pending = false;
-        self.last_click = None;
+        self.mouse.reset();
 
         if let Some(prompt) = STORE::take::<MenuPrompt>() {
             self.set_prompt(prompt, state);
@@ -301,7 +294,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         GLOBAL::send_bind(BindDirective::OverrideTickrate(None));
         self.reload_pending = false;
         self.active_prompt = None;
-        self.last_click = None;
+        self.mouse.reset();
         self.prompt.on_disable();
         // don't carry the search text into the next open
         self.query.clear();
@@ -317,58 +310,19 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         if self.active_prompt.is_some() {
             return OverlayEffect::None;
         }
-        let pos = Position::from((mouse.column, mouse.row));
-        if !self.area.contains(pos) {
-            return OverlayEffect::Passthrough;
+        let inner = self.frame().inner_of(self.area);
+        let [input, results] = self.inner_chunks(inner);
+        match self.mouse.handle(
+            mouse,
+            self.area,
+            Some(input),
+            results,
+            Some(&mut self.query),
+            &mut self.results,
+        ) {
+            PickerMouseEvent::Effect(effect) => effect,
+            PickerMouseEvent::Accept => self.accept(state, false),
         }
-        match mouse.kind {
-            MouseEventKind::ScrollUp => {
-                self.results.cursor_prev();
-            }
-            MouseEventKind::ScrollDown => {
-                self.results.cursor_next();
-            }
-            MouseEventKind::Down(MouseButton::Right) => {
-                return OverlayEffect::Disable;
-            }
-            MouseEventKind::Down(MouseButton::Left) => {
-                let inner = self.frame().inner_of(self.area);
-                let [input, results] = self.inner_chunks(inner);
-                let results_inner = self.results.config.frame.inner_of(results);
-                if results_inner.contains(pos) {
-                    let row = pos.y - results_inner.top();
-                    if let Some(idx) = self.results.get_index_of_row(row) {
-                        self.results.cursor_jump(idx);
-                        let interval = GLOBAL::cfg().interface.double_click_interval_ms;
-                        let double = interval > 0
-                            && self.last_click.take().is_some_and(|(last_row, at)| {
-                                last_row == row && at.elapsed() < Duration::from_millis(interval)
-                            });
-                        if double {
-                            return self.accept(state, false);
-                        }
-                        self.last_click = (interval > 0).then(|| (row, Instant::now()));
-                    } else {
-                        self.last_click = None;
-                    }
-                } else if input.contains(pos) {
-                    self.last_click = None;
-                    let text_start_x = input.x + self.query.left();
-                    if pos.x >= text_start_x {
-                        self.query.set_at_visual_offset(pos.x - text_start_x);
-                    } else {
-                        self.query.set(None::<String>, 0);
-                    }
-                } else {
-                    self.last_click = None;
-                }
-            }
-            MouseEventKind::Drag(_) | MouseEventKind::Up(_) => {
-                return OverlayEffect::Passthrough;
-            }
-            _ => {}
-        }
-        OverlayEffect::None
     }
 
     fn handle_input(
@@ -1028,10 +982,10 @@ mod tests {
 
     #[tokio::test]
     async fn menu_handle_mouse() {
-        use crossterm::event::KeyModifiers;
+        use crossterm::event::{KeyModifiers, MouseButton, MouseEventKind};
 
         let mut cfg = crate::config::GlobalConfig::default();
-        cfg.interface.double_click_interval_ms = 500;
+        cfg.mouse.double_click_ms = 500;
         let _bind_rx = init_globals_with(cfg);
 
         let (mut ui, mut picker, mut footer, mut preview, mut state, tx) = offline_mm_state();
@@ -1124,6 +1078,32 @@ mod tests {
         overlay.query_dirty = true;
         let _ = render(&mut overlay);
         wait_for_population(&mut overlay).await;
+
+        // Clicking row 0 then row 1 immediately must not count as a double-click.
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(
+                    MouseEventKind::Down(MouseButton::Left),
+                    results.x,
+                    results.y
+                ),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
+        assert!(matches!(
+            overlay.handle_mouse(
+                mouse(
+                    MouseEventKind::Down(MouseButton::Left),
+                    results.x,
+                    results.y + 1
+                ),
+                &mut mm_state,
+            ),
+            OverlayEffect::None
+        ));
+        assert_eq!(overlay.results.index(), 1);
+        assert!(STORE::take::<crate::run::state::MenuActionContext>().is_none());
 
         // Single click on row 0 selects it; double click executes it (row 0 is `new`, dispatching Action and closing).
         assert!(matches!(

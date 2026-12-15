@@ -1,9 +1,9 @@
 //! Mouse click dispatch: a left click on the query bar focuses the cwd (when
 //! `focus_cwd_on_click` is set), while a left click on a results row leaves that
 //! focus and clears the toast. A second left click within
-//! [`double_click_interval_ms`](crate::config::InterfaceConfig::double_click_interval_ms)
+//! [`double_click_ms`](crate::config::MouseConfig::double_click_ms)
 //! advances into the row, returns a focused prompt to filesystem navigation, or
-//! toggles that row's selection when the menu is open. When `process_right_clicks`
+//! toggles that row's selection when the menu is open. When `mouse.right_click`
 //! is set, a right click on a results row opens the context menu (or closes the
 //! menu when it is already open), and a double right click system-opens the row
 //! and closes the menu. On the query bar a right click toggles the menu, while a
@@ -13,15 +13,19 @@
 use std::time::{Duration, Instant};
 
 use crossterm::event::MouseButton;
-use matchmaker::render::{Click, ClickTarget};
+use matchmaker::{
+    action::Action,
+    render::{Click, ClickTarget},
+};
 
 use crate::{
     aliases::MMState,
     run::{
         action::{FsAction, launch_program_in_place, system_open},
+        policy::Capabilities,
         query_prompt,
         reload::enter_dir_view,
-        state::{GLOBAL, STACK, STORE, TOAST},
+        state::{GLOBAL, STACK, STORE, TOAST, policy},
     },
     ui::OverlayId,
 };
@@ -33,13 +37,16 @@ pub fn click_handler(state: &mut MMState<'_>) {
         return;
     };
     // Clicks inside the menu's own area are consumed by `MenuOverlay::handle_mouse`,
-    // so when `menu_open` is true only clicks outside the menu reach here.
-    // Every other overlay consumes all mouse input.
-    let menu_open = state.overlay_index() == Some(OverlayId::Menu.index());
-    if state.overlay_index().is_some() && !menu_open {
+    // and clicks inside the preview menu by `PreviewMenuOverlay::handle_mouse`; when
+    // either is open only outside clicks reach here. Every other overlay consumes
+    // all mouse input.
+    let overlay = state.overlay_index();
+    let menu_open = overlay == Some(OverlayId::Menu.index());
+    let preview_menu_open = overlay == Some(OverlayId::PreviewMenu.index());
+    if overlay.is_some() && !(menu_open || preview_menu_open) {
         return;
     }
-    if click.button == MouseButton::Right && !GLOBAL::cfg().interface.process_right_clicks {
+    if click.button == MouseButton::Right && !GLOBAL::cfg().mouse.right_click {
         return;
     }
     // click memory spans an open menu so a click on a results row or the query
@@ -50,15 +57,25 @@ pub fn click_handler(state: &mut MMState<'_>) {
             // matchmaker already re-enabled the cursor and jumped it to the
             // row, but the prompt marker would otherwise stay set behind it
             leave_prompt(state);
+            if preview_menu_open {
+                // Closing consumes the click cleanly; don't additionally
+                // dispatch a navigation action in the same batch.
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+            }
             if double {
                 if menu_open {
                     if jump_to_row(state, *row) {
                         toggle_selection(state);
                     }
-                } else if STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs {
-                    launch_program_in_place(state);
-                } else {
-                    GLOBAL::send_action(FsAction::Advance);
+                } else if !preview_menu_open {
+                    if STACK::in_programs()
+                        && !policy::effective_caps_current()
+                            .contains(crate::run::policy::Capabilities::NAV)
+                    {
+                        launch_program_in_place(state);
+                    } else {
+                        GLOBAL::send_action(FsAction::Advance);
+                    }
                 }
             } else {
                 TOAST::clear_sustained();
@@ -66,14 +83,47 @@ pub fn click_handler(state: &mut MMState<'_>) {
         }
         // the offset only places the query cursor; focus and unfocus ignore it
         (MouseButton::Left, ClickTarget::Query { .. }) => {
-            if !menu_open && double {
+            if preview_menu_open {
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+            }
+            if !menu_open && !preview_menu_open && double {
                 prompt_to_nav(state);
-            } else if GLOBAL::cfg().interface.focus_cwd_on_click {
+            } else if GLOBAL::cfg().mouse.focus_cwd_on_click {
                 query_prompt::enter_prompt(state);
             }
         }
+        (MouseButton::Left, ClickTarget::Preview) => {
+            if preview_menu_open {
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+            }
+        }
+        (MouseButton::Right, ClickTarget::Preview) => {
+            if preview_menu_open {
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+            } else if menu_open {
+                // Close the menu first, then open the preview menu.
+                GLOBAL::send_action(FsAction::ShowMenu);
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+            } else {
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+            }
+        }
         (MouseButton::Right, ClickTarget::Results { row }) => {
-            if double {
+            if preview_menu_open {
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+                leave_prompt(state);
+                if double {
+                    if jump_to_row(state, *row)
+                        && crate::lessfilter::has_desktop_session()
+                        && let Some(path) = state.current_raw().map(|item| item.path.clone())
+                    {
+                        system_open(path);
+                    }
+                } else {
+                    jump_to_row(state, *row);
+                    GLOBAL::send_action(Action::Overlay(OverlayId::Menu.index()));
+                }
+            } else if double {
                 leave_prompt(state);
                 if jump_to_row(state, *row) {
                     if !crate::lessfilter::has_desktop_session() {
@@ -94,6 +144,9 @@ pub fn click_handler(state: &mut MMState<'_>) {
             }
         }
         (MouseButton::Right, ClickTarget::Query { .. }) => {
+            if preview_menu_open {
+                GLOBAL::send_action(FsAction::ShowPreviewMenu);
+            }
             if double {
                 let in_prompt = query_prompt::in_prompt();
                 leave_prompt(state);
@@ -106,9 +159,14 @@ pub fn click_handler(state: &mut MMState<'_>) {
                 if menu_open {
                     GLOBAL::send_action(FsAction::ShowMenu);
                 }
+            } else if preview_menu_open {
+                GLOBAL::send_action(Action::Overlay(OverlayId::Menu.index()));
             } else {
                 GLOBAL::send_action(FsAction::ShowMenu);
             }
+        }
+        (MouseButton::Left | MouseButton::Right, _) if preview_menu_open => {
+            GLOBAL::send_action(FsAction::ShowPreviewMenu);
         }
         _ => {}
     }
@@ -140,7 +198,7 @@ fn same_click(
 /// A single click stores itself for the next one to compare against, and a pair
 /// is consumed, so a third click starts over.
 fn is_double(click: &Click) -> bool {
-    let interval = GLOBAL::cfg().interface.double_click_interval_ms;
+    let interval = GLOBAL::cfg().mouse.double_click_ms;
     if interval == 0 {
         return false;
     }
@@ -176,6 +234,9 @@ fn prompt_to_nav(state: &mut MMState<'_>) {
 /// swallows [`Action::ToggleSelection`](matchmaker::action::Action::ToggleSelection)
 /// while the menu is open, so clicks change the selection directly.
 fn toggle_selection(state: &mut MMState<'_>) {
+    if !policy::effective_caps_current().contains(Capabilities::MULTI_SELECT) {
+        return;
+    }
     let Some(idx) = state.picker_ui.current_indexed().map(|(idx, _)| idx) else {
         return;
     };

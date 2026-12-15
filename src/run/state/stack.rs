@@ -41,6 +41,7 @@ impl STACK {
     }
 
     pub fn init(view: FsView) {
+        super::policy::reset_for_new_stack();
         STACK.with(|s| {
             *s.borrow_mut() = Self {
                 stack: vec![view],

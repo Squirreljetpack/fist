@@ -12,6 +12,7 @@ use crate::{
     lua::{LuaFn, compile_script},
     run::{
         item::PathItem,
+        policy::Capabilities,
         state::{GLOBAL, HideMetadata, InitialPreserveWhitespaceInSearch, STACK, STORE, sort},
     },
 };
@@ -97,6 +98,7 @@ pub enum FsView {
     Mounts {
         sort: SortOrder,
         input: (String, u32), // input, INDEX
+        allow_exec: bool,
     },
     Nav {
         cwd: AbsPath,
@@ -278,6 +280,7 @@ impl FsView {
         Self::Mounts {
             sort: SortOrder::none,
             input: (String::new(), 0),
+            allow_exec: false,
         }
     }
 }
@@ -449,6 +452,38 @@ impl FsView {
     #[inline]
     pub fn supports_sort(&self) -> bool {
         !self.sort_options().is_empty()
+    }
+
+    /// Capabilities this view can meaningfully expose. Combined with the
+    /// current tier's capabilities to build the action filter.
+    pub fn supported_capabilities(&self) -> Capabilities {
+        match self {
+            FsView::Nav { .. }
+            | FsView::Find { .. }
+            | FsView::Search { .. }
+            | FsView::Files { .. }
+            | FsView::Folders { .. }
+            | FsView::Stash { .. }
+            | FsView::Custom { .. } => Capabilities::all(),
+            FsView::Programs { .. } => {
+                let mut caps =
+                    Capabilities::all() - Capabilities::FS_MUTATE - Capabilities::MOUNT_OPS;
+                if !GLOBAL::cfg().views.programs.multi {
+                    caps -= Capabilities::MULTI_SELECT;
+                }
+                caps
+            }
+            FsView::Mounts { allow_exec, .. } => {
+                let mut caps = Capabilities::all() - Capabilities::FS_MUTATE - Capabilities::EXEC;
+                if *allow_exec {
+                    caps |= Capabilities::EXEC;
+                }
+                if !GLOBAL::cfg().views.mounts.multi {
+                    caps -= Capabilities::MULTI_SELECT;
+                }
+                caps
+            }
+        }
     }
 
     /// The sort orders this view type can engage — the single source of

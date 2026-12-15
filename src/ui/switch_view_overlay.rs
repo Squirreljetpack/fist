@@ -28,7 +28,10 @@ use crate::{
         reload::{enter_dir_view, fs_reload},
         state::{GLOBAL, STACK},
     },
-    ui::OVERLAY_TICK_RATE,
+    ui::{
+        OVERLAY_TICK_RATE,
+        picker_mouse::{PickerMouse, PickerMouseEvent},
+    },
 };
 
 const COLUMNS: [&str; 2] = ["name", "description"];
@@ -184,6 +187,7 @@ pub struct SwitchViewOverlay {
     selector: Selector,
     area: Rect,
     query_dirty: bool,
+    mouse: PickerMouse,
 }
 
 impl SwitchViewOverlay {
@@ -213,6 +217,7 @@ impl SwitchViewOverlay {
             selector: Selector::new(),
             area: Rect::default(),
             query_dirty: true,
+            mouse: PickerMouse::default(),
         }
     }
 
@@ -277,12 +282,39 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
         self.items = items;
         self.query_dirty = true;
         self.results.set_dirty();
+        self.mouse.reset();
     }
 
     fn on_disable(&mut self) {
         GLOBAL::send_bind(BindDirective::OverrideTickrate(None));
         self.query.clear();
         self.worker = None;
+        self.mouse.reset();
+    }
+
+    fn handle_mouse(
+        &mut self,
+        mouse: crossterm::event::MouseEvent,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) -> OverlayEffect {
+        let inner = self.frame.inner_of(self.area);
+        let [input, results] = self.inner_chunks(inner);
+        match self.mouse.handle(
+            mouse,
+            self.area,
+            Some(input),
+            results,
+            Some(&mut self.query),
+            &mut self.results,
+        ) {
+            PickerMouseEvent::Effect(effect) => effect,
+            PickerMouseEvent::Accept => {
+                if let Some((_, item)) = self.current_item() {
+                    Self::dispatch(&item.kind, state);
+                }
+                OverlayEffect::Disable
+            }
+        }
     }
 
     fn handle_input(

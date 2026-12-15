@@ -6,6 +6,8 @@ pub mod input;
 pub mod item_options_overlay;
 pub mod menu_overlay;
 pub mod options_overlay;
+pub mod picker_mouse;
+pub mod preview_menu_overlay;
 pub mod prompt_overlay;
 pub mod queue_overlay;
 pub mod switch_view_overlay;
@@ -21,6 +23,7 @@ pub enum OverlayId {
     Menu = 4,
     Empty = 5,
     Views = 6,
+    PreviewMenu = 7,
 }
 
 impl OverlayId {

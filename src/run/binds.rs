@@ -1,9 +1,7 @@
 use matchmaker::{
-    acs,
     action::Action,
     bindmap,
     binds::{BindMap, BindMapExt, key},
-    message::ActionFilter,
 };
 
 use crate::lessfilter::Preset;
@@ -35,121 +33,6 @@ pub fn default_binds() -> BindMap<FsAction> {
     fs.extend_from(BindMap::default_binds());
 
     fs
-}
-
-/// Keep only the low-risk bindings used by `--simple-ui`: navigation,
-/// selection, accept/quit, preview control, query editing, help, and JumpOrAccept.
-/// File operations and view switching are dropped.
-pub fn retain_simple_ui(binds: &mut BindMap<FsAction>) {
-    for actions in binds.values_mut() {
-        for a in &mut actions.0 {
-            match a {
-                Action::Custom(FsAction::Trash(_) | FsAction::Delete(_)) => *a = Action::DeleteWord,
-                Action::Custom(FsAction::Back) => *a = Action::BackwardChar,
-                Action::Custom(FsAction::Advance) => *a = Action::ForwardChar,
-                _ => {}
-            }
-        }
-    }
-    binds.filter_action(is_simple_ui_action);
-}
-
-/// Bindmap filter applied while the programs view is active: drops filesystem
-/// creations, renames, transfers, and mount-only actions, and remaps nav/delete
-/// actions to query-editing actions unless `allow_nav` is enabled.
-pub fn programs_view_action_filter(allow_nav: bool) -> ActionFilter<FsAction> {
-    std::sync::Arc::new(move |a: &Action<FsAction>| {
-        if !allow_nav {
-            match a {
-                Action::Custom(FsAction::Back) => return Some(acs![Action::BackwardChar]),
-                Action::Custom(FsAction::Advance) => return Some(acs![Action::ForwardChar]),
-                Action::Custom(FsAction::Trash(_) | FsAction::Delete(_)) => {
-                    return Some(acs![Action::DeleteWord]);
-                }
-                _ => {}
-            }
-        }
-        if matches!(
-            a,
-            Action::Custom(
-                FsAction::New
-                    | FsAction::NewFolder
-                    | FsAction::Rename
-                    | FsAction::ExecutePrompt
-                    | FsAction::Move
-                    | FsAction::Copy
-                    | FsAction::Paste(_)
-                    | FsAction::Remount
-                    | FsAction::ReloadMounts
-                    | FsAction::Unmount(_)
-                    | FsAction::Programs
-            )
-        ) || matches!(a, Action::Custom(FsAction::Jump(paths)) if paths.is_empty())
-        {
-            Some(acs![])
-        } else {
-            None
-        }
-    })
-}
-
-fn is_simple_ui_action(a: &Action<FsAction>) -> bool {
-    use Action::*;
-    if let Print(s) = a {
-        return s.is_empty();
-    }
-    matches!(
-        a,
-        Up(_)
-            | Down(_)
-            | Pos(_)
-            | HalfPageUp
-            | HalfPageDown
-            | HScroll(_)
-            | VScroll(_)
-            | Select
-            | Deselect
-            | ToggleSelection
-            | CycleSelections
-            | ClearSelections
-            | Accept
-            | Quit(_)
-            | Char(_)
-            | ForwardChar
-            | BackwardChar
-            | ForwardWord
-            | BackwardWord
-            | DeleteChar
-            | DeleteWord
-            | DeleteLineStart
-            | DeleteLineEnd
-            | ClearQuery
-            | ClearQueryRight
-            | ClearQueryLeft
-            | QueryPos(_)
-            | Preview(_)
-            | Help(_)
-            | SetPreview(_)
-            | SwitchPreview(_)
-            | NextPreview
-            | PrevPreview
-            | TogglePreviewWrap
-            | PreviewUp(_)
-            | PreviewDown(_)
-            | PreviewHalfPageUp
-            | PreviewHalfPageDown
-            | PreviewJump
-            | ExpandPreview(_)
-            | ShrinkPreview(_)
-            | PreviewHScroll(_)
-            | PreviewScroll(_)
-            | ToggleWrap
-            | Redraw
-            | Trace(_)
-            | Custom(FsAction::Help)
-            | Custom(FsAction::ShowPreview)
-            | Custom(FsAction::JumpOrAccept(_))
-    )
 }
 
 #[allow(unused)]

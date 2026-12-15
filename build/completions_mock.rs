@@ -42,3 +42,32 @@ mod lessfilter {
         Edit,
     }
 }
+
+mod run {
+    pub mod policy {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, clap::ValueEnum)]
+        pub enum UiTier {
+            Restricted,
+            Basic,
+            Standard,
+            Locked,
+            #[default]
+            Full,
+        }
+
+        impl std::fmt::Display for UiTier {
+            fn fmt(
+                &self,
+                f: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                f.write_str(match self {
+                    Self::Restricted => "restricted",
+                    Self::Basic => "basic",
+                    Self::Standard => "standard",
+                    Self::Locked => "locked",
+                    Self::Full => "full",
+                })
+            }
+        }
+    }
+}
