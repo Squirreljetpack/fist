@@ -7,10 +7,12 @@ use crate::{
     abspath::AbsPath,
     aliases::MMState,
     run::{
-        FsView, query_prompt, selection,
+        FsView,
+        item::short_display,
+        query_prompt, selection,
         state::{
-            GLOBAL, LockPromptSetting, PromptLocked, STACK, STORE, SmartGitVisibility, sort,
-            ui::global_ui,
+            GLOBAL, LockPromptSetting, PromptLocked, STACK, STORE, SmartGitVisibility, TOAST,
+            ToastStyle, sort, ui::global_ui,
         },
     },
 };
@@ -232,6 +234,40 @@ pub fn sync_mode() {
         GLOBAL::send_bind(BindDirective::SetActionFilter(filter));
     }
     GLOBAL::send_bind(BindDirective::SetMode(mode));
+}
+
+/// Switch to the programs view for `files`, with the same bookkeeping as
+/// `FsAction::Programs`/the menu "Open with" action: save input, enter the view,
+/// reload, then toast the pending targets.
+///
+/// The toast is pushed *after* `fs_reload` because entering a view clears the
+/// toasts of the one left (`STACK::push`/`set_or_push` -> `TOAST::clear()`).
+/// `files` is stored on the view even when empty (so accepting a program is a
+/// no-op rather than acting on a stale queue), but an empty set produces no
+/// toast — there is nothing being opened.
+pub fn enter_programs_view(
+    state: &mut MMState<'_>,
+    files: Vec<AbsPath>,
+) {
+    if STACK::in_programs() {
+        return;
+    }
+
+    let displays: Vec<_> = files.iter().map(|p| short_display(p, None)).collect();
+
+    let (content, index) = state.get_content_and_index();
+    STACK::save_input(content, index);
+
+    let view = FsView::new_programs(files);
+    if STACK::set_or_push(view) {
+        fs_reload(state, true, false);
+    } else {
+        fs_reload(state, false, false);
+    }
+
+    if !displays.is_empty() {
+        TOAST::push(ToastStyle::Normal, "Opening", displays);
+    }
 }
 
 /// Call iff the view type changes.

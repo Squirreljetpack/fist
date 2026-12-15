@@ -46,7 +46,7 @@ use crate::{
             validate_queue_kind,
         },
         register::{ExecutionMode, resolve_target},
-        reload::{enter_dir_view, fs_reload},
+        reload::{enter_dir_view, enter_programs_view, fs_reload},
         state::{
             AcceptAsPrint, ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL,
             MenuActionContext, MenuPrompt, MenuPromptTarget, PromptKind, PromptLocked,
@@ -1008,13 +1008,8 @@ pub fn fsaction_handler(
         }
 
         FsAction::Programs => {
-            // entering the programs view while already in it is a no-op
-            if STACK::in_programs() {
-                return;
-            }
-
-            let from_menu = menu_ctx.as_ref().is_some_and(|c| c.from_menu);
-            // the selection (or the cursor row); the cwd while the cursor is disabled
+            // menu-invoked Programs action reuses the menu's snapshotted targets;
+            // the keybind uses the live selection/cursor (or cwd when cursor-disabled).
             let files = if let Some(ctx) = menu_ctx.filter(|c| !c.targets.is_empty()) {
                 ctx.targets
             } else if state.picker_ui.results.cursor_disabled() {
@@ -1022,25 +1017,8 @@ pub fn fsaction_handler(
             } else {
                 state.map_selected_to_vec(|_, item| item.path.clone())
             };
-            let displays: Vec<_> = if from_menu && !files.is_empty() {
-                files.iter().map(|p| short_display(p, None)).collect()
-            } else {
-                Vec::new()
-            };
 
-            // save input
-            let (content, index) = state.get_content_and_index();
-            STACK::save_input(content, index);
-
-            let view = FsView::new_programs(files);
-            if STACK::set_or_push(view) {
-                fs_reload(state, true, false);
-            } else {
-                fs_reload(state, false, false);
-            }
-            if !displays.is_empty() {
-                TOAST::push(ToastStyle::Normal, "Opening", displays);
-            }
+            enter_programs_view(state, files);
         }
 
         FsAction::Undo => {
