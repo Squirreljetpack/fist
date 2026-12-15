@@ -2,12 +2,12 @@
 # published image; Alpine's musl base has no SSH server setup that Codespaces
 # knows how to start, while Debian works with the standard sshd feature.
 FROM ghcr.io/squirreljetpack/fist:latest AS fist
-FROM mcr.microsoft.com/devcontainers/base:bookworm
+FROM mcr.microsoft.com/devcontainers/base:trixie
 
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bat ca-certificates fd-find file git mediainfo nano ripgrep sqlite3 \
+      bat ca-certificates eza fd-find file git mediainfo nano ripgrep sqlite3 \
  && rm -rf /var/lib/apt/lists/* \
  && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
  && ln -sf /usr/bin/batcat /usr/local/bin/bat
