@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/Squirreljetpack/fi
 Install the required dependencies (descriptions [here](#dependencies)):
 
 > [!TIP]
-> 
+>
 > Installing these dependencies (including [matchmaker](https://github.com/Squirreljetpack/matchmaker)) and downloading some menu actions is strongly recommended. If you want, you can try out the full experience in a [container](#container) first.
 
 ```shell
@@ -84,7 +84,11 @@ docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "${PWD}:/work" ghcr.io/squirreljetpack/fist:latest /work
 ```
 
+Or try it in your browser with [GitHub Codespaces](https://github.com/codespaces/new?hide_repo_select=true&ref=codespaces&repo=1125682843)[^codespaces].
+
 [^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`. If without docker on macos, `brew install container && container system start && container run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest`. On Windows, use Docker Desktop and drop `--user`.
+
+[^codespaces]: Prefer a shell? `gh auth login -s codespace,repo` (once), then `gh codespace create -R Squirreljetpack/fist -b codespaces` and `gh codespace ssh -c <name>`; run `fs` there.
 
 ##### Homebrew
 
