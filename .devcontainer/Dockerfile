@@ -9,7 +9,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       bat ca-certificates fd-find file git mediainfo nano ripgrep sqlite3 \
  && rm -rf /var/lib/apt/lists/* \
- && ln -sf /usr/bin/fdfind /usr/local/bin/fd
+ && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
+ && ln -sf /usr/bin/batcat /usr/local/bin/bat
 
 COPY --from=fist /usr/local/bin/fs /usr/local/bin/fs
 COPY --from=fist /usr/local/bin/mm /usr/local/bin/mm
