@@ -1,9 +1,6 @@
 {
   "name": "fist demo",
-  "build": {
-    "dockerfile": "Dockerfile",
-    "context": "."
-  },
+  "image": "ghcr.io/squirreljetpack/fist:codespaces",
   "remoteUser": "vscode",
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {

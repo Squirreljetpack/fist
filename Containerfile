@@ -9,6 +9,7 @@
 
 ARG RUST_IMAGE=docker.io/library/rust:1-alpine3.23
 ARG RUNTIME_IMAGE=docker.io/library/alpine:3.23
+ARG DEBIAN_IMAGE=mcr.microsoft.com/devcontainers/base:trixie
 
 # === fs ===
 FROM ${RUST_IMAGE} AS fist-builder
@@ -168,3 +169,53 @@ RUN chmod 755 /usr/local/bin/fist-entrypoint /usr/local/bin/mm-pager /usr/local/
 USER demo
 WORKDIR /home/demo
 ENTRYPOINT ["/usr/local/bin/fist-entrypoint"]
+
+# =============================================================================
+# GitHub Codespaces runtime
+# =============================================================================
+FROM ${DEBIAN_IMAGE} AS codespaces
+
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    PAGER=mm-pager \
+    EDITOR=nano \
+    VISUAL=nano \
+    FS_EDITOR=nano
+
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        bash \
+        bat \
+        ca-certificates \
+        eza \
+        fd-find \
+        file \
+        git \
+        mediainfo \
+        nano \
+        ripgrep \
+        sqlite3; \
+    rm -rf /var/lib/apt/lists/*; \
+    ln -sf /usr/bin/fdfind /usr/local/bin/fd; \
+    ln -sf /usr/bin/batcat /usr/local/bin/bat
+
+COPY --from=fist-builder /out/bin/fs /usr/local/bin/fs
+COPY --from=fist-builder /out/completions/fs /usr/share/bash-completion/completions/fs
+COPY --from=fist-builder /out/share/shell.bash /usr/local/share/fist/shell.bash
+COPY --from=fist-builder /out/config /opt/fist/config
+COPY --from=tools /dist/bin/ /usr/local/bin/
+COPY --from=tools /dist/licenses/ /usr/local/share/licenses/
+COPY --from=tools /opt/fist/demo /opt/fist/demo
+COPY container/mm-pager /usr/local/bin/mm-pager
+COPY container/xdg-open /usr/local/bin/xdg-open
+COPY container/demo.sh /usr/local/share/fist/demo.sh
+COPY container/demo /usr/local/share/fist/demo
+COPY container/fist.bash /etc/bash/fist.sh
+
+RUN chmod 755 /usr/local/bin/mm-pager /usr/local/bin/xdg-open /usr/local/share/fist/demo.sh \
+ && chmod 644 /etc/bash/fist.sh \
+ && printf '%s\n' '[ -n "${BASH_VERSION:-}" ] && case $- in *i*) [ -r /etc/bash/fist.sh ] && . /etc/bash/fist.sh ;; esac' > /etc/profile.d/fist.sh
+
+USER vscode
+WORKDIR /home/vscode
