@@ -4,6 +4,11 @@
     "dockerfile": "Dockerfile",
     "context": "."
   },
-  "remoteUser": "demo",
+  "remoteUser": "vscode",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
   "postCreateCommand": "sh -c 'mkdir -p ~/.config; [ -d ~/.config/fist ] || cp -RP /opt/fist/config ~/.config/fist; [ -d ~/demo ] || cp -RP /opt/fist/demo ~/demo'"
 }
