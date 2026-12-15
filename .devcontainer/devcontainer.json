@@ -1,6 +1,9 @@
 {
   "name": "fist demo",
-  "image": "ghcr.io/squirreljetpack/fist:latest",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
   "remoteUser": "demo",
   "postCreateCommand": "sh -c 'mkdir -p ~/.config; [ -d ~/.config/fist ] || cp -RP /opt/fist/config ~/.config/fist; [ -d ~/demo ] || cp -RP /opt/fist/demo ~/demo'"
 }
