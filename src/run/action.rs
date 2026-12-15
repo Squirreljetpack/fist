@@ -1679,23 +1679,52 @@ pub fn fsaction_handler(
         // filters
         FsAction::CycleFilter => {
             if STACK::with_current(|p| matches!(p, FsView::Search { .. })) {
-                let case = STACK::with_current_mut(|p| {
-                    let FsView::Search { case, .. } = p else {
-                        return fist_types::When::Auto;
+                let (filtering, fixed) = STACK::with_current(|p| match p {
+                    FsView::Search {
+                        filtering,
+                        fixed_strings,
+                        ..
+                    } => (*filtering, *fixed_strings),
+                    _ => (false, false),
+                });
+                let (next_fixed, label) = if filtering {
+                    let next_fixed = !fixed;
+                    (next_fixed, if next_fixed { "fixed" } else { "regex" })
+                } else {
+                    let query = state.picker_ui.query.input();
+                    let single = is_single_search_query(&query);
+                    let (next_fixed, next_single) = match (fixed, single) {
+                        (false, false) => (true, false),
+                        (true, false) => (false, true),
+                        (false, true) => (true, true),
+                        (true, true) => (false, false),
                     };
-                    case.cycle();
-                    *case
+                    if next_single != single {
+                        let new_query = if next_single {
+                            enter_single_search_query(&query)
+                        } else {
+                            exit_single_search_query(&query)
+                        };
+                        state.picker_ui.query.set(new_query, u16::MAX);
+                    }
+                    let label = match (next_fixed, next_single) {
+                        (false, false) => "regex",
+                        (true, false) => "string",
+                        (false, true) => "regex+single",
+                        (true, true) => "string+single",
+                    };
+                    (next_fixed, label)
+                };
+                STACK::with_current_mut(|p| {
+                    if let FsView::Search { fixed_strings, .. } = p {
+                        *fixed_strings = next_fixed;
+                    }
                 });
                 let style = Style::new().fg(Color::Yellow);
                 TOAST::remove("ordering");
                 TOAST::remove("showing");
-                TOAST::remove("pattern");
-                let label = match case {
-                    fist_types::When::Auto => "smart",
-                    fist_types::When::Always => "sensitive",
-                    fist_types::When::Never => "ignore",
-                };
-                TOAST::replace(style, "case", Span::raw(label).italic());
+                TOAST::remove("case");
+                TOAST::replace(style, "pattern", Span::raw(label).italic());
                 fs_reload(state, false, false);
             } else if STACK::with_current(|p| {
                 matches!(
@@ -1765,25 +1794,7 @@ pub fn fsaction_handler(
             refresh_prompt(state);
         }
         FsAction::ToggleFilter => {
-            if STACK::with_current(|p| matches!(p, FsView::Search { .. })) {
-                let fixed = STACK::with_current_mut(|p| {
-                    let FsView::Search { fixed_strings, .. } = p else {
-                        return false;
-                    };
-                    *fixed_strings = !*fixed_strings;
-                    *fixed_strings
-                });
-                let style = Style::new().fg(Color::Yellow);
-                TOAST::remove("ordering");
-                TOAST::remove("showing");
-                TOAST::remove("case");
-                TOAST::replace(
-                    style,
-                    "pattern",
-                    Span::raw(if fixed { "fixed" } else { "regex" }).italic(),
-                );
-                GLOBAL::send_action(FsAction::Refilter);
-            } else if STACK::with_current(|p| {
+            if STACK::with_current(|p| {
                 matches!(
                     p,
                     FsView::Files { .. } | FsView::Folders { .. } | FsView::Programs { .. }
@@ -1809,7 +1820,9 @@ pub fn fsaction_handler(
                     _ => {}
                 };
                 GLOBAL::send_action(FsAction::Refilter);
-            } else if STACK::with_current(|p| matches!(p, FsView::Find { .. })) {
+            } else if STACK::with_current(|p| {
+                matches!(p, FsView::Find { .. } | FsView::Search { .. })
+            }) {
                 let all = STACK::with_current_mut(|p| {
                     p.vis_mut().map(|vis| {
                         // normalize to default before offering `all`
@@ -1825,6 +1838,8 @@ pub fn fsaction_handler(
                 if let Some(all) = all {
                     let style = Style::new().fg(Color::Yellow);
                     TOAST::remove("ordering");
+                    TOAST::remove("pattern");
+                    TOAST::remove("case");
                     TOAST::replace(
                         style,
                         "showing",
@@ -2634,4 +2649,125 @@ fn paths_total_size(paths: &[PathBuf]) -> u64 {
     }
     cache.wait();
     paths.iter().map(|p| cache.get_path(p).unwrap_or(0)).sum()
+}
+
+/// Scan `q` with `split_whitespace_preserve_single_quotes`'s quote/escape rules
+/// (`\` consumes the next char; unescaped `'` toggles quote state).
+///
+/// Returns `(unclosed_open_pos, last_close_end)`, where `unclosed_open_pos` is
+/// the byte index of the unclosed `'` (if `q` ends inside a quote) and
+/// `last_close_end` is the byte index immediately after the last closing `'`
+/// (or `0` if none).
+fn scan_search_quotes(q: &str) -> (Option<usize>, usize) {
+    let mut open_pos = None;
+    let mut last_close_end = 0;
+    let mut chars = q.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '\\' => {
+                chars.next();
+            }
+            '\'' => {
+                if open_pos.is_some() {
+                    open_pos = None;
+                    last_close_end = i + 1;
+                } else {
+                    open_pos = Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    (open_pos, last_close_end)
+}
+
+/// Whether `q` ends with an unclosed single quote.
+fn is_single_search_query(q: &str) -> bool {
+    scan_search_quotes(q).0.is_some()
+}
+
+/// Open a trailing single quote at the start of the unquoted remainder (after
+/// the last closed quote and any following whitespace), leaving earlier quoted
+/// terms and `\'` escapes untouched.
+fn enter_single_search_query(q: &str) -> String {
+    let (open_pos, last_close_end) = scan_search_quotes(q);
+    if open_pos.is_some() {
+        return q.to_string();
+    }
+    let rest = &q[last_close_end..];
+    let ws_len = rest.len() - rest.trim_start().len();
+    let insert_at = last_close_end + ws_len;
+
+    let mut out = String::with_capacity(q.len() + 2);
+    out.push_str(&q[..insert_at]);
+    if insert_at == q.len() && last_close_end > 0 && ws_len == 0 {
+        out.push(' ');
+    }
+    out.push('\'');
+    out.push_str(&q[insert_at..]);
+    out
+}
+
+/// Remove the trailing unclosed `'` from `q` without altering any `\'` escapes.
+fn exit_single_search_query(q: &str) -> String {
+    let (Some(open_pos), last_close_end) = scan_search_quotes(q) else {
+        return q.to_string();
+    };
+    let trim_sep = open_pos + 1 == q.len()
+        && last_close_end > 0
+        && open_pos == last_close_end + 1
+        && q.as_bytes()[last_close_end] == b' ';
+    let prefix_end = if trim_sep { last_close_end } else { open_pos };
+
+    let mut out = String::with_capacity(q.len() - 1);
+    out.push_str(&q[..prefix_end]);
+    out.push_str(&q[open_pos + 1..]);
+    out
+}
+
+#[cfg(test)]
+mod search_single_query_tests {
+    use super::*;
+
+    #[test]
+    fn single_query_remainder_transitions_and_roundtrip() {
+        for (input, expected_single) in [
+            ("", "'"),
+            ("foo bar", "'foo bar"),
+            ("'x' y", "'x' 'y"),
+            ("'x' y z", "'x' 'y z"),
+            ("y 'x'", "y 'x' '"),
+            ("'foo bar'", "'foo bar' '"),
+            (r"don\'t stop", r"'don\'t stop"),
+            (r"foo\", r"'foo\"),
+        ] {
+            assert!(
+                !is_single_search_query(input),
+                "expected non-single: {input}"
+            );
+            let single = enter_single_search_query(input);
+            assert_eq!(single, expected_single);
+            assert!(is_single_search_query(&single), "expected single: {single}");
+            assert_eq!(enter_single_search_query(&single), single);
+            assert_eq!(exit_single_search_query(&single), input);
+        }
+
+        for (input, expected_exited) in [
+            (r"'x \'z\'", r"x \'z\'"),
+            ("h 'z", "h z"),
+            (r"'h' 'z \' y", r"'h' z \' y"),
+        ] {
+            assert!(is_single_search_query(input), "expected single: {input}");
+            let exited = exit_single_search_query(input);
+            assert_eq!(exited, expected_exited);
+            assert!(
+                !is_single_search_query(&exited),
+                "expected non-single: {exited}"
+            );
+        }
+        assert_eq!(
+            enter_single_search_query(&exit_single_search_query(r"'h' 'z \' y")),
+            r"'h' 'z \' y"
+        );
+    }
 }
