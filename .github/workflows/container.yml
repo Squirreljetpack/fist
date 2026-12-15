@@ -52,6 +52,7 @@ jobs:
         with:
           context: .
           file: ./Containerfile
+          target: runtime
           platforms: linux/amd64
           build-args: |
             WITH_FFMPEG=${{ env.FULL == 'true' && '1' || '0' }}

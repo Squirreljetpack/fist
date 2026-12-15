@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/Squirreljetpack/fi
 Install the required dependencies (descriptions [here](#dependencies)):
 
 > [!TIP]
-> 
+>
 > Installing these dependencies (including [matchmaker](https://github.com/Squirreljetpack/matchmaker)) and downloading some menu actions is strongly recommended. If you want, you can try out the full experience in a [container](#container) first.
 
 ```shell
@@ -82,6 +82,16 @@ docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 ```sh
 # sandbox with your current directory mounted with write permissions
 docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "${PWD}:/work" ghcr.io/squirreljetpack/fist:latest /work
+```
+
+Or try it from your shell in a GitHub Codespace:
+
+```sh
+# over ssh (no container, github codespaces)
+unset GITHUB_TOKEN
+gh auth login -s codespace,repo
+n=$(gh codespace create -R Squirreljetpack/fist 2>/dev/null | tail -1) && gh codespace ssh -c "$n" -- -t 'cd ~/demo && fs'
+# when done: gh codespace delete -c "$n"
 ```
 
 [^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`. If without docker on macos, `brew install container && container system start && container run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest`. On Windows, use Docker Desktop and drop `--user`.

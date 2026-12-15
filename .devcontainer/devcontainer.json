@@ -1,0 +1,11 @@
+{
+  "name": "fist demo",
+  "image": "ghcr.io/squirreljetpack/fist:codespaces",
+  "remoteUser": "vscode",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
+  "postCreateCommand": "mkdir -p ~/.config && ([ -d ~/.config/fist ] || cp -RP /opt/fist/config ~/.config/fist) && ([ -d ~/demo ] || cp -RP /opt/fist/demo ~/demo) && ln -sfn \"$PWD\" ~/demo/fist"
+}

@@ -84,6 +84,16 @@ docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "${PWD}:/work" ghcr.io/squirreljetpack/fist:latest /work
 ```
 
+或者通过 GitHub Codespaces 在你的终端中直接试用：
+
+```sh
+# 通过 ssh（无需本地容器，使用 GitHub Codespaces）
+unset GITHUB_TOKEN
+gh auth login -s codespace,repo
+n=$(gh codespace create -R Squirreljetpack/fist 2>/dev/null | tail -1) && gh codespace ssh -c "$n" -- -t 'cd ~/demo && fs'
+# 使用完毕后删除：gh codespace delete -c "$n"
+```
+
 [^podman]: 使用 Podman 时，将 `docker` 替换为 `podman`，并将 `--user "$(id -u):$(id -g)"` 替换为 `--userns=keep-id`。在没有 Docker 的 macOS 上，可运行 `brew install container && container system start && container run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest`。在 Windows 上，使用 Docker Desktop 并去掉 `--user` 参数。
 
 ##### Homebrew
