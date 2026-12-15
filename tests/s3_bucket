@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Serves a local S3-compatible fixture bucket on 127.0.0.1:19482 for the
+# `[s3-test]` entry in mounts.dev.toml. Ctrl+C cleans up fixtures.
+set -euo pipefail
+
+backing="$(mktemp -d "${TMPDIR:-/tmp}/fist-s3-backing.XXXXXX")"
+trap 'rm -rf "$backing"' EXIT INT TERM
+
+mkdir -p "$backing/demo-bucket/nested"
+printf 'hello from local s3 bucket\n' > "$backing/demo-bucket/hello.txt"
+printf '# Nested Note\n\nTesting S3 prefix traversal and previews.\n' > "$backing/demo-bucket/nested/notes.md"
+seq 1 500000 > "$backing/demo-bucket/big.txt"
+dd if=/dev/urandom of="$backing/demo-bucket/big.bin" bs=1M count=50 status=none
+
+echo "Serving s3://demo-bucket at http://127.0.0.1:19482 (Ctrl+C to stop)"
+rclone serve s3 "$backing" --addr 127.0.0.1:19482 --auth-key testkey,testsecret

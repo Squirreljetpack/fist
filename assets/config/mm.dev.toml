@@ -1,90 +1,132 @@
+# https://squirreljetpack.github.io/fist-docs/mm.toml
+
 [tui]
-percentage = 50
-min = 22
-max = 25
+min = 12
+# When false, tries the system clipboard before the osc52 protocol
+osc52 = true
+scroll = "Expansive"
+percentage = 70
 
-[preview]
+[ui]
+mouse_events = true
+
+[results]
+delay_clear_ms = 250
 wrap = true
+scroll_wrap = true
+row_connection = "Disjoint"
+# inactive.fg = "LightYellow"
+# inactive_current.fg = "LightYellow"
 
+# default
 [[preview.layout]]
 side = "right"
 percentage = 40
 min = 30
 max = 120
-frame = { type = "LightDoubleDashed", fg = "DarkGray" }
+frame = { fg = "Black", modifier = "DIM" }
 
+# find
 [[preview.layout]]
 side = "top"
 percentage = 50
 min = 5
 max = 50
-frame = { type = "LightDoubleDashed", fg = "DarkGray" }
+frame = { fg = "Black", modifier = "DIM" }
 
+# wide
 [[preview.layout]]
 side = "right"
 percentage = 80
 min = 5
 max = 200
-frame = { type = "LightDoubleDashed", fg = "DarkGray" }
+frame = { fg = "Black", modifier = "DIM" }
+
+# programs
+[[preview.layout]]
+side = "left"
+percentage = 70
+min = 5
+max = 20
+
+[preview]
+wrap = true
+scroll_wrap = true
 
 [overlay]
-frame = { type = "Plain", padding = 1 }
+frame = { type = "Rounded", fg = "DarkGray", padding = 1 }
 
 [query]
-frame = { type = "Rounded", sides = "ALL", fg = "blue" }
+frame = { sides = "BOTTOM" }
+# word movement stops at these characters in addition to whitespace
+word_boundaries = ['.', '/']
+reset_cursor_on_query_change = true
+prompt_style.modifier = "BOLD"
 
-[results]
-delay_clear_ms = 250
+[status]
+show = true
+row_connection = "Capped"
+style = { modifier = "DIM | ITALIC", fg = "Gray" }
 
 [toast]
 frame.sides = ""
+frame.padding.top = 1
 max_height = 16
 
+[prompt_locked.query]
+# Frame while the prompt is locked.
+frame = { sides = "BOTTOM", fg = "red" }
+
 [prompt]
-# (New, NewFolder, Rename, Jump, Extract, SetAlias)
 # recenter the cursor at the middle of the bar when it reaches the left scroll edge
 # recenter_left_scroll_edge = true
 
 [binds]
+# Arrow keys edit the query; shift+arrows navigate directories.
+"left" = "BackwardChar"
+"right" = "ForwardChar"
+"shift-left" = "Back"
+"shift-right" = "Advance"
+
 # Keep DeleteWord in the query bar: outside it, ctrl-backspace is Trash.
 "prompt^^ctrl-backspace" = "DeleteWord"
 
-# Vim-style arrows (ctrl-h/j/k/l need keyboard enhancement)
+# Vim arrows (needs keyboard enhancement)
 "ctrl-h" = "Back"
 "ctrl-j" = "Down"
 "ctrl-k" = "Up"
 "ctrl-l" = "Advance"
-
-"ctrl-m" = "Execute(echo hi | mm pager)"
+"ctrl-shift-h" = "BackwardChar"
+"ctrl-shift-l" = "ForwardChar"
 
 ### MM
 "tab" = ["ToggleSelection", "Down"]
 "ctrl-a" = "CycleSelections"
 "ctrl-shift-a" = "ClearSelections"
+"alt-shift-a" = "Pos(0)" # cursor to query start
+"alt-shift-e" = "Pos(-1)" # cursor to query end
 "alt-enter" = "Print"
 "alt-r" = "Reload"
+"ctrl-u" = "ClearQuery"
 
 "alt-w" = "ToggleWrap"
 "alt-shift-w" = "TogglePreviewWrap"
 
-"ctrl-shift-right" = "HScroll(1)"
-"ctrl-shift-left" = "HScroll(-1)"
-"ctrl-shift-up" = "VScroll(1)"
-"ctrl-shift-down" = "VScroll(-1)"
+"alt-shift-right" = "HScroll(1)"
+"alt-shift-left" = "HScroll(-1)"
+"alt-shift-up" = "VScroll(1)"
+"alt-shift-down" = "VScroll(-1)"
 
-"alt-right" = "HScroll(1)"
-"alt-left" = "HScroll(-1)"
-"alt-up" = "VScroll(1)"
-"alt-down" = "VScroll(-1)"
+"ctrl-shift-right" = "PreviewHScroll(1)"
+"ctrl-shift-left" = "PreviewHScroll(-1)"
+"ctrl-shift-up" = "PreviewScroll(1)"
+"ctrl-shift-down" = "PreviewScroll(-1)"
 "alt-shift-=" = "ExpandPreview(5)"
 "alt-+" = "ExpandPreview(5)"
 "alt-shift-hyphen" = "ShrinkPreview(5)"
 
 ### Views
-"right" = "ForwardChar"
-"left" = "BackwardChar"
-"shift-right" = "Advance"
-"shift-left" = "Back"
+
 "ctrl-f" = "Find"
 "ctrl-r" = "Search"
 "ctrl-g" = "History"
@@ -94,45 +136,54 @@ max_height = 16
 "ctrl-`" = "Jump(~,/)" # requires keyboard enhancement
 "alt-`" = "Jump(~,/)"
 "alt-shift-o" = "Programs"
+"alt-v" = "ShowViews"
 
 ### Display
 "ctrl-q" = "ShowQueue"
+"ctrl-i" = "ShowQueue"
 "ctrl-shift-q" = "ClearQueue" # requires keyboard enhancement
-"alt-e" = "ShowMenu"
-"ctrl-u" = "ClearQuery"
 "ctrl-o" = "ShowOptions"
-"ctrl-," = "ShowOptions"
+"ctrl-," = "ShowOptions" # requires keyboard enhancement
+"alt-e" = "ShowMenu"
+"ctrl-e" = "ShowMenu"
 "ctrl-d" = "CycleFilter"
-"ctrl-s" = "ToggleFilter" # if this freezes your terminal, check that you have set stty -ixon
+"ctrl-s" = "ToggleFilter"
 
 ### File Actions
 "ctrl-v" = "Paste"
 "ctrl-x" = "Move"
 "ctrl-c" = "Copy"
+"alt-c" = "CopyPath"
+"ctrl-shift-c" = "CopyPath" # requires keyboard enhancement
 "ctrl-n" = "New"
 "ctrl-shift-n" = "NewFolder"
-"alt-c" = "CopyPath"
-"ctrl-shift-c" = "CopyPath"
+"alt-d" = "Reveal"
 "delete" = "Trash"
 "shift-delete" = "Delete"
+"f2" = "Rename"
+"ctrl-shift-r" = "Rename"
+# alternative if no delete key:
 "ctrl-backspace" = "Trash"
 "cmd-backspace" = "Trash"
+"ctrl-shift-backspace" = "Delete"
+"shift-cmd-backspace" = "Delete"
 "alt-backspace" = "DeleteWord"
-"ctrl-shift-r" = "Rename"
 
 ### Stash
-"alt-s" = "PushStash"
-"alt-shift-s" = "OpenStash"
-"alt-b" = "PushStash(bookmarks)"
-"alt-shift-b" = "OpenStash(bookmarks)"
+# "alt-s" = "PushStash"
+# "alt-shift-s" = "OpenStash"
+# "alt-b" = "PushStash(bookmarks)"
+# "alt-shift-b" = "OpenStash(bookmarks)"
+"alt-s" = "Stash"
+"alt-b" = "Stash(bookmarks)"
 
 ### Preview / Execute
-### (DEFAULTS) ####
 # "?" = "LFPreview(Preview)"
 # "alt-/" = "LFPreview(Info)"
 "alt-i" = "LFPreview(Info)"
 "alt-shift-i" = "LFPreview(Display)"
-# "alt-h" = "Help"
+# "F1" = "Help"
+"alt-h" = "Help"
 # "alt-shift-/" = "LFPreview(Display)"
 
 # This one acts on the parent directory if a file is selected.
@@ -141,18 +192,19 @@ max_height = 16
 "ctrl-enter" = "Lessfilter(Open)"
 "alt-o" = "Lessfilter(Open)"
 # A free preset for any user purpose (configure in lessfilter.toml)
-# This can be used to open a *file* with $VISUAL
+# This can be used to say, open a *file* with $VISUAL
 "alt-8" = "LFPaged(Alternate)"
 # Maximize preview
-# Incidentally, these are the same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
+# Incidentally, this is same as ExecutePaged(eval $FS_PREVIEW_COMMAND)
 "ctrl-p" = "LFPaged(Preview)"
+# Page the preview command in the built-in pager
 "shift-enter" = "ShowPreview"
 # "full" or interactive terminal output
 "alt-p" = "LFPaged(Extended)"
 # open the execute bar: type a shell command to run in the current directory
 "alt-x" = "ExecutePrompt"
 # open a shell in the current directory
-"ctrl-esc" = "Execute($SHELL)" # (requires keyboard enhancement)
+"ctrl-esc" = "Execute($SHELL)"
 
 ### JumpOrAccept
 "alt-space" = "JumpOrAccept(0)"

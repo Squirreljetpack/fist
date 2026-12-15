@@ -1,1 +1,8 @@
 # Dev custom mounts (debug builds). See mounts.toml for the full schema.
+
+[s3-test]
+target = "findmnt -rn -o TARGET /tmp/fist-s3-dev/mnt || true"
+mount = "mkdir -p /tmp/fist-s3-dev/mnt && rclone mount :s3:demo-bucket /tmp/fist-s3-dev/mnt --s3-provider Other --s3-access-key-id testkey --s3-secret-access-key testsecret --s3-endpoint http://127.0.0.1:19482 --daemon --vfs-cache-mode full --vfs-read-chunk-size 4M --vfs-read-chunk-size-limit 64M --dir-cache-time 5m"
+unmount = "fusermount3 -u /tmp/fist-s3-dev/mnt"
+force_unmount = "fusermount3 -uz /tmp/fist-s3-dev/mnt"
+cleanup = true

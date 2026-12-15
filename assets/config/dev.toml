@@ -1,13 +1,22 @@
-### VIEWS ###
-#
+# This config file consists of active settings and inactive settings.
+# Except for [smart_visibility], the inactive settings describe
+# non-default behavior. Since f:st is extensively configurable, these are left as
+# a few of the options for which preference is particularly subjective, or which are
+# likely to be of interest to users.
+
+# Reference: https://squirreljetpack.github.io/fist-docs/configuration
+
+# === VIEWS ===
 [views.nav]
 show_preview = 60
+sort_numeric_by_name = true
 
-default_visibility = { hidden = true }
-ignore_patterns = [".DS_Store"]
+# ignore_patterns = [ ".DS_Store" ]
+# default_visibility = { hidden = true }
 
 [views.find]
 show_preview = 60
+
 # exclusions = [ "~/Library", "~/micromamba", "~/.cache", "~/.Trash", "node_modules", "target" ]
 
 [views.search]
@@ -15,54 +24,118 @@ show_preview = 20
 preview_layout_index = 1
 
 one_line = true
-default_visibility = { ignore = true }
 default_sort = "none"
+empty_pattern = "-v ^ *$"
 
 rg_status_template = '''
-{blue:filter: {}} \s\m/\t
+{blue:filter: ({})}\s \m/\t
 '''
 fs_status_template = '''
-{red:query: {}} \s\m/\t
+{red:query: ({})}\s \m/\t
 '''
+
+[views.programs]
+preview_layout_index = 3
+show_preview = true
+
+# Only show programs that have icons. Defaults to true on macOS.
+# require_icon = true
+
+[views.files]
+default_sort = "atime"
+prompt = "◷ > "
+# prompt_style = { fg = "LightYellow" }
+
+[views.dirs]
+default_sort = "frecency"
+prompt = "◷ > "
+# prompt_style = { fg = "LightYellow" }
+
+# The unnamed default stash.
+[views.stashes.""]
+prompt = "󰀻 > " # ⊞
+prompt_style.modifier = "ITALIC"
 
 [views.mounts]
 prompt = "⏏ > "
+# Period between discovery passes while the view is open (0: refresh on entry
+# and on manual refresh only).
+# poll_ms = 2000
+# List unmounted filesystems the system reports as mountable rows.
 show_unmounted_volumes = true
 
-### STYLES ####
-#
-[styles]
-# Per-level toast styles (each is a StyleSetting: fg/bg/modifier).
-# [styles.toast]
-# normal = { fg = "DarkGray", modifier = "ITALIC" }
-# info = { fg = "LightBlue" }
-# success = { fg = "Green" }
-# warning = { fg = "Yellow" }
-# error = { fg = "Red" }
-### SETTINGS ###
-#
-[interface]
-# Lock the prompt onto the view's cwd when the query bar is clicked.
-focus_cwd_on_click = true
+# === SETTINGS ===
 
-# Milliseconds within which a second click on the same results row advances
-# into it (enters a directory or runs the advance command on a file), and
-# within which a second click on the focused query bar returns to directory
-# navigation.
-# Set to 0 to disable double clicks.
-double_click_interval_ms = 300
-
-# Right-click a results row to open the context menu, or toggle selection when the menu is open.
-process_right_clicks = true
+[smart_visibility]
+# dot_query_show_hidden = true
+# dot_query_show_ignored = false
+# empty_folders = true
+# git_repo = "auto"
+# ignored_targets = true
+# retain_filetype_filters = false
 
 [notify]
 
 [misc]
-append_mode_logging = true
-# Maximum size in bytes for append-mode log files before starting fresh on open (0 = unlimited).
+# Maximum size in bytes before an appended log file starts fresh on open (0 = unlimited).
+# Also applies to the spawned-command log, which is always appended.
 # max_log_size = 65536
 # Shell used to run execute commands, custom mounts, and lessfilter custom actions (empty = $SHELL / /bin/sh).
 # shell = ["bash", "-c"]
 
 [history]
 refind = "Search"
+# Paths matching these globs are not recorded in history.
+# exclude = ["~/ignore_exact", "/logs/secret/*"]
+
+[queue]
+# Keep completed queue rows after closing the queue overlay
+# clear_completed_on_close = true
+
+# Per-transfer defaults for copy and move. The conflict and existing-target
+# (root) strategies are chosen per queue row — press ctrl-e on a row in the
+# queue overlay — and are not configurable here.
+# [queue.copy]
+# workers = 4
+# preserve_metadata = true
+# reflink = "Auto" # Auto | Never
+# buffer_size = 524288
+# [queue.move]
+# workers = 4
+# preserve_metadata = true
+# reflink = "Auto" # Auto | Never
+# buffer_size = 524288
+
+### MISC ###
+
+[interface]
+# Remap Trash, Delete, Back, and Advance in the programs view like --simple-ui does.
+# allow_nav_in_programs = true
+
+# hide the preview when in the query bar
+# hide_preview_when_cursor_disabled = true
+
+remove_db_record_action = "Trash" # Trash | Delete | None
+
+# Window for a second click on the same spot to count as a double click.
+double_click_interval_ms = 300
+
+# prompt prefix when in the query bar: https://squirreljetpack.github.io/fist-docs/16-output-templates#the-format-template
+# cwd_prompt = '{2~2} '
+
+# Copy the selected files to the system clipboard on Copy.
+# copy_files_to_clipboard = false
+
+# Cut the selected files to the system clipboard on Move (default: false).
+# move_files_to_clipboard = true
+
+# Bump the paths a menu action is triggered on, (including actions that only
+# enqueue their targets).
+# bump_menu_action_paths = true
+
+# Bump the destinations of successful Copy, Move, and Symlink runs.
+# bump_transfer_destinations = true
+
+# Rewrite the paths stored in the stash view when Rename moves a stashed path
+# (or a directory containing one).
+# rename_stash_paths = false

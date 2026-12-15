@@ -31,22 +31,41 @@
 # filetype:    Req
 # git:         Req
 
+# ------------------
+#   File Rules
+# ------------------
+# glob:{pat}        test the full path against a glob pattern.
+# child:{pat}       whether the name of any child matches this glob (for a file, matches siblings).
+# ext:{ext}, .{ext} file extension (e.g. .txt, .rs, .html, .png)
+# mime:{m}, {m}     MIME type (e.g. text/plain, image/*, application/vnd.sqlite3)
+# cat:{cat}         file category (built-in category, or defined in [categories])
+# size:>{n}, size:<{n}  file size in bytes, exclusive (e.g. size:>5242880)
+# have:{cmd}        check whether this program exists in PATH.
+# filetype:{type}   file, directory, symlink, blockdevice, chardevice, executable, empty, socket, pipe, text
+# git               path is inside a Git work tree.
+# git:{state}       tracked, dirty, staged, unstaged, untracked, ignored.
+# application, app  platform application bundle, launcher, or executable.
+# *                 match any path.
+
 # ------------------------------------------------------------ #
 
 extract_mode = { extended = "Markdown" }
+# require_desktop_session_for_open = true
 
 [rules]
 default = [
     [["Directory"], ["1|directory/*"]],
-    [
-        { kind = ["Image", "Directory"], execution = "Until" },
-        ["application"],
-    ],
     [["Text"], ["1|type:text"]],
     [["Image"], ["1|image/*"]],
     [["Metadata"], ["1|*/*"]],
 ]
+
+# f:st's preview
 preview = [
+    # SVG is text, so the default Text rule would otherwise win; the normal
+    # preview renders it as an image, while the Extended preset keeps the
+    # source-text pager.
+    [["Image"], ["1|ext:svg"]],
     [
         { kind = ["Extract", "kreuzberg", "Metadata"], execution = "Until" },
         [
@@ -64,20 +83,28 @@ preview = [
         { kind = ["Image", "video_thumb", "Metadata"], execution = "Until" },
         ["1|cat:video", "1|video/*", "have:mm"],
     ],
-    [["Raw"], ["1|ext:log", "1|glob:*.log.*"]],
+    [
+        { kind = ["Image", "Directory"], execution = "Until" },
+        ["application"],
+    ],
+    [
+        ["Raw"],
+        [
+            "1|ext:log",
+            "1|glob:*.log.*",
+        ],
+    ],
     [["sqlite"], ["application/vnd.sqlite3", "have:sqlite3"]],
 ]
 
 # the 'n' alias, and the `Advance` action in the ui
-# The Text rule outranks the default `application` rule (60) so that
-# text-backed applications (.desktop files) open in the editor instead of
-# launching — e.g. `Advance` in the programs view on linux.
 edit = [
     # Opens on the desktop; replace with a tui like "mm_pager" to keep the Advance action in the terminal.
     [
         { kind = ["Image", "Metadata"], execution = "Until" },
         ["1|image/*"],
     ],
+    [["Text"], ["1|type:text"]],
     [
         { kind = ["Open", "Metadata"], execution = "Until" },
         [
@@ -89,7 +116,6 @@ edit = [
             "1|cat:academic",
         ],
     ],
-    [["Text"], ["100|type:text"]],
 ]
 
 # the 'l' alias
@@ -109,15 +135,15 @@ display = [
     ],
     [
         ["Metadata"],
-        [
-            "1|cat:compressed",
-        ],
+        ["1|cat:compressed"],
     ],
     [["Raw"], ["1|ext:log", "1|glob:*.log.*"]],
 ]
 
 # the 'la' alias
 extended = [
+    # Keep the SVG source text in the paged extended preset.
+    [["Text"], ["1|ext:svg"]],
     [
         { kind = ["Extract", "kreuzberg", "Metadata"], execution = "Until" },
         [
@@ -131,16 +157,38 @@ extended = [
             "1|application/pdf",
         ],
     ],
+    [["mpv"], ["cat:video", "video/*", "have:mpv", "session"]],
+    # [ [ "rainfrog" ], [ "application/vnd.sqlite3" ] ],
+    # [ ["fx"], [ ".yml", ".json", ".jsonl", ".yaml", ".jsonh" ] ],
 ]
 
 # the 'll' alias
-info = []
+info = [
+    [
+        ["mediainfo"],
+        [
+            "image/*",
+            "cat:image",
+            "cat:video",
+            "cat:audio",
+            "cat:lossless",
+            "cat:diagram",
+            "cat:model",
+            "have:mediainfo",
+        ],
+    ],
+]
 
 # opener
-open = [] #  Metadata, Image, Text, Extract all defer to a system open in this preset and the next
+# Note: Directory, Text, Image, Extract, Metadata all defer to a system open in this preset and the next
+open = []
 
 alternate = [
-    [["None"], ["*/*"]],
+    [
+        # [ "code" ], [ "*/*" ]
+        ["None"],
+        ["*/*"],
+    ],
 ]
 
 [actions]
@@ -152,6 +200,7 @@ else
     kreuzberg extract --content-format=plain -- {}
 fi
 '''
+
 sqlite = '''
 sqlite3 {} "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;" |
 while read -r tbl; do
@@ -165,8 +214,10 @@ EOF
     echo
 done
 '''
-# mm_pager = 'mm pager -- {}'
 
+mediainfo = 'mediainfo {}'
+# mm_pager = 'mm pager -- {}'
+mpv = 'mpv {}'
 video_thumb = '''
 out="${FS_THUMB_OUT:-${FS_TMP_DIR:-/tmp}/thumbnails/thumb-$$.jpg}"
 mkdir -p "$(dirname "$out")"
@@ -194,3 +245,6 @@ fi
 mv -f "$tmp" "$out"
 mm image -- "$out"
 '''
+# code = 'code --add {}'
+# rainfrog = 'rainfrog --url "sqlite://{.}?mode=ro"'
+# fx = 'fx {}'

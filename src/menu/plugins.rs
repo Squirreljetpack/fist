@@ -11,8 +11,14 @@ mod tests {
 
     #[test]
     fn test_seq_condition_evaluation() {
-        let toml_str = include_str!("../../assets/config/actions.dev.toml");
-        let actions: MenuActions = toml::from_str(toml_str).unwrap();
+        let actions: MenuActions = toml::from_str(
+            r#"
+            ["stash: 2 items"]
+            condition = ["type:f", "type:d"]
+            command = "print(1)"
+            "#,
+        )
+        .unwrap();
         let stash_action = &actions["stash: 2 items"];
 
         let root = std::env::current_dir().unwrap();
