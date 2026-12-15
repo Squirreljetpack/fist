@@ -84,11 +84,17 @@ docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "${PWD}:/work" ghcr.io/squirreljetpack/fist:latest /work
 ```
 
+```
+# over ssh (no container, github codespaces)
+unset GITHUB_TOKEN
+gh auth login -s codespace,repo
+n=$(gh codespace create -R Squirreljetpack/fist 2>/dev/null | tail -1) && gh codespace ssh -c "$n"
+# fs
+```
+
 Or try it from your shell in a GitHub Codespace[^codespaces].
 
 [^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`. If without docker on macos, `brew install container && container system start && container run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest`. On Windows, use Docker Desktop and drop `--user`.
-
-[^codespaces]: Prefer a shell? `gh auth login -s codespace,repo` (once), then `gh codespace create -R Squirreljetpack/fist` and `gh codespace ssh -c <name>`; run `fs` there.
 
 ##### Homebrew
 
