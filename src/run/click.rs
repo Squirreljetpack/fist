@@ -1,15 +1,14 @@
 //! Mouse click dispatch: a left click on the query bar focuses the cwd (when
-//! `focus_cwd_on_click` is set) and reloads an open menu, while a left click
-//! on a results row leaves that focus and clears the toast. A second left click
-//! within
+//! `focus_cwd_on_click` is set), while a left click on a results row leaves that
+//! focus and clears the toast. A second left click within
 //! [`double_click_interval_ms`](crate::config::InterfaceConfig::double_click_interval_ms)
-//! while the menu is closed advances into the row, or returns a focused prompt
-//! to filesystem navigation. When `process_right_clicks` is set, a right click
-//! on a results row jumps to the row and opens the context menu, or toggles
-//! that row's selection and reloads the menu when the menu is already open.
-//! On the query bar a right click toggles the menu. A double right click
-//! leaves the prompt and opens the current directory with the system opener,
-//! without opening the menu (any menu the first click opened is closed).
+//! advances into the row, returns a focused prompt to filesystem navigation, or
+//! toggles that row's selection when the menu is open. When `process_right_clicks`
+//! is set, a right click on a results row opens the context menu (or closes the
+//! menu when it is already open), and a double right click system-opens the row
+//! and closes the menu. On the query bar a right click toggles the menu, while a
+//! double right click leaves the prompt and opens the current directory with the
+//! system opener without leaving the menu open.
 
 use std::time::{Duration, Instant};
 
@@ -19,6 +18,7 @@ use matchmaker::render::{Click, ClickTarget};
 
 use crate::run::state::GLOBAL::db;
 use crate::{
+    abspath::AbsPath,
     aliases::MMState,
     run::{
         action::{FsAction, launch_program_in_place},
@@ -46,25 +46,21 @@ pub fn click_handler(state: &mut MMState<'_>) {
     if click.button == MouseButton::Right && !GLOBAL::cfg().interface.process_right_clicks {
         return;
     }
-    // a click that only passes through an open menu is not an activation: keep
-    // it out of the double-click memory so the click after the menu closes
-    // still counts as a fresh one. Right clicks on the query bar are the
-    // exception: their double opens the cwd and closes the menu.
-    let right_query =
-        click.button == MouseButton::Right && matches!(click.target, ClickTarget::Query { .. });
-    let double = if menu_open && !right_query {
-        STORE::take::<LastClick>();
-        false
-    } else {
-        is_double(&click)
-    };
+    // click memory spans an open menu so a click on a results row or the query
+    // bar can still form a double click with the click that opened the menu
+    let double = is_double(&click);
     match (click.button, &click.target) {
-        (MouseButton::Left, ClickTarget::Results { .. }) => {
+        (MouseButton::Left, ClickTarget::Results { row }) => {
             // matchmaker already re-enabled the cursor and jumped it to the
             // row, but the prompt marker would otherwise stay set behind it
             leave_prompt(state);
-            if !menu_open && double {
-                if STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs {
+            if double {
+                if menu_open {
+                    if jump_to_row(state, *row) {
+                        toggle_selection(state);
+                    }
+                } else if STACK::in_programs() && !GLOBAL::cfg().interface.allow_nav_in_programs
+                {
                     launch_program_in_place(state);
                 } else {
                     GLOBAL::send_action(FsAction::Advance);
@@ -82,13 +78,21 @@ pub fn click_handler(state: &mut MMState<'_>) {
             }
         }
         (MouseButton::Right, ClickTarget::Results { row }) => {
-            leave_prompt(state);
-            let hit = jump_to_row(state, *row);
-            if menu_open {
-                if hit {
-                    toggle_selection(state);
+            if double {
+                leave_prompt(state);
+                if jump_to_row(state, *row)
+                    && let Some(path) = state.current_raw().map(|item| item.path.clone())
+                {
+                    system_open(path);
                 }
+                if menu_open {
+                    GLOBAL::send_action(FsAction::ShowMenu);
+                }
+            } else if menu_open {
+                GLOBAL::send_action(FsAction::ShowMenu);
             } else {
+                leave_prompt(state);
+                jump_to_row(state, *row);
                 GLOBAL::send_action(FsAction::ShowMenu);
             }
         }
@@ -98,13 +102,7 @@ pub fn click_handler(state: &mut MMState<'_>) {
                 leave_prompt(state);
                 if in_prompt {
                     if let Some(cwd) = STACK::cwd() {
-                        let path = cwd.inner().into();
-                        TASKS::spawn("open", async move {
-                            let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
-                            open_wrapped(Some(conn), Opener::system_detached(), &[path])
-                                .await
-                                ._elog();
-                        });
+                        system_open(cwd);
                     }
                 }
                 if menu_open {
@@ -174,6 +172,17 @@ fn prompt_to_nav(state: &mut MMState<'_>) {
     } else if let Some(cwd) = STACK::cwd() {
         enter_dir_view(state, cwd);
     }
+}
+
+/// Open `path` with the detached system opener.
+fn system_open(path: AbsPath) {
+    let path = path.inner().into();
+    TASKS::spawn("open", async move {
+        let conn = unwrap!(db().get_conn(crate::db::DbTable::dirs).await.ok());
+        open_wrapped(Some(conn), Opener::system_detached(), &[path])
+            .await
+            ._elog();
+    });
 }
 
 /// Toggle the selection of the row under the cursor. The overlay dispatch
