@@ -1,4 +1,3 @@
-pub mod colors;
 pub mod command;
 pub mod formatter;
 pub mod osc52;

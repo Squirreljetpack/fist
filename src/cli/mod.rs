@@ -6,6 +6,7 @@ pub mod clap_helpers;
 pub mod clap_tools;
 mod ds;
 pub mod handlers;
+mod links;
 pub mod list;
 pub mod paths;
 

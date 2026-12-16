@@ -20,6 +20,7 @@ scroll_wrap = true
 row_connection = "Disjoint"
 # inactive.fg = "LightYellow"
 # inactive_current.fg = "LightYellow"
+resize_col_thresholds = [2, 2]
 
 # default
 [[preview.layout]]

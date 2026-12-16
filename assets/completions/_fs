@@ -397,23 +397,7 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:fs-:tool-command-$line[2]:"
         case $line[2] in
-            (colors)
-_arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
-'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
-'--fullscreen=[]::ORIENTATION:(true false)' \
-'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
-'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
-'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
-'--format=[Output template for printed results]:FORMAT:_default' \
-'--opener=[Program used to open files on accept]:OPENER:_default' \
-'(-v)*-q[Reduce the verbosity level]' \
-'(-q)*-v[Increase the verbosity level]' \
-'--alt-accept[]' \
-&& ret=0
-;;
-(liza)
+            (liza)
 _arguments "${_arguments_options[@]}" : \
 '--config=[config path]:PATH:_files' \
 '--mm-config=[matchmaker config path]:PATH:_files' \
@@ -532,6 +516,23 @@ _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
 (diskspace)
+_arguments "${_arguments_options[@]}" : \
+'--config=[config path]:PATH:_files' \
+'--mm-config=[matchmaker config path]:PATH:_files' \
+'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
+'--fullscreen=[]::ORIENTATION:(true false)' \
+'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
+'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
+'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
+'--format=[Output template for printed results]:FORMAT:_default' \
+'--opener=[Program used to open files on accept]:OPENER:_default' \
+'(-v)*-q[Reduce the verbosity level]' \
+'(-q)*-v[Increase the verbosity level]' \
+'--alt-accept[]' \
+'*::args:_default' \
+&& ret=0
+;;
+(links)
 _arguments "${_arguments_options[@]}" : \
 '--config=[config path]:PATH:_files' \
 '--mm-config=[matchmaker config path]:PATH:_files' \
@@ -646,23 +647,7 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:fs-:tool-command-$line[2]:"
         case $line[2] in
-            (colors)
-_arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
-'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
-'--fullscreen=[]::ORIENTATION:(true false)' \
-'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
-'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
-'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
-'--format=[Output template for printed results]:FORMAT:_default' \
-'--opener=[Program used to open files on accept]:OPENER:_default' \
-'(-v)*-q[Reduce the verbosity level]' \
-'(-q)*-v[Increase the verbosity level]' \
-'--alt-accept[]' \
-&& ret=0
-;;
-(liza)
+            (liza)
 _arguments "${_arguments_options[@]}" : \
 '--config=[config path]:PATH:_files' \
 '--mm-config=[matchmaker config path]:PATH:_files' \
@@ -781,6 +766,23 @@ _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
 (diskspace)
+_arguments "${_arguments_options[@]}" : \
+'--config=[config path]:PATH:_files' \
+'--mm-config=[matchmaker config path]:PATH:_files' \
+'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
+'--fullscreen=[]::ORIENTATION:(true false)' \
+'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
+'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
+'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
+'--format=[Output template for printed results]:FORMAT:_default' \
+'--opener=[Program used to open files on accept]:OPENER:_default' \
+'(-v)*-q[Reduce the verbosity level]' \
+'(-q)*-v[Increase the verbosity level]' \
+'--alt-accept[]' \
+'*::args:_default' \
+&& ret=0
+;;
+(links)
 _arguments "${_arguments_options[@]}" : \
 '--config=[config path]:PATH:_files' \
 '--mm-config=[matchmaker config path]:PATH:_files' \
@@ -925,7 +927,6 @@ _fs__subcmd__:rg_commands() {
 (( $+functions[_fs__subcmd__:tool_commands] )) ||
 _fs__subcmd__:tool_commands() {
     local commands; commands=(
-'colors:' \
 'liza:List directory (eza wrapper)' \
 'shell:Dump the initialization code for your shell' \
 'lessfilter:Context and preset dependent file handler' \
@@ -934,6 +935,7 @@ _fs__subcmd__:tool_commands() {
 'showbinds:Show binds' \
 'types:List mappings supported by the --type parameter' \
 'diskspace:Disk usage\: compute directory sizes concurrently and print them' \
+'links:Trace symlink chains to their origin' \
 'info:Stats and database records' \
 'mount:Mounts and extractions' \
 'check:Validate configuration and scripts; exits non-zero on errors' \
@@ -956,11 +958,6 @@ _fs__subcmd__:tool__subcmd__check_commands() {
     local commands; commands=()
     _describe -t commands 'fs :tool check commands' commands "$@"
 }
-(( $+functions[_fs__subcmd__:tool__subcmd__colors_commands] )) ||
-_fs__subcmd__:tool__subcmd__colors_commands() {
-    local commands; commands=()
-    _describe -t commands 'fs :tool colors commands' commands "$@"
-}
 (( $+functions[_fs__subcmd__:tool__subcmd__diskspace_commands] )) ||
 _fs__subcmd__:tool__subcmd__diskspace_commands() {
     local commands; commands=()
@@ -975,6 +972,11 @@ _fs__subcmd__:tool__subcmd__info_commands() {
 _fs__subcmd__:tool__subcmd__lessfilter_commands() {
     local commands; commands=()
     _describe -t commands 'fs :tool lessfilter commands' commands "$@"
+}
+(( $+functions[_fs__subcmd__:tool__subcmd__links_commands] )) ||
+_fs__subcmd__:tool__subcmd__links_commands() {
+    local commands; commands=()
+    _describe -t commands 'fs :tool links commands' commands "$@"
 }
 (( $+functions[_fs__subcmd__:tool__subcmd__liza_commands] )) ||
 _fs__subcmd__:tool__subcmd__liza_commands() {

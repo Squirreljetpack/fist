@@ -328,7 +328,7 @@ Custom actions can be added in `actions.toml` and from files in `actions/`. They
 - **Conditions**: The various conditions which must be satisfied to show this action in the menu.
 - **Execution**: Parameters controlling how the action is executed.
 
-You can find a couple official actions [here](https://github.com/Squirreljetpack/fist/tree/main/assets/actions), providing contextual actions for compression, comparison (of files/folders). Just download them[^download-actions] into `<FIST_CONFIG_PATH>/actions` to enable them.
+You can find a couple official actions [here](https://github.com/Squirreljetpack/fist/tree/main/assets/actions). Just download them[^download-actions] into `<FIST_CONFIG_PATH>/actions` to enable them.
 
 [^download-actions]: Fetching the whole bundle at once:
 
@@ -531,6 +531,8 @@ If something is not resolving properly, `fs :tool lessfilter --diagnose <PATH>` 
 fs exposes several of the more generally useful functionalities it uses internally:
 
 - `diskspace`: A stupid fast parallel directory tree/size lister, using the same background worker that is used in the main app for sorting by size.
+
+- `links`: trace symlink chains to their origin, highlighting hard-linked entries.
 
 - `trash`: cross platform tool for easily moving files to the system trash.
 

@@ -22,7 +22,6 @@ pub struct ActionCommand {
 #[command(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum SubTool {
-    Colors,
     /// List directory (eza wrapper)
     #[command(alias = "lz")]
     Liza {
@@ -60,6 +59,11 @@ pub enum SubTool {
     /// Disk usage: compute directory sizes concurrently and print them.
     #[command(alias = "ds")]
     DiskSpace {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<OsString>,
+    },
+    /// Trace symlink chains to their origin.
+    Links {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<OsString>,
     },

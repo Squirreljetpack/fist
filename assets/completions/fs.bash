@@ -61,9 +61,6 @@ _fs() {
             fs__subcmd__:tool,check)
                 cmd="fs__subcmd__:tool__subcmd__check"
                 ;;
-            fs__subcmd__:tool,colors)
-                cmd="fs__subcmd__:tool__subcmd__colors"
-                ;;
             fs__subcmd__:tool,diskspace)
                 cmd="fs__subcmd__:tool__subcmd__diskspace"
                 ;;
@@ -72,6 +69,9 @@ _fs() {
                 ;;
             fs__subcmd__:tool,lessfilter)
                 cmd="fs__subcmd__:tool__subcmd__lessfilter"
+                ;;
+            fs__subcmd__:tool,links)
+                cmd="fs__subcmd__:tool__subcmd__links"
                 ;;
             fs__subcmd__:tool,liza)
                 cmd="fs__subcmd__:tool__subcmd__liza"
@@ -572,7 +572,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool)
-            opts="-q -v --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener colors liza shell lessfilter bump trash showbinds types diskspace info mount check action"
+            opts="-q -v --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener liza shell lessfilter bump trash showbinds types diskspace links info mount check action"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -775,56 +775,6 @@ _fs() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        fs__subcmd__:tool__subcmd__colors)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
-            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
-                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
-                return 0
-            fi
-            case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --style)
-                    COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
-                    return 0
-                    ;;
-                --fullscreen)
-                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
-                    return 0
-                    ;;
-                --lock-prompt)
-                    COMPREPLY=($(compgen -W "never auto always" -- "${cur}"))
-                    return 0
-                    ;;
-                --ui-tier)
-                    COMPREPLY=($(compgen -W "restricted basic standard locked full" -- "${cur}"))
-                    return 0
-                    ;;
-                --output-sep)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --format)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --opener)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                *)
-                    COMPREPLY=()
-                    ;;
-            esac
-            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
-            return 0
-            ;;
         fs__subcmd__:tool__subcmd__diskspace)
             opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
@@ -926,6 +876,56 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__lessfilter)
+            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --config)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --mm-config)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --style)
+                    COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
+                    return 0
+                    ;;
+                --fullscreen)
+                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
+                    return 0
+                    ;;
+                --lock-prompt)
+                    COMPREPLY=($(compgen -W "never auto always" -- "${cur}"))
+                    return 0
+                    ;;
+                --ui-tier)
+                    COMPREPLY=($(compgen -W "restricted basic standard locked full" -- "${cur}"))
+                    return 0
+                    ;;
+                --output-sep)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --format)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --opener)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        fs__subcmd__:tool__subcmd__links)
             opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )

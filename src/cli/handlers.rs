@@ -48,7 +48,6 @@ use crate::{
     shell::print_shell,
     spawn::{Opener, init_spawn_with, open_wrapped},
     utils::{
-        colors::display_ratatui_styles,
         formatter::format_path,
         path::{expand_follow, follow_symlink_chain, paths_base},
         prompt::{READ_TIMEOUT, confirm_prompt},
@@ -761,7 +760,6 @@ async fn handle_tools(
         x
     } else {
         mm_get([
-            SubTool::Colors,
             SubTool::ShowBinds,
             SubTool::Liza { args: args.clone() },
             SubTool::Shell { args: args.clone() },
@@ -770,6 +768,7 @@ async fn handle_tools(
             SubTool::Trash { args: args.clone() },
             SubTool::Types { args: args.clone() },
             SubTool::DiskSpace { args: args.clone() },
+            SubTool::Links { args: args.clone() },
             SubTool::Info { args: args.clone() },
             SubTool::Mount,
         ])
@@ -815,10 +814,6 @@ async fn handle_tools(
             handle_info(cli, cmd, cfg).await
         }
         SubTool::Mount => handle_mounts(cli, cfg).await,
-        SubTool::Colors => {
-            display_ratatui_styles()?;
-            Ok(())
-        }
         SubTool::ShowBinds => {
             let (binds, help) = get_mm_binds(&cli.mm_config);
 
@@ -991,6 +986,7 @@ async fn handle_tools(
             Ok(())
         }
         SubTool::DiskSpace { args } => super::ds::handle(args),
+        SubTool::Links { args } => super::links::handle(args),
         SubTool::Trash { mut args } => {
             let path = current_exe().basename();
             args.insert(0, format!("{path} :tool trash").into());
