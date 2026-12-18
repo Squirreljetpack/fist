@@ -252,10 +252,6 @@ pub struct InterfaceConfig {
     pub cwd_prompt: String,
     /// Display a toast when current directory has no entries.
     pub toast_on_empty: bool,
-    /// If [JumpOrAccept](`crate::run::FsAction::JumpOrAccept`) should accept or
-    /// advance; ignored by `JumpOrAccept(0)`, which always accepts
-    pub jump_or_advance: bool,
-
     // filesystem actions
     /// Preserve selections across reloads: selections are saved as hashed
     /// absolute paths before the worker restart and rehydrated once the
@@ -287,7 +283,6 @@ impl Default for InterfaceConfig {
             advance_command: Preset::Edit.to_command_string(When::Auto, false),
             cwd_prompt: "{=} ".into(),
             toast_on_empty: true,
-            jump_or_advance: false,
             remove_db_record_action: RemoveDbRecordAction::None,
             hide_preview_when_cursor_disabled: false,
             allow_enter_unzip_directory: false,

@@ -169,7 +169,7 @@ cargo build --release
 - `ctrl-p`: Maximize preview.
 - `alt-p`: Maximize [extended](#lessfilter) preview.
 - <code>alt-&#96;</code>: Jump to home
-- `ctrl-1`..`ctrl-9`: JumpOrAccept
+- `ctrl-1`..`ctrl-9`: JumpOrAdvance
 - `alt-space`: focus the current directory
 
 > [!NOTE]

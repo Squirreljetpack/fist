@@ -103,6 +103,8 @@ pub enum FsAction {
     LockPrompt(Option<bool>),
     /// Jump to position N-1 and accept the item there; 0 targets the cwd.
     JumpOrAccept(u8),
+    /// Like [`Self::JumpOrAccept`], but advance when already on row N-1; 0 targets the cwd.
+    JumpOrAdvance(u8),
 
     // Display
     // ----------------------------------
@@ -448,6 +450,59 @@ pub fn overlay_fallback(action: &Action<FsAction>) -> matchmaker::ui::OverlayEff
     }
 }
 
+fn jump_or_accept(
+    state: &mut MMState<'_>,
+    digit: u8,
+    advance_on_same_row: bool,
+) -> Actions<FsAction> {
+    if state.overlay_index().is_some()
+    // in overlay
+    {
+        acs![Action::Pos(digit.saturating_sub(1) as i32)]
+    } else if digit == 0
+    // 0 -> jump to the cwd; accept it when already locked there
+    {
+        if in_prompt() && state.picker_ui.results.cursor_disabled() {
+            // the cwd lock accepts the cwd, not the disabled list
+            // cursor, so take the prompt path directly
+            acs![FsAction::AcceptPrompt(accept_print_flavor(false))]
+        } else {
+            enter_prompt(state);
+            acs![]
+        }
+    } else if in_prompt()
+    // in prompt => jump out
+    {
+        lock_prompt(state, false);
+        acs![Action::Pos(digit as i32 - 1)]
+    } else if (digit - 1) as u32 == state.picker_ui.results.index() {
+        // not in prompt + on pos => accept or advance
+        if advance_on_same_row {
+            acs![Action::Pos((digit - 1) as i32), FsAction::Advance.into()]
+        } else if let Some(actions) = mounts_accept(state) {
+            // emitted actions are not re-aliased: the mounts row
+            // is resolved here instead of through a second Accept
+            actions
+        } else {
+            let print_flavor = accept_print_flavor(false);
+            if !print_flavor && remap_system_open_to_advance() {
+                acs![Action::Pos((digit - 1) as i32), FsAction::Advance.into()]
+            } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
+                // the Pos jump lands before the overlay opens, so the
+                // re-dispatched accept picks the same item
+                acs![Action::Pos((digit - 1) as i32), FsAction::Confirm.into()]
+            } else {
+                if print_flavor {
+                    STORE::set(AcceptAsPrint);
+                }
+                acs![Action::Pos((digit - 1) as i32), Action::Accept]
+            }
+        }
+    } else {
+        acs![Action::Pos((digit - 1) as i32),]
+    }
+}
+
 pub fn fsaction_aliaser(
     a: Action<FsAction>,
     state: &mut MMState<'_>,
@@ -550,55 +605,8 @@ pub fn fsaction_aliaser(
             // FsAction::Category => {
             //     acs![Action::Overlay(3)]
             // }
-            FsAction::JumpOrAccept(digit) => {
-                if state.overlay_index().is_some()
-                // in overlay
-                {
-                    acs![Action::Pos(digit.saturating_sub(1) as i32)]
-                } else if digit == 0
-                // 0 -> jump to the cwd; accept it when already locked there
-                {
-                    if in_prompt() && state.picker_ui.results.cursor_disabled() {
-                        // the cwd lock accepts the cwd, not the disabled list
-                        // cursor, so take the prompt path directly
-                        acs![FsAction::AcceptPrompt(accept_print_flavor(false))]
-                    } else {
-                        enter_prompt(state);
-                        acs![]
-                    }
-                } else if in_prompt()
-                // in prompt => jump out
-                {
-                    lock_prompt(state, false);
-                    acs![Action::Pos(digit as i32 - 1)]
-                } else if (digit - 1) as u32 == state.picker_ui.results.index()
-                // not in prompt + on pos => accept
-                {
-                    if GLOBAL::cfg().interface.jump_or_advance {
-                        acs![Action::Pos((digit - 1) as i32), FsAction::Advance.into()]
-                    } else if let Some(actions) = mounts_accept(state) {
-                        // emitted actions are not re-aliased: the mounts row
-                        // is resolved here instead of through a second Accept
-                        actions
-                    } else {
-                        let print_flavor = accept_print_flavor(false);
-                        if !print_flavor && remap_system_open_to_advance() {
-                            acs![Action::Pos((digit - 1) as i32), FsAction::Advance.into()]
-                        } else if confirm_queue_exit(|| GLOBAL::send_action(Action::Accept)) {
-                            // the Pos jump lands before the overlay opens, so the
-                            // re-dispatched accept picks the same item
-                            acs![Action::Pos((digit - 1) as i32), FsAction::Confirm.into()]
-                        } else {
-                            if print_flavor {
-                                STORE::set(AcceptAsPrint);
-                            }
-                            acs![Action::Pos((digit - 1) as i32), Action::Accept]
-                        }
-                    }
-                } else {
-                    acs![Action::Pos((digit - 1) as i32),]
-                }
-            }
+            FsAction::JumpOrAccept(digit) => jump_or_accept(state, digit, false),
+            FsAction::JumpOrAdvance(digit) => jump_or_accept(state, digit, true),
             _ => acs![fa],
         },
         _ => match a {
@@ -2378,7 +2386,7 @@ enum_from_str_display! {
     Move, Copy, CopyPath, CopyFiles, Reveal, New, NewFolder, Rename, ExecutePrompt, ShowPreview;
 
     tuples:
-    JumpOrAccept, SetAlias, Enqueue, SetSort,
+    JumpOrAccept, JumpOrAdvance, SetAlias, Enqueue, SetSort,
     ExecPaged = ExecutePaged, ExecInherit = ExecuteInherit, ExecDetached = ExecuteDetached, ExecSilent = ExecuteSilent, CopyCommand, CopyCommandAsync;
 
     defaults:

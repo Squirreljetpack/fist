@@ -97,17 +97,17 @@ fn config_as_code() -> BindMap<FsAction> {
         key!(shift-enter) => FsAction::ShowPreview,
         key!(alt-x) => FsAction::ExecutePrompt,
 
-        // JumpOrAccept
+        // JumpOrAdvance
         // --------------------------------
-        key!(alt-space) => FsAction::JumpOrAccept(0),
-        key!(ctrl-1) => FsAction::JumpOrAccept(1),
-        key!(ctrl-2) => FsAction::JumpOrAccept(2),
-        key!(ctrl-3) => FsAction::JumpOrAccept(3),
-        key!(ctrl-4) => FsAction::JumpOrAccept(4),
-        key!(ctrl-5) => FsAction::JumpOrAccept(5),
-        key!(ctrl-6) => FsAction::JumpOrAccept(6),
-        key!(ctrl-7) => FsAction::JumpOrAccept(7),
-        key!(ctrl-8) => FsAction::JumpOrAccept(8),
-        key!(ctrl-9) => FsAction::JumpOrAccept(9),
+        key!(alt-space) => FsAction::JumpOrAdvance(0),
+        key!(ctrl-1) => FsAction::JumpOrAdvance(1),
+        key!(ctrl-2) => FsAction::JumpOrAdvance(2),
+        key!(ctrl-3) => FsAction::JumpOrAdvance(3),
+        key!(ctrl-4) => FsAction::JumpOrAdvance(4),
+        key!(ctrl-5) => FsAction::JumpOrAdvance(5),
+        key!(ctrl-6) => FsAction::JumpOrAdvance(6),
+        key!(ctrl-7) => FsAction::JumpOrAdvance(7),
+        key!(ctrl-8) => FsAction::JumpOrAdvance(8),
+        key!(ctrl-9) => FsAction::JumpOrAdvance(9),
     )
 }

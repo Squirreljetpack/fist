@@ -169,7 +169,7 @@ cargo build --release
 - `ctrl-p`：最大化预览。
 - `alt-p`：最大化[扩展](#lessfilter)预览。
 - <code>alt-&#96;</code>：跳转到主目录（Home）。
-- `ctrl-1`..`ctrl-9`：跳转或直接选中（JumpOrAccept）。
+- `ctrl-1`..`ctrl-9`：跳转或前进（JumpOrAdvance）。
 - `alt-space`：聚焦当前目录。
 
 > [!NOTE]
