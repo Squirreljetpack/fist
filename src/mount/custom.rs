@@ -20,6 +20,7 @@ use std::{
 };
 
 use cba::broc::tty_or_inherit;
+use matchmaker::tui::TtyMode;
 
 use crate::{config::CustomMount, utils::command::command_from_script};
 
@@ -165,27 +166,31 @@ fn tee_pipe(
 /// interactive prompts (`sudo`, passphrases, etc.) work while teeing
 /// stdout/stderr to the terminal and capturing diagnostics on failure.
 fn run_shell_fg(cmd: &str) -> Result<(), MountError> {
-    let mut child = command_from_script(cmd)
-        .stdin(tty_or_inherit())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|err| MountError::msg(format!("cannot run `{cmd}`: {err}")))?;
+    let result = (|| {
+        let mut child = command_from_script(cmd)
+            .stdin(tty_or_inherit())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|err| MountError::msg(format!("cannot run `{cmd}`: {err}")))?;
 
-    let stdout_cap = tee_pipe(child.stdout.take().expect("stdout is piped"), false);
-    let stderr_cap = tee_pipe(child.stderr.take().expect("stderr is piped"), true);
+        let stdout_cap = tee_pipe(child.stdout.take().expect("stdout is piped"), false);
+        let stderr_cap = tee_pipe(child.stderr.take().expect("stderr is piped"), true);
 
-    let status = child
-        .wait()
-        .map_err(|err| MountError::msg(format!("`{cmd}` failed: {err}")))?;
+        let status = child
+            .wait()
+            .map_err(|err| MountError::msg(format!("`{cmd}` failed: {err}")))?;
 
-    let stderr = stderr_cap.finish();
-    let stdout = stdout_cap.finish();
+        let stderr = stderr_cap.finish();
+        let stdout = stdout_cap.finish();
 
-    if !status.success() {
-        return Err(extract_process_error(&stderr, &stdout, status));
-    }
-    Ok(())
+        if !status.success() {
+            return Err(extract_process_error(&stderr, &stdout, status));
+        }
+        Ok(())
+    })();
+    TtyMode::restore();
+    result
 }
 
 /// Resolve the mount point of the custom mount `name`: its `target` command's

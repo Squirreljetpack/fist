@@ -157,6 +157,7 @@ pub fn get_mm_cfg(
     }
 
     let tui = &mut mm_cfg.tui;
+    tui.preserve_tty_mode = true;
     // non-fullscreen by default
     if cfg.mm.fullscreen {
         tui.layout = None

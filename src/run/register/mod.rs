@@ -6,34 +6,26 @@ pub use execute::{ExecutionMode, resolve_target};
 pub use handlers::{paste_handler, query_handler, sync_handler};
 pub use help::{OverlayHelp, request_menu_help, request_overlay_help};
 
-use std::{
-    process::Stdio,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-};
+use std::process::Stdio;
 
-use cba::{bait::ResultExt, broc::CommandExt};
+use cba::broc::CommandExt;
 use easy_ext::ext;
 use log::{info, warn};
-use matchmaker::{message::Interrupt, preview::AppendOnly};
+use matchmaker::{message::Interrupt, preview::AppendOnly, tui::TtyMode};
 use tokio::io::AsyncReadExt;
 
-use crate::run::state::GLOBAL::db;
 use crate::{
     clipboard,
     run::{
         FsMatchmaker,
         item::PathItem,
         reload::fs_reload,
-        state::{ConfirmStderr, MenuCommandPaths, STACK, STORE, TASKS},
+        state::{MenuCommandPaths, STACK, STORE, TASKS},
         view::FsView,
     },
     utils::{
-        command::{command_from_script, forward_stderr, script_parts},
+        command::{command_from_script, script_parts},
         formatter::{format_item, format_state, format_state_at},
-        prompt::await_continue,
     },
 };
 
@@ -127,9 +119,11 @@ impl FsMatchmaker {
                 if mode == ExecutionMode::LuaCommandPaged {
                     let nav_cwd = STACK::nav_cwd();
                     run_menu_lua_paged(&lua_cmd, &paths, nav_cwd.as_ref());
+                    TtyMode::restore();
                 } else {
                     let nav_cwd = STACK::nav_cwd();
                     run_menu_lua(&lua_cmd, &paths, nav_cwd.as_ref(), true);
+                    TtyMode::restore();
                     if mode == ExecutionMode::MenuActionWait {
                         crate::utils::prompt::await_continue();
                     }
@@ -147,29 +141,8 @@ impl FsMatchmaker {
             let cwd = STACK::cwd();
             let vars = collect_exec_env(state, &path);
 
-            let mut builder = build_exec_command(mode, &cmd, cwd, vars).unwrap();
-            // Confirmed presets get their stderr forwarded through the terminal so
-            // the handler can tell whether anything was written; every other
-            // command writes to the terminal directly.
-            if STORE::take::<ConfirmStderr>().is_some()
-                && matches!(mode, ExecutionMode::Normal | ExecutionMode::Paged)
-            {
-                builder.stderr(Stdio::piped());
-            }
-            let Some(mut child) = builder._spawn() else {
-                return;
-            };
-            let stderr_written = Arc::new(AtomicBool::new(false));
-            if let Some(stderr) = child.stderr.take() {
-                forward_stderr(stderr, Arc::clone(&stderr_written));
-            }
-            let ok = wait_exec(mode, &cmd, child);
-            if stderr_written.load(Ordering::Relaxed) {
-                await_continue();
-            }
-            if ok {
-                db().bump_path(path.is_dir(), path);
-            }
+            let builder = build_exec_command(mode, &cmd, cwd, vars).unwrap();
+            run_exec(mode, &cmd, builder, path);
         });
     }
 
@@ -213,22 +186,10 @@ impl FsMatchmaker {
             let cwd = STACK::cwd();
             let vars = collect_exec_env(state, &path);
 
-            match build_exec_command(mode, &cmd, cwd, vars) {
-                Some(mut c) => {
-                    if mode == ExecutionMode::Copy {
-                        if let Some(contents) = c.read_to_string()._elog()
-                            && !contents.is_empty()
-                        {
-                            clipboard::copy_text(contents, true);
-                        };
-                    } else if let Some(child) = c._spawn() {
-                        if wait_exec(mode, &cmd, child) {
-                            db().bump_path(path.is_dir(), path);
-                        }
-                    };
-                }
-                None => {}
-            }
+            let Some(builder) = build_exec_command(mode, &cmd, cwd, vars) else {
+                return;
+            };
+            run_exec(mode, &cmd, builder, path);
         });
     }
 

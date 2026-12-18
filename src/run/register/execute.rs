@@ -1,18 +1,35 @@
-use std::process::{Command, Stdio};
+use std::{
+    process::{Command, Stdio},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
-use cba::broc::{CommandExt, EnvVars, tty_or_inherit};
+use cba::{
+    bait::ResultExt,
+    broc::{CommandExt, EnvVars, tty_or_inherit},
+};
 use log::info;
 #[cfg(unix)]
 use log::warn;
+use matchmaker::tui::TtyMode;
 
 use crate::{
     abspath::AbsPath,
     aliases::MMState,
     cli::paths::actions_dir,
+    clipboard,
     lua::{execute, load_script},
     pager,
-    run::state::{ExecuteHandlerShouldProcessParent, STACK, STORE, menu_actions},
-    utils::{command::command_from_script, formatter::format_state_at, prompt::await_continue},
+    run::state::{
+        ConfirmStderr, ExecuteHandlerShouldProcessParent, GLOBAL::db, STACK, STORE, menu_actions,
+    },
+    utils::{
+        command::{command_from_script, forward_stderr},
+        formatter::format_state_at,
+        prompt::await_continue,
+    },
 };
 
 /// Execution mode of the `FsAction::Execute*` variants, transported through
@@ -302,15 +319,51 @@ pub(super) fn build_exec_command(
     Some(builder)
 }
 
-/// Wait for a spawned child according to its mode and report whether the
-/// execution counts as successful (used for the db bump). The silent modes do
-/// not wait: a successful spawn counts, child completion is unknown.
-pub(super) fn wait_exec(
+/// Run a command according to its mode: spawn, restore terminal mode before
+/// any prompt, wait/page, and bump the selected path on success.
+pub(super) fn run_exec(
     mode: ExecutionMode,
     cmd: &str,
-    mut child: std::process::Child,
-) -> bool {
-    match mode {
+    mut builder: Command,
+    path: AbsPath,
+) {
+    if mode == ExecutionMode::Copy {
+        if let Some(contents) = builder.read_to_string()._elog()
+            && !contents.is_empty()
+        {
+            clipboard::copy_text(contents, true);
+        }
+        return;
+    }
+
+    // Confirmed presets get their stderr forwarded through the terminal so we
+    // can tell whether anything was written; other commands use the terminal
+    // directly.
+    if STORE::take::<ConfirmStderr>().is_some()
+        && matches!(mode, ExecutionMode::Normal | ExecutionMode::Paged)
+    {
+        builder.stderr(Stdio::piped());
+    }
+
+    let preserve_tty_mode = matches!(
+        mode,
+        ExecutionMode::Normal
+            | ExecutionMode::Paged
+            | ExecutionMode::Inherit
+            | ExecutionMode::ExecuteOrConfirm
+            | ExecutionMode::ExecuteWait
+    );
+    let Some(mut child) = builder._spawn() else {
+        return;
+    };
+
+    let stderr_written = Arc::new(AtomicBool::new(false));
+    if let Some(stderr) = child.stderr.take() {
+        forward_stderr(stderr, Arc::clone(&stderr_written));
+    }
+
+    let mut prompt = false;
+    let ok = match mode {
         ExecutionMode::Paged => match pager::page_child(child) {
             Ok(ok) => {
                 info!("Command [{cmd}] paged (success={ok})");
@@ -321,7 +374,7 @@ pub(super) fn wait_exec(
                 false
             }
         },
-        ExecutionMode::Detached | ExecutionMode::Silent => false,
+        ExecutionMode::Detached | ExecutionMode::Silent => return,
         ExecutionMode::Normal | ExecutionMode::Inherit => match child.wait() {
             Ok(i) => {
                 info!("Command [{cmd}] exited with {i}");
@@ -335,22 +388,28 @@ pub(super) fn wait_exec(
         ExecutionMode::ExecuteOrConfirm | ExecutionMode::ExecuteWait => match child.wait() {
             Ok(i) => {
                 info!("Command [{cmd}] exited with {i}");
-                if mode == ExecutionMode::ExecuteWait
-                    || (mode == ExecutionMode::ExecuteOrConfirm && i.code().is_some_and(|c| c != 0))
-                {
-                    await_continue();
-                }
+                prompt = mode == ExecutionMode::ExecuteWait
+                    || (mode == ExecutionMode::ExecuteOrConfirm
+                        && i.code().is_some_and(|c| c != 0));
                 i.success()
             }
             Err(e) => {
                 info!("Failed to wait on command [{cmd}]: {e}");
-                if mode == ExecutionMode::ExecuteWait {
-                    await_continue();
-                }
+                prompt = mode == ExecutionMode::ExecuteWait;
                 false
             }
         },
         _ => true,
+    };
+
+    if preserve_tty_mode {
+        TtyMode::restore();
+    }
+    if prompt || stderr_written.load(Ordering::Relaxed) {
+        await_continue();
+    }
+    if ok {
+        db().bump_path(path.is_dir(), path);
     }
 }
 
