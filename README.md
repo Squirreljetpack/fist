@@ -15,7 +15,9 @@ For example:
 - **Move files:** Run `x Do` to browse `~/Downloads`, type `.pn` to filter to `png`, `ctrl-a + ctrl-x` to cut all, `ctrl+g` to list [frecent](https://en.wikipedia.org/wiki/Frecency) directories, type `P` and accept the top `~/Pictures` result, then press a final `ctrl-v` to paste.
 - **Find an old note:** Check the [file history](#History) view, or type a word from the note straight into the full-text [search pane](#search).
 
-https://github.com/user-attachments/assets/449f09bf-b3fd-49ad-83ad-e7941f5c399f
+<!-- https://github.com/user-attachments/assets/449f09bf-b3fd-49ad-83ad-e7941f5c399f -->
+
+https://github.com/user-attachments/assets/759d6ee1-756c-46ff-97c5-07d11b54b4b8
 
 [^not-mouse]: & keyboard, obviously
 

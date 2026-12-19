@@ -157,7 +157,7 @@ extended = [
             "1|application/pdf",
         ],
     ],
-    [["mpv"], ["cat:video", "video/*", "have:mpv", "session"]],
+    [["mpv"], ["cat:video", "video/*", "1|ext:gif", "have:mpv", "session"]],
     # [ [ "rainfrog" ], [ "application/vnd.sqlite3" ] ],
     # [ ["fx"], [ ".yml", ".json", ".jsonl", ".yaml", ".jsonh" ] ],
 ]
@@ -224,16 +224,16 @@ mkdir -p "$(dirname "$out")"
 tmp="${out}.tmp.$$"
 ok=0
 if command -v ffmpegthumbnailer >/dev/null 2>&1; then
-    if ffmpegthumbnailer -i {} -o "$tmp" -s 512 -c jpeg </dev/null 2>/dev/null && [ -s "$tmp" ]; then
+    if ffmpegthumbnailer -i {} -o "$tmp" -s 1024 -c jpeg </dev/null 2>/dev/null && [ -s "$tmp" ]; then
         ok=1
     else
         rm -f "$tmp"
     fi
 fi
 if [ "$ok" -eq 0 ] && command -v ffmpeg >/dev/null 2>&1; then
-    if ffmpeg -nostdin -v error -y -ss 1 -i {} -frames:v 1 -vf "scale='min(512,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+    if ffmpeg -nostdin -v error -y -ss 1 -i {} -frames:v 1 -vf "scale='min(1024,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
         ok=1
-    elif ffmpeg -nostdin -v error -y -ss 0 -i {} -frames:v 1 -vf "scale='min(512,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+    elif ffmpeg -nostdin -v error -y -ss 0 -i {} -frames:v 1 -vf "scale='min(1024,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
         ok=1
     else
         rm -f "$tmp"

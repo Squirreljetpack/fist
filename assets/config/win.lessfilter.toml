@@ -151,7 +151,7 @@ extended = [
             "1|application/pdf",
         ],
     ],
-    [["mpv"], ["cat:video", "video/*", "have:mpv", "session"]],
+    [["mpv"], ["cat:video", "video/*", "1|ext:gif", "have:mpv", "session"]],
     # [ [ "rainfrog" ], [ "application/vnd.sqlite3" ] ],
     # [ ["fx"], [ ".yml", ".json", ".jsonl", ".yaml", ".jsonh" ] ],
 ]
@@ -224,7 +224,7 @@ if ($dir) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
 $tmp = "$out.tmp.$PID"
 $ok = $false
 if (Get-Command ffmpegthumbnailer -ErrorAction SilentlyContinue) {
-    & ffmpegthumbnailer -i {} -o $tmp -s 512 -c jpeg 2>$null
+    & ffmpegthumbnailer -i {} -o $tmp -s 1024 -c jpeg 2>$null
     if ($LASTEXITCODE -eq 0 -and (Test-Path $tmp) -and (Get-Item $tmp).Length -gt 0) {
         $ok = $true
     } else {
@@ -233,7 +233,7 @@ if (Get-Command ffmpegthumbnailer -ErrorAction SilentlyContinue) {
 }
 if (-not $ok -and (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
     foreach ($ss in @('1', '0')) {
-        & ffmpeg -nostdin -v error -y -ss $ss -i {} -frames:v 1 -vf "scale='min(512,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 $tmp 2>$null
+        & ffmpeg -nostdin -v error -y -ss $ss -i {} -frames:v 1 -vf "scale='min(1024,iw)':-2,format=yuvj420p" -c:v mjpeg -f image2 $tmp 2>$null
         if ($LASTEXITCODE -eq 0 -and (Test-Path $tmp) -and (Get-Item $tmp).Length -gt 0) {
             $ok = $true
             break

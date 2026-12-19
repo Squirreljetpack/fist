@@ -169,7 +169,14 @@ partial = [
     "matchmaker-partial",
 ]
 
-image-defaults = ["image/png", "image/jpeg", "image/webp", "matchmaker-lib/image", "matchmaker-lib/image-svg"]
+image-defaults = [
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "matchmaker-lib/image",
+    "matchmaker-lib/image-svg",
+]
 image-all = [
     "image/png",
     "image/jpeg",

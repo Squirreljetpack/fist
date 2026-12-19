@@ -242,7 +242,7 @@ fn macos_qlmanage_thumbnail(
 
     // qlmanage can hang indefinitely on unsupported containers (e.g. .mkv).
     let succeeded = Command::new("qlmanage")
-        .args(["-t", "-s", "512", "-o"])
+        .args(["-t", "-s", "1024", "-o"])
         .arg(&staging)
         .arg(canonical)
         .status_with_timeout(Duration::from_millis(800))
