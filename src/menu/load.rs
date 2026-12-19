@@ -138,10 +138,17 @@ impl MenuActions {
         let mut merged = Self::new();
         let mut live = HashSet::new();
         let mut errors = Vec::new();
-        let primary_file: ActionFile =
-            cba::bo::load_type_or_default(primary, Some(&mut |e| errors.push(e)), |s| {
-                toml::from_str(s)
-            });
+        let primary_file: ActionFile = if primary.is_file() {
+            match cba::bo::load_type(primary, |s| toml::from_str(s)) {
+                Ok(file) => file,
+                Err(e) => {
+                    errors.push(e.to_string());
+                    ActionFile::default()
+                }
+            }
+        } else {
+            ActionFile::default()
+        };
         if let Err(e) =
             merge_action_file(&mut merged, &mut live, primary, primary_file, filter, true)
         {
