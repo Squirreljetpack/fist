@@ -1,5 +1,7 @@
 # F:st - file manager tui
 
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/fist/)
+
 Doing stuff with files mostly reduces to 2 steps: browse, act — and repeat until ~~dead~~ done.
 
 ---
