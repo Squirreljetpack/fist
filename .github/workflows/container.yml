@@ -11,6 +11,10 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: container-image
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write

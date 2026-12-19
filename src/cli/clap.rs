@@ -116,6 +116,7 @@ pub struct CliOpts {
     pub lock_prompt: Option<When>,
 
     #[arg(long, global = true)]
+    /// Swap Accept and Print actions
     pub alt_accept: bool,
 
     /// Capability tier restricting the available actions.

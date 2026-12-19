@@ -72,9 +72,34 @@ fs --dump-config
 
 ---
 
-##### Container
+##### ssh
 
-Try f:st in a container[^podman] (100MB) so that it doesn't touch your system:
+Try it over ssh through a GitHub Codespace:
+
+```sh
+unset GITHUB_TOKEN=
+
+# ensure auth
+gh auth status --active -h github.com 2>/dev/null |
+     grep -Eq "'codespace'.*'repo'|'repo'.*'codespace'" ||
+     gh auth login -s codespace,repo
+
+# start or resume
+n=$(gh codespace list -R Squirreljetpack/fist \
+ --json name,state,lastUsedAt \
+ --jq 'map(select(.state == "Available" or .state == "Shutdown"))
+       | sort_by(.lastUsedAt) | reverse | .[0].name // empty')
+
+if [ -z "$n" ]; then
+ n=$(gh codespace create -R Squirreljetpack/fist -m basicLinux32gb)
+fi
+
+gh codespace ssh -c "$n" -- -t 'cd ~/demo && fs'
+
+# when done: gh codespace delete -c "$n"
+```
+
+or try it in a container[^podman] (100MB) so that it doesn't touch your system:
 
 ```sh
 # isolated sandbox
@@ -84,16 +109,6 @@ docker run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest
 ```sh
 # sandbox with your current directory mounted with write permissions
 docker run --rm --network=none -it --user "$(id -u):$(id -g)" -v "${PWD}:/work" ghcr.io/squirreljetpack/fist:latest /work
-```
-
-Or try it from your shell in a GitHub Codespace:
-
-```sh
-# over ssh (no container, github codespaces)
-unset GITHUB_TOKEN
-gh auth login -s codespace,repo
-n=$(gh codespace create -R Squirreljetpack/fist 2>/dev/null | tail -1) && gh codespace ssh -c "$n" -- -t 'cd ~/demo && fs'
-# when done: gh codespace delete -c "$n"
 ```
 
 [^podman]: With Podman, swap `docker` for `podman` and `--user "$(id -u):$(id -g)"` for `--userns=keep-id`. If without docker on macos, `brew install container && container system start && container run --rm --network=none -it ghcr.io/squirreljetpack/fist:latest`. On Windows, use Docker Desktop and drop `--user`.

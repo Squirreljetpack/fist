@@ -2,15 +2,13 @@ name: Codespaces image
 
 on:
   push:
-    branches: [main]
-    paths-ignore:
-      - "README*.md"
-      - "LICENSE*"
+    tags:
+      - "**[0-9]+.[0-9]+.[0-9]+*"
   workflow_dispatch:
 
 concurrency:
-  group: codespaces-image-${{ github.ref }}
-  cancel-in-progress: true
+  group: codespaces-image
+  cancel-in-progress: false
 
 permissions:
   contents: read
