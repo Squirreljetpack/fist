@@ -17,7 +17,7 @@ For example:
 
 <!-- https://github.com/user-attachments/assets/449f09bf-b3fd-49ad-83ad-e7941f5c399f -->
 
-https://github.com/user-attachments/assets/759d6ee1-756c-46ff-97c5-07d11b54b4b8
+https://github.com/user-attachments/assets/460f085b-abbc-4cd8-9132-6aa480916d20
 
 [^not-mouse]: & keyboard, obviously
 

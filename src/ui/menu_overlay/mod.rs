@@ -36,7 +36,7 @@ use crate::{
         state::{GLOBAL, MenuPrompt, PromptKind, STORE, menu_actions},
     },
     ui::{
-        OVERLAY_TICK_RATE,
+        OVERLAY_TICK_RATE, default_query_frame,
         picker_mouse::{PickerMouse, PickerMouseEvent},
         prompt_overlay::{PromptConfig, PromptOverlay},
     },
@@ -57,6 +57,8 @@ const MENU_WIDTH_POINTS: &[(u16, Percentage)] = &[(40, Percentage::new(50))];
 pub struct MenuConfig {
     #[serde(with = "frame_result")]
     pub frame: Result<FrameSetting, PartialFrameSetting>,
+    /// Query frame.
+    pub query_frame: FrameSetting,
     /// Minimum menu width.
     pub min_width: u16,
     /// Maximum menu content width (`0` = compute automatically from all
@@ -85,6 +87,7 @@ impl Default for MenuConfig {
         };
         Self {
             frame: Err(frame),
+            query_frame: default_query_frame(),
             min_width: 16,
             max_width: 0,
             min_height: 12,
@@ -130,9 +133,10 @@ impl MenuOverlay {
         prompt_config: PromptConfig,
         actions: Option<MenuActions>,
     ) -> Self {
-        // The query bar is not configurable: a default QueryUI with no prompt.
+        // The query bar has no prompt.
         let query = QueryUI::new(QueryConfig {
             prompt: String::new(),
+            frame: config.query_frame.clone(),
             ..Default::default()
         });
         // The results indentation is always empty and rows always span the
@@ -202,20 +206,16 @@ impl MenuOverlay {
         });
     }
 
-    /// Split `inner` into `(input, results)` rows, reserving a 1-row gap.
+    /// Split `inner` into `(input, results)` rows.
     fn inner_chunks(
         &self,
         inner: Rect,
     ) -> [Rect; 2] {
         let chunks = Layout::default()
             .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(self.query.height()),
-                Constraint::Length(1),
-                Constraint::Fill(1),
-            ])
+            .constraints([Constraint::Length(self.query.height()), Constraint::Fill(1)])
             .split(inner);
-        [chunks[0], chunks[2]]
+        [chunks[0], chunks[1]]
     }
 
     /// Guidance for the custom actions currently listed in the menu, in menu

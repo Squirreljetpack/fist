@@ -6,8 +6,8 @@ use matchmaker::{
     Selector,
     action::Action,
     config::{
-        CursorSetting, FrameSetting, OverlayLayoutSettings, Percentage, QueryConfig, ResultsConfig,
-        RowConnectionStyle,
+        CursorSetting, FrameSetting, OverlayLayoutSettings, PartialFrameSetting, Percentage,
+        QueryConfig, ResultsConfig, RowConnectionStyle,
     },
     message::BindDirective,
     nucleo::{ColumnIndexable, ColumnOptions, Injector, Worker},
@@ -17,7 +17,7 @@ use matchmaker::{
         SizeHint, utils,
     },
 };
-use ratatui::widgets::Clear;
+use ratatui::widgets::{Borders, Clear, Padding};
 
 use crate::{
     aliases::RenderCtx,
@@ -29,9 +29,10 @@ use crate::{
         state::{GLOBAL, STACK},
     },
     ui::{
-        OVERLAY_TICK_RATE,
+        OVERLAY_TICK_RATE, default_query_frame,
         picker_mouse::{PickerMouse, PickerMouseEvent},
     },
+    utils::serde::frame_result,
 };
 
 const COLUMNS: [&str; 2] = ["name", "description"];
@@ -129,10 +130,21 @@ const VIEW_ITEMS: [(ViewKind, &str, &str, char); 10] = [
 ];
 
 /// The static rows followed by one entry per configured stash, the unnamed
-/// default stash included.
+/// default stash included, omitting the current view.
 fn view_items() -> Vec<ViewItem> {
     let has_prev = STACK::has_prev();
     let has_next = STACK::has_next();
+    let current = STACK::with_current(|view| match view {
+        FsView::Nav { .. } => Some(ViewKind::Nav),
+        FsView::Find { .. } => Some(ViewKind::Find),
+        FsView::Search { .. } => Some(ViewKind::Search),
+        FsView::Folders { .. } => Some(ViewKind::Folders),
+        FsView::Files { .. } => Some(ViewKind::Files),
+        FsView::Programs { .. } => Some(ViewKind::Programs),
+        FsView::Mounts { .. } => Some(ViewKind::Mounts),
+        FsView::Stash { stash_name, .. } => Some(ViewKind::Stash(stash_name.clone())),
+        FsView::Custom { .. } => None,
+    });
     let mut items: Vec<ViewItem> = VIEW_ITEMS
         .iter()
         .filter(|(kind, ..)| match kind {
@@ -152,6 +164,7 @@ fn view_items() -> Vec<ViewItem> {
     let mut names: Vec<&String> = stashes.keys().collect();
     names.sort();
     items.extend(names.into_iter().map(|name| ViewItem::stash(name)));
+    items.retain(|item| current.as_ref() != Some(&item.kind));
     items
 }
 
@@ -176,10 +189,37 @@ fn open_history(
     fs_reload(state, true, false);
 }
 
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SwitchMenuConfig {
+    #[serde(with = "frame_result")]
+    pub frame: Result<FrameSetting, PartialFrameSetting>,
+    /// Query frame.
+    pub query_frame: FrameSetting,
+    pub results: ResultsConfig,
+}
+
+impl Default for SwitchMenuConfig {
+    fn default() -> Self {
+        Self {
+            frame: Err(PartialFrameSetting {
+                title: Some("Switch View".into()),
+                sides: Some(Borders::ALL),
+                padding: Some(Padding::new(2, 2, 0, 1).into()),
+                ..Default::default()
+            }),
+            query_frame: default_query_frame(),
+            results: ResultsConfig {
+                min_width_from_cols: false,
+                ..Default::default()
+            },
+        }
+    }
+}
+
 /// Fuzzy picker overlay listing the available view types and stack navigation.
 pub struct SwitchViewOverlay {
-    frame: FrameSetting,
-    outer_dim: bool,
+    config: SwitchMenuConfig,
     query: QueryUI,
     results: ResultsUI,
     worker: Option<Worker<ViewItem, ()>>,
@@ -191,25 +231,18 @@ pub struct SwitchViewOverlay {
 }
 
 impl SwitchViewOverlay {
-    pub fn new(
-        mut frame: FrameSetting,
-        outer_dim: bool,
-    ) -> Self {
-        frame.title = "Switch View".to_string();
+    pub fn new(config: SwitchMenuConfig) -> Self {
         let query = QueryUI::new(QueryConfig {
             prompt: String::new(),
+            frame: config.query_frame.clone(),
             ..Default::default()
         });
-        let mut results_config = ResultsConfig {
-            min_width_from_cols: false,
-            ..Default::default()
-        };
+        let mut results_config = config.results.clone();
         results_config.multi_prefix = String::new();
         results_config.default_prefix = String::new();
         results_config.row_connection = RowConnectionStyle::Full;
         Self {
-            frame,
-            outer_dim,
+            config,
             query,
             results: ResultsUI::new(results_config),
             worker: None,
@@ -219,6 +252,10 @@ impl SwitchViewOverlay {
             query_dirty: true,
             mouse: PickerMouse::default(),
         }
+    }
+
+    fn frame(&self) -> &FrameSetting {
+        self.config.frame.as_ref().unwrap()
     }
 
     fn current_item(&self) -> Option<(u32, &ViewItem)> {
@@ -297,7 +334,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
         mouse: crossterm::event::MouseEvent,
         state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
-        let inner = self.frame.inner_of(self.area);
+        let inner = self.frame().inner_of(self.area);
         let [input, results] = self.inner_chunks(inner);
         match self.mouse.handle(
             mouse,
@@ -411,9 +448,9 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
             .max()
             .unwrap_or(0);
         let content_width = max_name + max_desc + self.results.config.column_spacing.0;
-        let min_width = content_width.saturating_add(self.frame.width());
+        let min_width = content_width.saturating_add(self.frame().width());
         let min_height =
-            (self.items.len() as u16 + self.query.height()).saturating_add(self.frame.height());
+            (self.items.len() as u16 + self.query.height()).saturating_add(self.frame().height());
 
         self.area = utils::default_area(
             [
@@ -432,7 +469,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
             ui_area,
         );
 
-        let inner = self.frame.inner_of(self.area);
+        let inner = self.frame().inner_of(self.area);
         let [input, results] = self.inner_chunks(inner);
         self.query.update_width(input.width);
 
@@ -461,14 +498,10 @@ impl Overlay<FsAction, PathItem, RenderCtx> for SwitchViewOverlay {
         self.results
             .update_table(worker, &self.selector, &mut matchmaker::matcher::matcher());
 
-        if self.outer_dim {
-            utils::dim_surroundings(frame, self.area);
-        }
-
         frame.render_widget(Clear, self.area);
-        frame.render_widget(self.frame.as_block(), self.area);
+        frame.render_widget(self.frame().as_block(), self.area);
 
-        let inner = self.frame.inner_of(self.area);
+        let inner = self.frame().inner_of(self.area);
         let [input, results] = self.inner_chunks(inner);
 
         self.query.scroll_to_cursor();

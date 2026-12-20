@@ -140,6 +140,7 @@ frame = { sides = "BOTTOM", fg = "red", ui_reverse = true }
 "ctrl-`" = "Jump(~,/)" # requires keyboard enhancement
 "alt-`" = "Jump(~,/)"
 "alt-shift-o" = "Programs"
+# "alt-m" = "Mounts"
 "alt-v" = "ShowViews"
 
 ### Display

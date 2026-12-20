@@ -244,6 +244,8 @@ pub async fn start(
         options,
         prompt,
         menu,
+        switch_menu,
+        preview_menu,
         confirm,
         item_options,
         tui,
@@ -312,10 +314,8 @@ pub async fn start(
         menu.min_width,
         "\nNo available\nactions",
     );
-    let switch_view_overlay =
-        SwitchViewOverlay::new(menu.frame.as_ref().unwrap().clone(), overlay.outer_dim);
-    let preview_menu_overlay =
-        PreviewMenuOverlay::new(preview_menu_binds, menu.frame.as_ref().unwrap().clone());
+    let switch_menu_overlay = SwitchViewOverlay::new(switch_menu);
+    let preview_menu_overlay = PreviewMenuOverlay::new(preview_menu_binds, preview_menu);
     let builder = PickOptions::new()
         .previewer(previewer)
         .event_loop(event_loop)
@@ -350,7 +350,7 @@ pub async fn start(
     let mut builder = builder
         .overlay(MenuOverlay::new(menu, prompt, None))
         .overlay(empty_overlay)
-        .overlay(switch_view_overlay)
+        .overlay(switch_menu_overlay)
         .overlay(preview_menu_overlay);
 
     let render_tx = builder.render_tx();

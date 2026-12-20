@@ -15,8 +15,8 @@ use matchmaker::{
     action::Action,
     binds::ResolvedBindMap,
     config::{
-        CursorSetting, FrameSetting, OverlayLayoutSettings, QueryConfig, ResultsConfig,
-        RowConnectionStyle,
+        CursorSetting, FrameSetting, OverlayLayoutSettings, PartialFrameSetting, QueryConfig,
+        ResultsConfig, RowConnectionStyle,
     },
     message::BindDirective,
     nucleo::{ColumnIndexable, ColumnOptions, Injector, Worker},
@@ -28,7 +28,7 @@ use matchmaker::{
 };
 use ratatui::{
     prelude::*,
-    widgets::{Clear, Paragraph},
+    widgets::{Borders, Clear, Padding, Paragraph},
 };
 
 use crate::{
@@ -40,9 +40,10 @@ use crate::{
         state::GLOBAL,
     },
     ui::{
-        OVERLAY_TICK_RATE,
+        OVERLAY_TICK_RATE, default_query_frame,
         picker_mouse::{PickerMouse, PickerMouseEvent},
     },
+    utils::serde::frame_result,
 };
 use fist_types::When;
 
@@ -259,12 +260,41 @@ fn refresh_checked(
     changed
 }
 
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PreviewMenuConfig {
+    #[serde(with = "frame_result")]
+    pub frame: Result<FrameSetting, PartialFrameSetting>,
+    /// Query frame.
+    pub query_frame: FrameSetting,
+    pub results: ResultsConfig,
+}
+
+impl Default for PreviewMenuConfig {
+    fn default() -> Self {
+        Self {
+            frame: Err(PartialFrameSetting {
+                title: Some("Preview".into()),
+                sides: Some(Borders::ALL),
+                padding: Some(Padding::new(2, 2, 0, 1).into()),
+                ..Default::default()
+            }),
+            query_frame: default_query_frame(),
+            results: ResultsConfig {
+                min_width_from_cols: false,
+                right_align_last: true,
+                ..Default::default()
+            },
+        }
+    }
+}
+
 /// Picker overlay listing the currently bound preview modes and lessfilter
 /// actions.
 pub struct PreviewMenuOverlay {
     binds_ptr: Arc<ArcSwap<ResolvedBindMap<FsAction>>>,
     loaded_binds: Option<Arc<ResolvedBindMap<FsAction>>>,
-    frame: FrameSetting,
+    config: PreviewMenuConfig,
     query: QueryUI,
     results: ResultsUI,
     worker: Option<Worker<PreviewMenuItem, ()>>,
@@ -278,25 +308,21 @@ pub struct PreviewMenuOverlay {
 impl PreviewMenuOverlay {
     pub fn new(
         binds_ptr: Arc<ArcSwap<ResolvedBindMap<FsAction>>>,
-        mut frame: FrameSetting,
+        config: PreviewMenuConfig,
     ) -> Self {
-        frame.title = "Preview".to_string();
         let query = QueryUI::new(QueryConfig {
             prompt: String::new(),
+            frame: config.query_frame.clone(),
             ..Default::default()
         });
-        let results_config = ResultsConfig {
-            min_width_from_cols: false,
-            right_align_last: true,
-            multi_prefix: String::new(),
-            default_prefix: String::new(),
-            row_connection: RowConnectionStyle::Full,
-            ..Default::default()
-        };
+        let mut results_config = config.results.clone();
+        results_config.multi_prefix = String::new();
+        results_config.default_prefix = String::new();
+        results_config.row_connection = RowConnectionStyle::Full;
         Self {
             binds_ptr,
             loaded_binds: None,
-            frame,
+            config,
             query,
             results: ResultsUI::new(results_config),
             worker: None,
@@ -306,6 +332,10 @@ impl PreviewMenuOverlay {
             query_dirty: true,
             mouse: PickerMouse::default(),
         }
+    }
+
+    fn frame(&self) -> &FrameSetting {
+        self.config.frame.as_ref().unwrap()
     }
 
     fn inner_chunks(
@@ -413,7 +443,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PreviewMenuOverlay {
         mouse: MouseEvent,
         _state: &mut MMState<'_, PathItem, RenderCtx>,
     ) -> OverlayEffect {
-        let inner = self.frame.inner_of(self.area);
+        let inner = self.frame().inner_of(self.area);
         let [input, results] = self.inner_chunks(inner);
         match self.mouse.handle(
             mouse,
@@ -513,11 +543,11 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PreviewMenuOverlay {
         let spacing = self.results.config.column_spacing.0;
         let content_width = label_width + keys_width + spacing;
         let min_width = content_width
-            .saturating_add(self.frame.width())
+            .saturating_add(self.frame().width())
             .max(MIN_WIDTH);
         let max_width = (min_width + 24).min(MAX_WIDTH.max(min_width));
         let rows = self.items.len().max(1) as u16;
-        let min_height = (rows + self.query.height()).saturating_add(self.frame.height());
+        let min_height = (rows + self.query.height()).saturating_add(self.frame().height());
         self.area = utils::default_area(
             [
                 SizeHint {
@@ -535,7 +565,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PreviewMenuOverlay {
             ui_area,
         );
 
-        let inner = self.frame.inner_of(self.area);
+        let inner = self.frame().inner_of(self.area);
         let [input, results] = self.inner_chunks(inner);
         self.query.update_width(input.width);
 
@@ -551,8 +581,8 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PreviewMenuOverlay {
         frame: &mut Frame,
     ) {
         frame.render_widget(Clear, self.area);
-        frame.render_widget(self.frame.as_block(), self.area);
-        let inner = self.frame.inner_of(self.area);
+        frame.render_widget(self.frame().as_block(), self.area);
+        let inner = self.frame().inner_of(self.area);
         let [input, results] = self.inner_chunks(inner);
 
         let p = self.query.cursor_offset(&input);

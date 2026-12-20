@@ -19,8 +19,9 @@ use crate::{
     lessfilter::Preset,
     ui::{
         confirm_overlay::ConfirmConfig, item_options_overlay::ItemOptionsConfig,
-        menu_overlay::MenuConfig, options_overlay::OptionsConfig, prompt_overlay::PromptConfig,
-        queue_overlay::QueueConfig,
+        menu_overlay::MenuConfig, options_overlay::OptionsConfig,
+        preview_menu_overlay::PreviewMenuConfig, prompt_overlay::PromptConfig,
+        queue_overlay::QueueConfig, switch_view_overlay::SwitchMenuConfig,
     },
 };
 use fist_types::When;
@@ -59,6 +60,12 @@ pub struct MMConfig {
     pub prompt: PromptConfig,
     #[serde(default)]
     pub menu: MenuConfig,
+    /// View picker overlay
+    #[serde(default)]
+    pub switch_menu: SwitchMenuConfig,
+    /// Preview context menu overlay
+    #[serde(default)]
+    pub preview_menu: PreviewMenuConfig,
     #[serde(default)]
     pub confirm: ConfirmConfig,
     /// Per-row queue item options overlay
@@ -181,6 +188,16 @@ pub fn get_mm_cfg(
         let mut full = mm_cfg.overlay.frame.clone();
         full.apply(p);
         mm_cfg.menu.frame = Ok(full)
+    }
+    if let Err(p) = mm_cfg.switch_menu.frame {
+        let mut full = mm_cfg.overlay.frame.clone();
+        full.apply(p);
+        mm_cfg.switch_menu.frame = Ok(full)
+    }
+    if let Err(p) = mm_cfg.preview_menu.frame {
+        let mut full = mm_cfg.overlay.frame.clone();
+        full.apply(p);
+        mm_cfg.preview_menu.frame = Ok(full)
     }
     if let Err(p) = mm_cfg.queue.frame {
         let mut full = mm_cfg.overlay.frame.clone();

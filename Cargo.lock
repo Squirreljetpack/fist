@@ -626,7 +626,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cli_boilerplate_automation"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anstream",
  "anstyle",
@@ -3300,7 +3300,7 @@ dependencies = [
 
 [[package]]
 name = "matchmaker-lib"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "ansi-to-tui",
  "anyhow",
@@ -3386,7 +3386,7 @@ dependencies = [
 
 [[package]]
 name = "matchmaker-partial-macros"
-version = "0.2.7"
+version = "0.3.1"
 dependencies = [
  "proc-macro2",
  "quote",

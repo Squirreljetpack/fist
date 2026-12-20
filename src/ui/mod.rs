@@ -12,6 +12,15 @@ pub mod prompt_overlay;
 pub mod queue_overlay;
 pub mod switch_view_overlay;
 
+use matchmaker::config::FrameSetting;
+
+pub(crate) fn default_query_frame() -> FrameSetting {
+    FrameSetting {
+        padding: ratatui::widgets::Padding::new(0, 0, 0, 1).into(),
+        ..Default::default()
+    }
+}
+
 /// Registration order of overlays passed to `PickOptions::overlay` in `crate::run::start`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
