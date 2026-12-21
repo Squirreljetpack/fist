@@ -169,9 +169,14 @@ pub struct MiscConfig {
     pub max_log_size: u64,
     /// Pass the spawning command to this instead of invoking it directly.
     pub spawn_with: Vec<String>,
-    /// Shell to execute scripts with, e.g. `["bash", "-c"]`. Empty (the
-    /// default) uses `$SHELL` (or `/bin/sh`).
+    /// Shell to execute foreground interactive commands with, e.g.
+    /// `["zsh", "-lic"]`. Empty (the default) uses `$SHELL` (or `/bin/sh`).
     pub shell: Vec<String>,
+    /// Shell to execute non-interactive/background commands with (silent/async
+    /// execute bindings, mount target probes, reloads, lessfilter custom
+    /// actions), e.g. `["bash", "-c"]`. Empty (the default) uses `$SHELL` (or
+    /// `/bin/sh`).
+    pub noninteractive_shell: Vec<String>,
     pub list_absolute_paths: bool,
 }
 
@@ -183,6 +188,7 @@ impl Default for MiscConfig {
             max_log_size: DEFAULT_MAX_LOG_SIZE,
             spawn_with: Vec::new(),
             shell: Vec::new(),
+            noninteractive_shell: Vec::new(),
             list_absolute_paths: false,
         }
     }

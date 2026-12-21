@@ -10,27 +10,47 @@ use std::sync::{
 use cba::broc::SHELL;
 
 static CUSTOM_SHELL: OnceLock<Vec<OsString>> = OnceLock::new();
+static NONINTERACTIVE_SHELL: OnceLock<Vec<OsString>> = OnceLock::new();
 
 fn default_shell() -> Vec<OsString> {
     let (def_sh, def_arg) = &*SHELL;
     vec![OsString::from(def_sh), OsString::from(def_arg)]
 }
 
-/// Configure the custom shell used to run execute commands, custom mounts, and
-/// script actions (for example `["bash", "-c"]`). When empty, stores [`SHELL`].
-pub fn init_shell(shell: &[String]) {
-    let resolved = if shell.first().is_some_and(|s| !s.is_empty()) {
+fn resolve_shell(shell: &[String]) -> Vec<OsString> {
+    if shell.first().is_some_and(|s| !s.is_empty()) {
         shell.iter().map(OsString::from).collect()
     } else {
         default_shell()
-    };
-    let _ = CUSTOM_SHELL.set(resolved);
+    }
 }
 
-/// Build `(program, args)` to run `script` through the configured shell (or
-/// [`SHELL`] when unconfigured), appending the empty `$0` placeholder on unix.
+/// Configure the shells used for foreground interactive commands (`misc.shell`)
+/// and non-interactive/background commands (`misc.noninteractive_shell`).
+/// Empty entries fall back to [`SHELL`].
+pub fn init_shell(
+    shell: &[String],
+    noninteractive_shell: &[String],
+) {
+    let _ = CUSTOM_SHELL.set(resolve_shell(shell));
+    let _ = NONINTERACTIVE_SHELL.set(resolve_shell(noninteractive_shell));
+}
+
+fn build_shell_command(
+    shell: &[OsString],
+    script: &str,
+) -> std::process::Command {
+    let mut cmd = std::process::Command::new(&shell[0]);
+    cmd.args(&shell[1..]).arg(script);
+    #[cfg(unix)]
+    cmd.arg("");
+    cmd
+}
+
+/// Build `(program, args)` to run `script` through `misc.noninteractive_shell`
+/// (falling back to [`SHELL`]), appending the empty `$0` placeholder on unix.
 pub fn script_parts(script: &str) -> (OsString, Vec<OsString>) {
-    let shell = CUSTOM_SHELL.get_or_init(default_shell);
+    let shell = NONINTERACTIVE_SHELL.get_or_init(default_shell);
     let mut args = Vec::with_capacity(shell.len() + usize::from(cfg!(unix)));
     args.extend_from_slice(&shell[1..]);
     args.push(OsString::from(script));
@@ -43,15 +63,19 @@ pub fn script_parts(script: &str) -> (OsString, Vec<OsString>) {
     (shell[0].clone(), args)
 }
 
-/// Build a [`std::process::Command`] to run `script` through the configured shell
-/// (or [`SHELL`] when unconfigured), appending the empty `$0` placeholder on unix.
-pub fn command_from_script(script: &str) -> std::process::Command {
-    let shell = CUSTOM_SHELL.get_or_init(default_shell);
-    let mut cmd = std::process::Command::new(&shell[0]);
-    cmd.args(&shell[1..]).arg(script);
-    #[cfg(unix)]
-    cmd.arg("");
-    cmd
+/// Build a [`std::process::Command`] to run `script` through `misc.shell` when
+/// `interactive` is true, or `misc.noninteractive_shell` when false (both
+/// falling back to [`SHELL`]), appending the empty `$0` placeholder on unix.
+pub fn command_from_script(
+    script: &str,
+    interactive: bool,
+) -> std::process::Command {
+    let shell = if interactive {
+        CUSTOM_SHELL.get_or_init(default_shell)
+    } else {
+        NONINTERACTIVE_SHELL.get_or_init(default_shell)
+    };
+    build_shell_command(shell, script)
 }
 
 /// How [`open_log_file`] opens its target file.

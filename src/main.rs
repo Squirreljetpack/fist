@@ -107,7 +107,7 @@ async fn async_main() {
         cfg.command_log_path(),
         cfg.misc.max_log_size,
     );
-    init_shell(&cfg.misc.shell);
+    init_shell(&cfg.misc.shell, &cfg.misc.noninteractive_shell);
 
     log::debug!("{cfg:?}");
     match handle_subcommand(cli, cfg).await {

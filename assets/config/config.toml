@@ -87,8 +87,10 @@ show_unmounted_volumes = true
 # Also applies to the spawned-command log, which is always appended.
 # max_log_size = 65536
 
-# Shell used to run execute commands, custom mounts, and lessfilter custom actions.
+# Shell used for foreground interactive commands (execute bindings, custom mount/unmount).
 # shell = ["zsh", "-lic"] # includes ~/.zshrc aliases
+# Shell used for non-interactive/background commands (silent/async execute, mount probes, reloads, lessfilter custom actions).
+# noninteractive_shell = ["sh", "-c"]
 
 [history]
 refind = "Search"

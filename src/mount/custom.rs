@@ -75,14 +75,14 @@ pub fn get_config(name: &str) -> Option<CustomMount> {
     lock_customs().get(name).cloned()
 }
 
-/// Run `cmd` using the configured custom shell (`misc.shell`, falling back
-/// to `SHELL`). With a `timeout`, a command still running at the deadline is
-/// killed and reaped, and reported as a timeout.
+/// Run `cmd` using `misc.noninteractive_shell` (falling back to `SHELL`). With
+/// a `timeout`, a command still running at the deadline is killed and reaped,
+/// and reported as a timeout.
 pub fn run_shell(
     cmd: &str,
     timeout: Option<Duration>,
 ) -> Result<String, MountError> {
-    let mut child = command_from_script(cmd)
+    let mut child = command_from_script(cmd, false)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -167,7 +167,7 @@ fn tee_pipe(
 /// stdout/stderr to the terminal and capturing diagnostics on failure.
 fn run_shell_fg(cmd: &str) -> Result<(), MountError> {
     let result = (|| {
-        let mut child = command_from_script(cmd)
+        let mut child = command_from_script(cmd, true)
             .stdin(tty_or_inherit())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

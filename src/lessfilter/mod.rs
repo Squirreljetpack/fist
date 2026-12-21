@@ -131,8 +131,8 @@ pub async fn handle(
             };
             let script = format_path_shell(template, &AbsPath::new(path.clone()));
 
-            let mut cmd =
-                crate::utils::command::command_from_script(&script).with_args(args.drain(..));
+            let mut cmd = crate::utils::command::command_from_script(&script, false)
+                .with_args(args.drain(..));
             if let Some(ref out) = thumb_out {
                 cmd.env("FS_THUMB_OUT", out);
             }

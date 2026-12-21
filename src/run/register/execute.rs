@@ -254,7 +254,11 @@ pub(super) fn build_exec_command(
     cwd: Option<AbsPath>,
     vars: EnvVars,
 ) -> Option<Command> {
-    let mut builder = command_from_script(cmd);
+    let interactive = !matches!(
+        mode,
+        ExecutionMode::Silent | ExecutionMode::Copy | ExecutionMode::Detached
+    );
+    let mut builder = command_from_script(cmd, interactive);
     builder.envs(vars);
     if let Some(c) = cwd {
         builder.current_dir(c);

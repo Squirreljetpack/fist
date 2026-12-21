@@ -220,7 +220,8 @@ impl FsMatchmaker {
 
             if payload < 2 {
                 TASKS::spawn("execute copy", async move {
-                    let mut builder = tokio::process::Command::from(command_from_script(&cmd));
+                    let mut builder =
+                        tokio::process::Command::from(command_from_script(&cmd, false));
                     builder
                         .envs(vars)
                         .stdin(Stdio::null())
@@ -273,7 +274,7 @@ impl FsMatchmaker {
             };
 
             TASKS::spawn("execute async", async move {
-                let mut builder = tokio::process::Command::from(command_from_script(&cmd));
+                let mut builder = tokio::process::Command::from(command_from_script(&cmd, false));
                 builder
                     .envs(vars)
                     .stdin(Stdio::null())
