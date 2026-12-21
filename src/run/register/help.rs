@@ -151,32 +151,20 @@ pub(super) fn register_help_handler(
 
             let loaded_binds = binds.load();
             let resolved = resolve_static_preview(&Text::default(), &help_factory, &help_config);
-            let rule = || {
-                Line::from(Span::styled(
-                    "───────────────────────────────────────────",
-                    Style::default().fg(Color::DarkGray),
-                ))
-            };
+            let heading = help_config.heading_style();
+            let mut binds = vec![Line::styled("Binds", heading)];
+            binds.extend(resolved.lines);
             let out = if STACK::with_current(|p| matches!(p, FsView::Mounts { .. })) {
                 let doc = mounts_extra_help(&loaded_binds, width);
-                let mut text = Text::from(
-                    doc.lines()
-                        .map(|line| Line::from(line.to_string()))
-                        .collect::<Vec<_>>(),
-                );
+                let mut text = Text::from(styled_headings(&doc, heading));
                 text.lines.push(Line::from(""));
-                text.lines.push(rule());
-                text.lines.push(Line::from(""));
-                text.lines.extend(resolved.lines);
+                text.lines.extend(binds);
                 text
             } else {
-                let mut text = resolved;
-                // View-specific guidance follows the binds, separated by a rule.
-                if let Some(extra) = view_extra_help(&loaded_binds) {
-                    text.lines.push(rule());
-                    text.lines.push(Line::from(""));
-                    text.lines
-                        .extend(extra.lines().map(|line| Line::from(line.to_string())));
+                let mut text = Text::from(binds);
+                // View-specific guidance follows the binds.
+                if let Some(extra) = view_extra_help(&loaded_binds, heading) {
+                    text.lines.extend(extra);
                 }
                 text
             };
@@ -270,13 +258,28 @@ fn append_menu_action_help(
     doc
 }
 
+/// A titled guidance section: a leading blank line, the heading line, then the
+/// body lines.
+fn help_section(
+    style: Style,
+    title: &str,
+    body: &str,
+) -> Vec<Line<'static>> {
+    let mut lines = vec![Line::from(""), Line::styled(title.to_string(), style)];
+    lines.extend(body.lines().map(|line| Line::from(line.to_string())));
+    lines
+}
+
 /// Extra guidance for views whose behavior is not obvious from the binds
-/// alone. The text follows the bind list, separated by a rule.
-fn view_extra_help(binds: &ResolvedBindMap<FsAction>) -> Option<String> {
+/// alone. The text follows the bind list.
+fn view_extra_help(
+    binds: &ResolvedBindMap<FsAction>,
+    heading: Style,
+) -> Option<Vec<Line<'static>>> {
     STACK::with_current(|view| match view {
-        FsView::Nav { .. } => Some(nav_extra_help(binds)),
-        FsView::Search { .. } => Some(search_extra_help(binds)),
-        FsView::Programs { .. } => Some(programs_extra_help(binds)),
+        FsView::Nav { .. } => Some(nav_extra_help(binds, heading)),
+        FsView::Search { .. } => Some(search_extra_help(binds, heading)),
+        FsView::Programs { .. } => Some(programs_extra_help(binds, heading)),
         _ => None,
     })
 }
@@ -289,57 +292,93 @@ fn mounts_extra_help(
     color_mount_markers(&page)
 }
 
-fn nav_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
+/// Convert setext headings (`Title` followed by a line of `-`) into styled
+/// title lines, dropping the underline rows.
+fn styled_headings(
+    doc: &str,
+    style: Style,
+) -> Vec<Line<'static>> {
+    let mut lines = Vec::new();
+    let mut rows = doc.lines().peekable();
+    while let Some(row) = rows.next() {
+        if rows.peek().is_some_and(|next| is_setext_underline(next)) {
+            rows.next();
+            lines.push(Line::styled(row.to_string(), style));
+        } else {
+            lines.push(Line::from(row.to_string()));
+        }
+    }
+    lines
+}
+
+fn is_setext_underline(line: &str) -> bool {
+    let trimmed = line.trim();
+    trimmed.len() > 1 && trimmed.chars().all(|c| c == '-')
+}
+
+fn nav_extra_help(
+    binds: &ResolvedBindMap<FsAction>,
+    heading: Style,
+) -> Vec<Line<'static>> {
     let options = bind_keys(&FsAction::ShowOptions.into(), binds);
     let back = keys_or_unbound(FsAction::Back.into(), binds);
     let advance = keys_or_unbound(FsAction::Advance.into(), binds);
     let backward = keys_or_unbound(Action::BackwardChar, binds);
     let forward = keys_or_unbound(Action::ForwardChar, binds);
 
-    let mut out = String::from(
-        "The basic view in f:st, listing the contents of a directory. Type \
-         to filter the list; Enter accepts the highlighted item.",
-    );
-
-    out.push_str("\n\n");
-    if options.is_empty() {
-        out.push_str("The options overlay adjusts filters and sorting.");
+    let overlay = if options.is_empty() {
+        "The options overlay adjusts filters and sorting.".to_owned()
     } else {
-        out.push_str(&format!(
-            "The options overlay ({options}) adjusts filters and sorting."
-        ));
-    }
-    out.push_str(
-        " Press up on the first result to focus the current directory: the \
-         prompt then shows that directory and actions apply to it instead of \
-         the highlighted item.",
+        format!("The options overlay ({options}) adjusts filters and sorting.")
+    };
+    let usage = format!(
+        "The basic view in f:st, listing the contents of a directory. Type \
+         to filter the list; Enter accepts the highlighted item.\n\n\
+         {overlay} Press up on the first result to focus the current directory: \
+         the prompt then shows that directory and actions apply to it instead of \
+         the highlighted item."
     );
-
-    out.push_str("\n\n");
-    out.push_str(&format!(
+    let navigation = format!(
         "{back} / {advance} move between directories; {backward} / {forward} \
          move within the query."
-    ));
-    out
+    );
+
+    let mut lines = help_section(heading, "Usage", &usage);
+    lines.extend(help_section(heading, "Navigation", &navigation));
+    lines
 }
 
-fn search_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
+fn search_extra_help(
+    binds: &ResolvedBindMap<FsAction>,
+    heading: Style,
+) -> Vec<Line<'static>> {
     let toggle = keys_or_unbound(FsAction::Search.into(), binds);
 
-    format!(
-        "{toggle} toggles between searching for a new pattern and filtering \
-         the (filenames of the) matches already found."
+    help_section(
+        heading,
+        "Usage",
+        &format!(
+            "{toggle} toggles between searching for a new pattern and filtering \
+             the (filenames of the) matches already found."
+        ),
     )
 }
 
-fn programs_extra_help(binds: &ResolvedBindMap<FsAction>) -> String {
+fn programs_extra_help(
+    binds: &ResolvedBindMap<FsAction>,
+    heading: Style,
+) -> Vec<Line<'static>> {
     let accept = keys_or_unbound(Action::Accept, binds);
     let print = keys_or_unbound(Action::Print(String::new()), binds);
 
-    format!(
-        "Lists the programs on your system according to frecency. {accept} runs the \
-         highlighted one on the items the view was opened with; {print} runs it \
-         without exiting."
+    help_section(
+        heading,
+        "Usage",
+        &format!(
+            "Lists the programs on your system according to frecency. {accept} runs the \
+             highlighted one on the items the view was opened with; {print} runs it \
+             without exiting."
+        ),
     )
 }
 

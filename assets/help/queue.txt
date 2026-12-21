@@ -22,6 +22,3 @@ Keys
 | Redo | | next kind filter |
 | Help | | show this document |
 | Quit(1) | | close the queue |
-
-Press q to close the queue. A running extract row cannot be edited; Delete
-cancels it instead.

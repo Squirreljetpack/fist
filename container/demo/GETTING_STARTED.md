@@ -1,11 +1,10 @@
 # Getting started
 
-Start typing and the list filters as you go.
-
-- `Up` and `Down` move the cursor.
+- `Up` and `Down`/ `ctrl-j/k` move the cursor.
 - `Shift-Right`/`ctrl-l` steps into the selected item: a directory, an archive, or a file, which opens in your editor.
 - `Shift-Left`/`ctrl-h` goes back to the parent directory.
 - `Tab` selects an item, so later actions apply to everything you've selected.
+- Type to filter.
 
 > [!NOTE]
 > `Enter` opens an item with the system default app. The container has no desktop, so automatically remaps to `Shift-Right` here.
@@ -34,7 +33,7 @@ Start typing and the list filters as you go.
 
 **Use your shell.** `ctrl-esc` drops you into bash at the current directory, with f:st's shell integration loaded. Try `z` to jump to a frequently used directory, `x` to navigate interactively, `Z` to reopen a recent file, and `l` to preview a file. Type `exit`, or run `fs`, to return.
 
-## Keys to remember
+## Essential Keys
 
 | Keys                           | Action                       |
 | ------------------------------ | ---------------------------- |
@@ -52,11 +51,15 @@ Start typing and the list filters as you go.
 | `delete`                       | Move to trash                |
 | `alt-x`                        | Run a shell command          |
 
-## Two ideas worth knowing
+## Basic concepts
 
-**One list, many views.** The directory view (`Nav`), `Find`, `Search`, `History`, `Stash`, and custom views all share one interface, so selection, previews, the context menu, and the queue work identically in each. Every change of view is pushed onto a stack, which is why `ctrl-z` can always take you back.
+**Views.** The same interface works over all the different views: `Nav`, `Find`, `Search`, `History`, `Stash`, custom views, etc. all share one interface, so selection, previews, the context menu, and the queue work identically in each. The views are maintained in a stack, which you traverse with `ctrl-z`/`alt-z`.
 
-**Cwd focus.** `Left` and `Right` move the text caret in the query, while `shift-left` and `shift-right` run `Back` and `Advance` to move between directories. Pressing `Up` on the first result, or `alt-space`, focuses the current directory in the query bar, so actions apply to that directory instead of the highlighted row; `Down` or a click on a result leaves it. In the Nav view, a double click on the focused query bar goes up one directory.
+**Prompt.** Stepping into the prompt (clicking on it, or `Up` on the first result) focuses the displayed directory.
+
+**Menu.** Right clicking on the results opens the menu (`ctrl-e`), which shows all the actions (applicable to your current selections). These actions are defined as lazily loaded `lua`/`toml` plugins (see below).
+
+**Mouse.** Double-click any result to advance. Right clicking on the prompt opens a menu for you to pick a view. Right click on the preview shows preview-related options. Drag to resize. Enjoy! (if you're into clicking)
 
 ## Next steps
 
