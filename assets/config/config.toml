@@ -89,7 +89,7 @@ show_unmounted_volumes = true
 
 # Shell used for foreground interactive commands (execute bindings, custom mount/unmount).
 # shell = ["zsh", "-lic"] # includes ~/.zshrc aliases
-# Shell used for non-interactive/background commands (silent/async execute, mount probes, reloads, lessfilter custom actions).
+# Shell used for non-interactive/background commands (paged/silent/async execute, mount probes, reloads, lessfilter custom actions).
 # noninteractive_shell = ["sh", "-c"]
 
 [history]

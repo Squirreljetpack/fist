@@ -254,9 +254,12 @@ pub(super) fn build_exec_command(
     cwd: Option<AbsPath>,
     vars: EnvVars,
 ) -> Option<Command> {
-    let interactive = !matches!(
+    let interactive = matches!(
         mode,
-        ExecutionMode::Silent | ExecutionMode::Copy | ExecutionMode::Detached
+        ExecutionMode::Normal
+            | ExecutionMode::Inherit
+            | ExecutionMode::ExecuteOrConfirm
+            | ExecutionMode::ExecuteWait
     );
     let mut builder = command_from_script(cmd, interactive);
     builder.envs(vars);
