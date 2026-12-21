@@ -207,7 +207,9 @@ fn page_tty(
 
     let pager_for_thread = pager.clone();
     let pager_thread = thread::spawn(move || {
-        let _ = minus::dynamic_paging(pager_for_thread);
+        if let Err(e) = minus::dynamic_paging(pager_for_thread) {
+            error!("pager: minus failed: {e}");
+        }
     });
 
     let mut feed = BufReader::new(source);
@@ -230,6 +232,8 @@ fn page_tty(
     }
     drop(feed);
     let _ = pager.end_data();
-    let _ = pager_thread.join();
+    if pager_thread.join().is_err() {
+        error!("pager: minus thread panicked");
+    }
     Ok(true)
 }
