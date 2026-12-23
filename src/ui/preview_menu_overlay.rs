@@ -153,6 +153,7 @@ fn item_kind(action: &Action<FsAction>) -> Option<PreviewMenuKind> {
         Action::Custom(FsAction::LessfilterPreview(..))
         | Action::Preview(_)
         | Action::SetPreview(_)
+        | Action::NextPreview
         | Action::TogglePreviewWrap => Some(PreviewMenuKind::PreviewMode),
         Action::Custom(FsAction::ShowPreview) | Action::Custom(FsAction::Lessfilter { .. }) => {
             Some(PreviewMenuKind::Lessfilter)
@@ -178,6 +179,7 @@ fn item_label(action: &Action<FsAction>) -> String {
         Action::Preview(payload) => preview_payload_label(payload),
         Action::SetPreview(Some(idx)) => format!("preview layout {}", *idx as usize),
         Action::SetPreview(None) => "preview layout (default)".to_string(),
+        Action::NextPreview => "next layout".to_string(),
         Action::TogglePreviewWrap => "preview wrap".to_string(),
         _ => String::new(),
     }
@@ -222,6 +224,21 @@ pub(crate) fn build_items(binds: &ResolvedBindMap<FsAction>) -> Vec<PreviewMenuI
             .then_with(|| a.label.cmp(&b.label))
             .then_with(|| a.action.to_string().cmp(&b.action.to_string()))
     });
+    if let Some(pos) = items
+        .iter()
+        .position(|item| item.action == Action::NextPreview)
+    {
+        let item = items.remove(pos);
+        items.push(item);
+    } else {
+        items.push(PreviewMenuItem {
+            action: Action::NextPreview,
+            kind: PreviewMenuKind::PreviewMode,
+            label: item_label(&Action::NextPreview),
+            keys: Vec::new(),
+            checked: false,
+        });
+    }
     items
 }
 
@@ -669,7 +686,8 @@ mod tests {
     #[test]
     fn deduplicates_multi_bound_actions_and_preserves_keys() {
         let items = build_items(&bind_info_and_display());
-        assert_eq!(items.len(), 2);
+        assert_eq!(items.len(), 3);
+        assert_eq!(items.last().unwrap().action, Action::NextPreview);
 
         let info = items
             .iter()
