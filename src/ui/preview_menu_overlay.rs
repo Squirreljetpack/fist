@@ -73,6 +73,7 @@ pub(crate) struct PreviewMenuItem {
 impl PreviewMenuItem {
     fn prefix(&self) -> &'static str {
         match self.kind {
+            PreviewMenuKind::PreviewMode if matches!(self.action, Action::NextPreview) => "",
             PreviewMenuKind::PreviewMode => {
                 if self.checked {
                     "[x] "
@@ -177,10 +178,10 @@ fn item_label(action: &Action<FsAction>) -> String {
             ..
         }) => lessfilter_label(*preset, *paging, *header),
         Action::Preview(payload) => preview_payload_label(payload),
-        Action::SetPreview(Some(idx)) => format!("preview layout {}", *idx as usize),
-        Action::SetPreview(None) => "preview layout (default)".to_string(),
-        Action::NextPreview => "next layout".to_string(),
-        Action::TogglePreviewWrap => "preview wrap".to_string(),
+        Action::SetPreview(Some(idx)) => format!("layout: {}", *idx as usize),
+        Action::SetPreview(None) => "layout: default".to_string(),
+        Action::NextPreview => "layout: next".to_string(),
+        Action::TogglePreviewWrap => "wrap".to_string(),
         _ => String::new(),
     }
 }
