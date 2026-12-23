@@ -6,9 +6,10 @@
 //! toggles that row's selection when the menu is open. When `mouse.right_click`
 //! is set, a right click on a results row opens the context menu (or closes the
 //! menu when it is already open), and a double right click system-opens the row
-//! and closes the menu. On the query bar a right click toggles the menu, while a
-//! double right click leaves the prompt and opens the current directory with the
-//! system opener without leaving the menu open.
+//! and closes the menu. On the query bar a right click opens the views menu
+//! when the results cursor is enabled (otherwise the action menu), while a
+//! double right click leaves the prompt and opens the current directory with
+//! the system opener without leaving the menu open.
 
 use std::time::{Duration, Instant};
 
@@ -159,10 +160,10 @@ pub fn click_handler(state: &mut MMState<'_>) {
                 if menu_open {
                     GLOBAL::send_action(FsAction::ShowMenu);
                 }
-            } else if preview_menu_open {
-                GLOBAL::send_action(Action::Overlay(OverlayId::Menu.index()));
-            } else {
+            } else if state.picker_ui.results.cursor_disabled() {
                 GLOBAL::send_action(FsAction::ShowMenu);
+            } else {
+                GLOBAL::send_action(FsAction::ShowViews);
             }
         }
         (MouseButton::Left | MouseButton::Right, _) if preview_menu_open => {
