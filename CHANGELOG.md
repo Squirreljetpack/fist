@@ -1,15 +1,49 @@
-## [0.0.13] - 2026-12-14
+## [0.0.13] - 2026-12-23
 
 ### 🚀 Features
 
 - *(menu)* Add new pane picker overlay
-- *(refactor)!* Rename app view to programs
-- *(actions)* ShowPreview + Execute paged
+- Rename app view to programs
+- ShowPreview + Execute paged
 - *(exec)* Support custom shell via misc.shell
+- Nav.sort_numeric_by_name
+- Programs double-click, switch-view parent/history gating, :mount subcommand
+- *(menu)* Generalize builtins into MenuStrategy::Action and rework MenuOverlay
+- Optimize menu population
+- *(programs)* Toast Opening on alt-shift-open via enter_programs_view
+- Remap system open to Advance when no desktop session
+- *(container)* Add GitHub Codespaces image and devcontainer
+- *(search)* Make ToggleFilter toggle visibility and CycleFilter cycle regex/fixed/single
+- Remove :tool colors, introduce :tool links
+- Replace interface.jump_or_advance with JumpOrAdvance bind
+- Include gif by default
+- Configurable menu styles
+- LFPreview ! prefix forces header
+- Add next layout row to preview menu
+- Right-click prompt opens views menu when cursor enabled
+- Toast cancellations
 
 ### 🐛 Bug Fixes
 
-- *(exec)* Redirect stderr to command log in paged execution
+- Various
+- Restore tty mode after foreground shell execution
+- *(exec)* Restrict misc.shell to foreground commands and add misc.noninteractive_shell
+- *(pager)* Log minus errors and panics instead of silently dropping them
+- *(exec)* Use noninteractive_shell for ExecutionMode::Paged
+- Align mm.dev preview binding comment
+
+### 💼 Other
+
+- Add size rule, raw action
+- Set previewer.delay_clear_ms = 250
+
+### 🧪 Testing
+
+- Update dev configs
+
+### ⚙️ Miscellaneous Tasks
+
+- Publish codespaces image on release tags and serialize image builds
 
 ## [0.0.12] - 2026-12-12
 
