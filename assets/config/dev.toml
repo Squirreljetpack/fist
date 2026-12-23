@@ -94,8 +94,10 @@ refind = "Search"
 # exclude = ["~/ignore_exact", "/logs/secret/*"]
 
 [queue]
-# Keep completed queue rows after closing the queue overlay
-# clear_completed_on_close = true
+# Clear completed queue rows when the overlay closes: "auto" (default) clears
+# only once every row is complete, "always" clears completed rows even while
+# others remain, "never" keeps them.
+# clear_completed_on_close = "auto"
 
 # Per-transfer defaults for copy and move. The conflict and existing-target
 # (root) strategies are chosen per queue row — press ctrl-e on a row in the

@@ -147,9 +147,10 @@ pub struct GlobalConfig {
 pub struct QueueConfig {
     pub copy: fist_copy::TransferDefaults,
     pub r#move: fist_copy::TransferDefaults,
-    /// Keep completed rows in the queue overlay after it closes. When
-    /// false (default), completed shared rows are cleared on close.
-    pub clear_completed_on_close: bool,
+    /// Clear completed rows when the queue overlay closes. `auto` (default)
+    /// clears only once every row is complete; `always` clears completed rows
+    /// even while others remain; `never` keeps them.
+    pub clear_completed_on_close: When,
 }
 
 /// Default byte limit before append-mode log files are rotated on open (64 KiB).

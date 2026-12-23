@@ -239,6 +239,39 @@ pub static QUEUE_STATE: Mutex<QueueState> = Mutex::new(QueueState::new());
 
 pub static QUEUE_ACTION_HISTORY: Mutex<Vec<QueueItem>> = Mutex::new(Vec::new());
 
+/// Engine task ids with a cancellation request that has not settled yet.
+static CANCELLING: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+fn render_cancelling(count: usize) {
+    TOAST::PERSIST.counter(ToastStyle::Info, "Cancelling", count, "item");
+}
+
+/// Track a cancellation request for the engine task `id`, updating the
+/// persistent "Cancelling" toast with the number of outstanding requests.
+/// Returns `true` when this is a new request.
+pub(crate) fn request_cancel(id: u64) -> bool {
+    // Render while holding the lock so concurrent request/settle updates
+    // cannot land out of order and leave a stale count on screen.
+    let mut pending = CANCELLING.lock().unwrap_or_else(|e| e.into_inner());
+    if pending.contains(&id) {
+        return false;
+    }
+    pending.push(id);
+    render_cancelling(pending.len());
+    true
+}
+
+/// Retire a settled task's cancellation request, decrementing or removing the
+/// persistent "Cancelling" toast.
+pub(crate) fn settle_cancel(id: u64) {
+    let mut pending = CANCELLING.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(pos) = pending.iter().position(|&x| x == id) else {
+        return;
+    };
+    pending.remove(pos);
+    render_cancelling(pending.len());
+}
+
 /// Tests that write to the process-global [`QUEUE_STATE`] serialize on this so
 /// row indices observed elsewhere stay stable across modules.
 #[cfg(test)]
@@ -728,6 +761,14 @@ impl QUEUE {
     /// (the pump watcher then finalizes the row), while kinds without an
     /// in-flight engine task (lua menu actions) cannot be canceled and only
     /// report failure as a toast. Rows that already stopped are removed.
+    fn task_settled(id: u64) -> bool {
+        scheduler()
+            .snapshot()
+            .into_iter()
+            .find(|(tid, _)| *tid == id)
+            .is_none_or(|(_, snap)| snap.state.is_terminal())
+    }
+
     pub fn cancel_or_remove(
         scope: QueueScope,
         index: usize,
@@ -748,6 +789,18 @@ impl QUEUE {
             (QueueScope::Shared, None) => {}
             (QueueScope::Shared, Some((QueueItemState::Started, _, _, Some(id)))) => {
                 scheduler().cancel(id);
+                // A task can settle between any two of these steps. Check
+                // before tracking so an already-terminal row does not flash a
+                // count, and again after tracking in case the watcher already
+                // finalized the task before the request was recorded.
+                if Self::task_settled(id) {
+                    settle_cancel(id);
+                } else {
+                    request_cancel(id);
+                    if Self::task_settled(id) {
+                        settle_cancel(id);
+                    }
+                }
             }
             (QueueScope::Shared, Some((QueueItemState::Started, kind, display, None))) => {
                 log::warn!("cannot cancel running {kind} task: {display}");
@@ -992,10 +1045,22 @@ impl QUEUE {
         true
     }
 
-    /// Clear shared items that are complete.
-    pub fn clear_completed_shared() {
+    /// Clear shared items that are complete according to `when`:
+    /// `auto` clears only once every row is complete, `always` clears
+    /// completed rows regardless of unfinished ones, and `never` keeps them.
+    pub fn clear_completed_shared(when: fist_types::When) {
         let mut state = QUEUE_STATE.lock().unwrap();
-        state.shared.retain(|item| !item.status.state.is_complete());
+        let clear = match when {
+            fist_types::When::Never => false,
+            fist_types::When::Always => true,
+            fist_types::When::Auto => state
+                .shared
+                .iter()
+                .all(|item| item.status.state.is_complete()),
+        };
+        if clear {
+            state.shared.retain(|item| !item.status.state.is_complete());
+        }
     }
 
     // --------------- other ----------------

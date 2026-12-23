@@ -272,6 +272,40 @@ impl ToastFlags {
         wake_ui();
     }
 
+    /// Show or update a counter toast, removing it when `count` reaches zero.
+    ///
+    /// The noun is pluralized with a trailing `s` for counts other than one.
+    ///
+    /// ### Example:
+    /// ```text
+    /// Cancelling: 2 items
+    /// ```
+    pub fn counter(
+        self,
+        style: ToastStyle,
+        prefix: impl Into<Cow<'static, str>>,
+        count: usize,
+        noun: &str,
+    ) {
+        let prefix = prefix.into();
+        if count == 0 {
+            self.remove_prefix(&prefix);
+            return;
+        }
+        let plural = if count == 1 { "" } else { "s" };
+        self.replace(style, prefix, Span::raw(format!("{count} {noun}{plural}")));
+    }
+
+    /// Remove any active toast entry in this scope matching the prefix.
+    pub fn remove_prefix(
+        self,
+        prefix: &str,
+    ) {
+        if toast::retain(|entry| !same_target_scope(entry, prefix, self)) {
+            wake_ui();
+        }
+    }
+
     /// Push an un-prefixed raw message line, skipping it when an identical
     /// transient line is already shown.
     pub fn msg(
@@ -361,9 +395,7 @@ impl TOAST {
 
     /// Remove any active non-Lua toast entry matching the prefix.
     pub fn remove(prefix: &str) {
-        if toast::retain(|entry| !same_target_scope(entry, prefix, ToastFlags::empty())) {
-            wake_ui();
-        }
+        ToastFlags::empty().remove_prefix(prefix);
     }
 
     /// Push transient items under a styled prefix, merging deduplicated items into

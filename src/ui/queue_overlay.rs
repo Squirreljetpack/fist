@@ -401,11 +401,25 @@ impl TableSelection {
                 }
             }
             Action::DeleteChar | Action::Custom(FsAction::Trash(_) | FsAction::Delete(_)) => {
-                if let Some(i) = self.state.selected()
-                    && i < vlen
-                {
-                    QUEUE::cancel_or_remove(self.scope, visible[i]);
+                let mut rows: Vec<usize> = if self.selected.is_empty() {
+                    self.state
+                        .selected()
+                        .filter(|&i| i < vlen)
+                        .map(|i| visible[i])
+                        .into_iter()
+                        .collect()
+                } else {
+                    self.selected
+                        .iter()
+                        .filter_map(|&v| visible.get(v).copied())
+                        .collect()
+                };
+                rows.sort_unstable();
+                rows.dedup();
+                for row in rows.into_iter().rev() {
+                    QUEUE::cancel_or_remove(self.scope, row);
                 }
+                self.selected.clear();
             }
             Action::Accept => {
                 if self.scope == QueueScope::Shared {
@@ -688,9 +702,7 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
         GLOBAL::send_bind(BindDirective::OverrideTickrate(None));
         if !self.suspending {
             self.item_options.close();
-            if !GLOBAL::cfg().queue.clear_completed_on_close {
-                QUEUE::clear_completed_shared();
-            }
+            QUEUE::clear_completed_shared(GLOBAL::cfg().queue.clear_completed_on_close);
         }
     }
 

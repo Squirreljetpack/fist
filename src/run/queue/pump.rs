@@ -135,6 +135,7 @@ fn tick(
         if item.status.state.is_complete() {
             seen.remove(&id);
             finalized.insert(id);
+            settle_cancel(id);
         }
     }
 }
