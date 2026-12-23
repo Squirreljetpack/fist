@@ -14,8 +14,6 @@ pub fn default_binds() -> BindMap<FsAction> {
         // hidden defaults
         key!(shift-up) => Action::PreviewUp(1),
         key!(shift-down) => Action::PreviewDown(1),
-        key!(ctrl-'/') => Action::NextPreview,
-        key!(ctrl-shift-'/') => Action::PrevPreview,
 
         // previews (builtin because header is not exposed)
         // ----------------------------------

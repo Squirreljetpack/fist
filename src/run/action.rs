@@ -2480,8 +2480,9 @@ macro_rules! enum_from_str_display {
                                 ExecuteOrConfirm(s) => write!(f, "ExecuteOrConfirm({})", s),
                                 ExecuteWait(s) => write!(f, "ExecuteWait({})", s),
 
-                                LessfilterPreview(p, _) => {
-                                    write!(f, "LFPreview({p})")
+                                LessfilterPreview(p, header) => {
+                                    let bang = if matches!(header, When::Always) { "!" } else { "" };
+                                    write!(f, "LFPreview({bang}{p})")
                                 }
 
                                 /* ------------------------------------- */
@@ -2602,8 +2603,11 @@ macro_rules! enum_from_str_display {
                                 }
                                 "LFPreview" | "LessfilterPreview" => {
                                     let preset_str = data.ok_or_else(|| "Missing preset for LFPreview")?;
+                                    let (preset_str, header) = match preset_str.strip_prefix('!') {
+                                        Some(rest) => (rest, When::Always),
+                                        None => (preset_str, When::default()),
+                                    };
                                     let preset = preset_str.to_lowercase().parse().map_err(|_| format!("Invalid preset for LFPreview: {preset_str}"))?;
-                                    let header = When::default();
                                     Ok(Self::LessfilterPreview ( preset, header ))
                                 }
                                 // any preset name parses as Lessfilter with that preset
