@@ -81,20 +81,27 @@ impl FsView {
                 cmd,
                 stored,
                 cwd,
+                vis,
                 complete,
                 tail_sep: delim,
                 input_sep: record_sep,
                 transform,
                 ..
             } => {
+                let vis = *vis;
+                let replay = |stored: &matchmaker::preview::AppendOnly<PathItem>| {
+                    stored.map_to_vec(|item| {
+                        if vis.post_nav_filter(&item.path) {
+                            sort::store_sort_value(item, sort::get_sort().order);
+                            let _ = injector.push(item.clone());
+                        }
+                    });
+                };
                 let stdout: Box<dyn Read + Send + Sync> = match cmd {
                     Some((prog, args)) => {
                         if complete.load(Ordering::SeqCst) && stored.is_some() {
                             if let Some(stored) = stored {
-                                stored.map_to_vec(|item| {
-                                    sort::store_sort_value(item, sort::get_sort().order);
-                                    let _ = injector.push(item.clone());
-                                });
+                                replay(stored);
                             }
                             return None;
                         }
@@ -116,10 +123,7 @@ impl FsView {
                     }
                     None => {
                         if let Some(stored) = stored {
-                            stored.map_to_vec(|item| {
-                                sort::store_sort_value(item, sort::get_sort().order);
-                                let _ = injector.push(item.clone());
-                            });
+                            replay(stored);
                             if complete.load(Ordering::SeqCst) {
                                 return None;
                             }
@@ -167,7 +171,9 @@ impl FsView {
                         if let Some(stored) = &stored {
                             stored.push(item.clone());
                         };
-                        injector.push(item)?;
+                        if vis.post_nav_filter(&item.path) {
+                            injector.push(item)?;
+                        }
                         anyhow::Ok(())
                     },
                     move |count| {
@@ -977,6 +983,7 @@ mod tests {
             Default::default(),
             cmd,
             true,
+            false,
             SortOrder::none,
             None,
             None,
@@ -1051,6 +1058,7 @@ mod tests {
             Default::default(),
             cmd,
             true,
+            false,
             SortOrder::none,
             None,
             None,
@@ -1093,6 +1101,7 @@ mod tests {
             cwd,
             Default::default(),
             None,
+            false,
             false,
             SortOrder::none,
             None,

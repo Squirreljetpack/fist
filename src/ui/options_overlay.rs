@@ -284,15 +284,16 @@ impl OptionsOverlay {
                 )
             }
         };
-        let mut ret = vec![
-            (hidden_label, Some(vis.hidden || vis.hidden_only)),
-            (
+        let custom = STACK::with_current(|p| matches!(p, FsView::Custom { .. }));
+        let mut ret = vec![(hidden_label, Some(vis.hidden || vis.hidden_only))];
+        if !custom {
+            ret.push((
                 bold_indices("Ignore", [0], self.item_style()),
                 Some(vis.ignore),
-            ),
-            dirs_label,
-            (bold_indices("all", [0], self.item_style()), Some(vis.all())),
-        ];
+            ));
+        }
+        ret.push(dirs_label);
+        ret.push((bold_indices("all", [0], self.item_style()), Some(vis.all())));
         if STACK::with_current(|p| matches!(p, FsView::Find { .. } | FsView::Search { .. })) {
             ret.push((
                 bold_indices("follow symlinks", [0], self.item_style()),
@@ -507,13 +508,25 @@ impl OptionsOverlay {
         match x {
             // visibility view
             0 => {
+                let custom = STACK::with_current(|p| matches!(p, FsView::Custom { .. }));
                 reload = STACK::with_current_mut(|p| {
                     if let Some(vis) = p.vis_mut() {
                         let before = *vis;
-                        if !matches!(y, 2 | 3 | 4) {
+                        // Custom omits the Ignore row, shifting dirs/files and all up.
+                        let row = if custom {
+                            match y {
+                                0 => 0,
+                                1 => 2,
+                                2 => 3,
+                                _ => return false,
+                            }
+                        } else {
+                            y
+                        };
+                        if !matches!(row, 2 | 3 | 4) {
                             vis.set_all(false);
                         }
-                        match y {
+                        match row {
                             0 => {
                                 (vis.hidden, vis.hidden_only) = if vis.hidden_only {
                                     (false, false)
@@ -814,6 +827,10 @@ impl Overlay<FsAction, PathItem, RenderCtx> for OptionsOverlay {
             // visibility toggles
             'h' | 'H' | 'I' | 'd' | 'D' | 'F' | 'a' if self.view_lens[0] > 0 => {
                 let in_rg = STACK::in_rg();
+                let custom = STACK::with_current(|p| matches!(p, FsView::Custom { .. }));
+                if custom && c == 'I' {
+                    return OverlayEffect::None;
+                }
                 reload = STACK::with_current_mut(|p| {
                     if let Some(vis) = p.vis_mut() {
                         let before = *vis;

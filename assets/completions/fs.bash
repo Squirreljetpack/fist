@@ -98,7 +98,7 @@ _fs() {
 
     case "${cmd}" in
         fs)
-            opts="-q -v -h -H -i -I -u -U -F -f -t -V --config --mm-config --dump-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener --sort --cd --types --transform --list --help --version :open :o :file :dir :fd :: :custom :c :rg : :tool :t"
+            opts="-q -v -h -H -i -I -u -U -F -f -t -V --config --mm-config --dump-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener --sort --follow --no-follow --cd --types --transform --list --help --version :open :o :file :dir :fd :: :custom :c :rg : :tool :t"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -164,7 +164,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:custom)
-            opts="-h -H -i -I -u -U -F -f -q -v --cd --sort --transform --tail-sep --input-sep --no-store --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --cd --sort --transform --tail-sep --input-sep --store --watch --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -184,6 +184,14 @@ _fs() {
                     ;;
                 --input-sep)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --store)
+                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
+                    return 0
+                    ;;
+                --watch)
+                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
                     return 0
                     ;;
                 --config)
@@ -296,7 +304,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:fd)
-            opts="-h -H -i -I -u -U -F -f -t -q -v --sort --cd --types --transform --list --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-h -H -i -I -u -U -F -f -t -q -v --sort --follow --no-follow --cd --types --transform --list --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -478,7 +486,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:rg)
-            opts="-h -H -i -I -u -U -F -f -p -c -s -S -A -B -C -1 -q -v --sort --path --ignore-case --case-sensitive --smart-case --after-context --before-context --context --one-line --fixed-strings --no-fixed-strings --preserve-whitespace --rebase --filtering --no-heading --list --query --no-read --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-h -H -i -I -u -U -F -f -p -c -s -S -A -B -C -1 -q -v --follow --no-follow --sort --path --ignore-case --case-sensitive --smart-case --after-context --before-context --context --one-line --fixed-strings --no-fixed-strings --preserve-whitespace --rebase --filtering --no-heading --list --query --no-read --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

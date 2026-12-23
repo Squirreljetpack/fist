@@ -423,9 +423,6 @@ pub struct CustomCommand {
     /// Command to run and read from; empty = read stdin.
     #[arg(trailing_var_arg = true, value_name = "CMD")]
     pub cmd: Vec<OsString>,
-    #[command(flatten)]
-    pub vis: PartialVisibility,
-
     /// print the first match.
     #[arg(long)]
     pub cd: bool,
@@ -445,9 +442,13 @@ pub struct CustomCommand {
     #[arg(long, alias = "is")]
     pub input_sep: Option<char>,
 
-    /// Do not store items in memory.
+    /// Store rows in memory (default: true if stdin).
     #[arg(long)]
-    pub no_store: bool,
+    pub store: Option<bool>,
+
+    /// Watch the working directory and re-run on changes.
+    #[arg(long)]
+    pub watch: Option<bool>,
 
     #[arg(long, action = ArgAction::Help)]
     pub help: (),

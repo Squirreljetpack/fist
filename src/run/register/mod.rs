@@ -20,7 +20,7 @@ use crate::{
         FsMatchmaker,
         item::PathItem,
         reload::fs_reload,
-        state::{MenuCommandPaths, STACK, STORE, TASKS},
+        state::{GLOBAL, MenuCommandPaths, STACK, STORE, TASKS},
         view::FsView,
     },
     utils::{
@@ -54,6 +54,16 @@ impl FsMatchmaker {
                     state.picker_ui.results.index(),
                 );
                 STACK::save_input(content, index);
+                STACK::with_current_mut(|p| {
+                    if let FsView::Custom {
+                        cmd: Some(_),
+                        complete,
+                        ..
+                    } = p
+                    {
+                        complete.store(false, std::sync::atomic::Ordering::SeqCst);
+                    }
+                });
                 fs_reload(state, false, false);
                 return;
             }
@@ -64,11 +74,13 @@ impl FsMatchmaker {
                 let script = format_state(template, state);
                 log::debug!("Reloading: {script}");
                 let command = script_parts(&script);
+                let watch = GLOBAL::cfg().views.custom.watch;
                 let view = FsView::new_custom(
                     STACK::_cwd(),
-                    STACK::visibility(),
+                    fist_types::filters::Visibility::SHOW_ALL,
                     Some(command),
                     false,
+                    watch,
                     fist_types::filters::SortOrder::none,
                     None,
                     None,

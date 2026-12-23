@@ -30,6 +30,8 @@ pub enum FsView {
         stored: Option<AppendOnly<PathItem>>,
         /// Some = spawn and read its stdout; None = read stdin
         cmd: Option<(OsString, Vec<OsString>)>,
+        /// Watch the cwd and re-run the command on changes (never for piped stdin)
+        watch: bool,
         complete: Arc<AtomicBool>,
         input: (String, u32), // input, INDEX
 
@@ -118,6 +120,7 @@ impl FsView {
         visibility: Visibility,
         cmd: Option<(OsString, Vec<OsString>)>,
         keep_store: bool,
+        watch: bool,
         sort: SortOrder,
         transform: Option<String>,
         tail_sep: Option<char>,
@@ -127,6 +130,7 @@ impl FsView {
             cwd,
             stored: keep_store.then(Default::default),
             cmd,
+            watch,
             vis: visibility,
             sort,
             complete: Default::default(),

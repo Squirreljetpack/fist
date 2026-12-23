@@ -796,7 +796,20 @@ pub fn fsaction_handler(
     let menu_ctx = STORE::take::<MenuActionContext>();
 
     match a {
-        FsAction::Reload => fs_reload(state, false, false),
+        FsAction::Reload => {
+            STACK::with_current_mut(|p| {
+                if let FsView::Custom {
+                    cmd: Some(_),
+                    watch: true,
+                    complete,
+                    ..
+                } = p
+                {
+                    complete.store(false, std::sync::atomic::Ordering::SeqCst);
+                }
+            });
+            fs_reload(state, false, false)
+        }
         FsAction::ReloadMounts => {
             if in_mounts_view() {
                 reload_mounts_view(state);

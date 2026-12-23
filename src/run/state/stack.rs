@@ -206,18 +206,30 @@ impl STACK {
         let cfg = GLOBAL::cfg().clone();
         Self::with_current(|view| {
             let msg = match view {
-                FsView::Nav { cwd, vis, .. } | FsView::Custom { cwd, vis, .. } => {
-                    WatcherMessage::Switch(
-                        cwd.inner(),
-                        WatchOptions {
-                            hidden: vis.hidden(),
-                            ignore: vis.ignore(),
-                            ..Default::default()
-                        },
-                    )
-                }
-                FsView::Find { .. } | FsView::Search { .. } => {
-                    // Callback reloads on small sizes
+                FsView::Nav { cwd, vis, .. } => WatcherMessage::Switch(
+                    cwd.inner(),
+                    WatchOptions {
+                        hidden: vis.hidden(),
+                        ignore: vis.ignore(),
+                        ..Default::default()
+                    },
+                ),
+                FsView::Custom {
+                    cwd,
+                    cmd: Some(_),
+                    watch: true,
+                    vis,
+                    ..
+                } => WatcherMessage::Switch(
+                    cwd.inner(),
+                    WatchOptions {
+                        hidden: vis.hidden(),
+                        ignore: false,
+                        recursive: true,
+                    },
+                ),
+                FsView::Custom { .. } | FsView::Find { .. } | FsView::Search { .. } => {
+                    // Callback reloads on small sizes; piped custom input is never watched
                     WatcherMessage::Pause
                 }
                 _ => WatcherMessage::Pause,

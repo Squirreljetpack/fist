@@ -1,6 +1,6 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_fs_global_optspecs
-    string join \n q v config= mm-config= dump-config style= fullscreen= lock-prompt= alt-accept ui-tier= output-sep= format= opener= sort= h H i I u U F f cd t/types= transform= list help V/version
+    string join \n q v config= mm-config= dump-config style= fullscreen= lock-prompt= alt-accept ui-tier= output-sep= format= opener= sort= h H i I u U F f follow no-follow cd t/types= transform= list help V/version
 end
 
 function __fish_fs_needs_command
@@ -64,6 +64,8 @@ complete -c fs -n "__fish_fs_needs_command" -s u -d 'Show all (unrestricted)'
 complete -c fs -n "__fish_fs_needs_command" -s U -d 'No show all'
 complete -c fs -n "__fish_fs_needs_command" -s F -d 'Only show directories'
 complete -c fs -n "__fish_fs_needs_command" -s f -d 'Only show files'
+complete -c fs -n "__fish_fs_needs_command" -l follow -d 'Follow symlinks'
+complete -c fs -n "__fish_fs_needs_command" -l no-follow -d 'Do not follow symlinks'
 complete -c fs -n "__fish_fs_needs_command" -l cd -d 'print the first match'
 complete -c fs -n "__fish_fs_needs_command" -l list
 complete -c fs -n "__fish_fs_needs_command" -l help
@@ -236,6 +238,8 @@ complete -c fs -n "__fish_fs_using_subcommand :fd" -s u -d 'Show all (unrestrict
 complete -c fs -n "__fish_fs_using_subcommand :fd" -s U -d 'No show all'
 complete -c fs -n "__fish_fs_using_subcommand :fd" -s F -d 'Only show directories'
 complete -c fs -n "__fish_fs_using_subcommand :fd" -s f -d 'Only show files'
+complete -c fs -n "__fish_fs_using_subcommand :fd" -l follow -d 'Follow symlinks'
+complete -c fs -n "__fish_fs_using_subcommand :fd" -l no-follow -d 'Do not follow symlinks'
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l cd -d 'print the first match'
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l list
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l help
@@ -278,6 +282,8 @@ complete -c fs -n "__fish_fs_using_subcommand ::" -s u -d 'Show all (unrestricte
 complete -c fs -n "__fish_fs_using_subcommand ::" -s U -d 'No show all'
 complete -c fs -n "__fish_fs_using_subcommand ::" -s F -d 'Only show directories'
 complete -c fs -n "__fish_fs_using_subcommand ::" -s f -d 'Only show files'
+complete -c fs -n "__fish_fs_using_subcommand ::" -l follow -d 'Follow symlinks'
+complete -c fs -n "__fish_fs_using_subcommand ::" -l no-follow -d 'Do not follow symlinks'
 complete -c fs -n "__fish_fs_using_subcommand ::" -l cd -d 'print the first match'
 complete -c fs -n "__fish_fs_using_subcommand ::" -l list
 complete -c fs -n "__fish_fs_using_subcommand ::" -l help
@@ -292,6 +298,10 @@ none\t''"
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l transform -d 'Lua transform (path, tail) -> (path, display, tail)' -r
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l tail-sep -d 'Delimiter used to split off the input into a (path, tail) pair' -r
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l input-sep -d 'Split the stream on this character instead of newlines' -r
+complete -c fs -n "__fish_fs_using_subcommand :custom" -l store -d 'Store rows in memory (default: true if stdin)' -r -f -a "true\t''
+false\t''"
+complete -c fs -n "__fish_fs_using_subcommand :custom" -l watch -d 'Watch the working directory and re-run on changes' -r -f -a "true\t''
+false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l style -r -f -a "icons\t''
@@ -313,16 +323,7 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l opener -d 'Program used to open files on accept' -r
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s h -d 'Show hidden files and folders'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s H -d 'Hide hidden files and folders'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s i -d 'Show ignored files'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s I -d 'Hide ignored files'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s u -d 'Show all (unrestricted)'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s U -d 'No show all'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s F -d 'Only show directories'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -s f -d 'Only show files'
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l cd -d 'print the first match'
-complete -c fs -n "__fish_fs_using_subcommand :custom" -l no-store -d 'Do not store items in memory'
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l help
 complete -c fs -n "__fish_fs_using_subcommand :custom" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :custom" -s v -d 'Increase the verbosity level'
@@ -335,6 +336,10 @@ none\t''"
 complete -c fs -n "__fish_fs_using_subcommand :c" -l transform -d 'Lua transform (path, tail) -> (path, display, tail)' -r
 complete -c fs -n "__fish_fs_using_subcommand :c" -l tail-sep -d 'Delimiter used to split off the input into a (path, tail) pair' -r
 complete -c fs -n "__fish_fs_using_subcommand :c" -l input-sep -d 'Split the stream on this character instead of newlines' -r
+complete -c fs -n "__fish_fs_using_subcommand :c" -l store -d 'Store rows in memory (default: true if stdin)' -r -f -a "true\t''
+false\t''"
+complete -c fs -n "__fish_fs_using_subcommand :c" -l watch -d 'Watch the working directory and re-run on changes' -r -f -a "true\t''
+false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :c" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :c" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :c" -l style -r -f -a "icons\t''
@@ -356,16 +361,7 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :c" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :c" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :c" -l opener -d 'Program used to open files on accept' -r
-complete -c fs -n "__fish_fs_using_subcommand :c" -s h -d 'Show hidden files and folders'
-complete -c fs -n "__fish_fs_using_subcommand :c" -s H -d 'Hide hidden files and folders'
-complete -c fs -n "__fish_fs_using_subcommand :c" -s i -d 'Show ignored files'
-complete -c fs -n "__fish_fs_using_subcommand :c" -s I -d 'Hide ignored files'
-complete -c fs -n "__fish_fs_using_subcommand :c" -s u -d 'Show all (unrestricted)'
-complete -c fs -n "__fish_fs_using_subcommand :c" -s U -d 'No show all'
-complete -c fs -n "__fish_fs_using_subcommand :c" -s F -d 'Only show directories'
-complete -c fs -n "__fish_fs_using_subcommand :c" -s f -d 'Only show files'
 complete -c fs -n "__fish_fs_using_subcommand :c" -l cd -d 'print the first match'
-complete -c fs -n "__fish_fs_using_subcommand :c" -l no-store -d 'Do not store items in memory'
 complete -c fs -n "__fish_fs_using_subcommand :c" -l help
 complete -c fs -n "__fish_fs_using_subcommand :c" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :c" -s v -d 'Increase the verbosity level'
@@ -411,6 +407,8 @@ complete -c fs -n "__fish_fs_using_subcommand :rg" -s u -d 'Show all (unrestrict
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s U -d 'No show all'
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s F -d 'Only show directories'
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s f -d 'Only show files'
+complete -c fs -n "__fish_fs_using_subcommand :rg" -l follow -d 'Follow symlinks'
+complete -c fs -n "__fish_fs_using_subcommand :rg" -l no-follow -d 'Do not follow symlinks'
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s c -l ignore-case
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s s -l case-sensitive
 complete -c fs -n "__fish_fs_using_subcommand :rg" -s S -l smart-case
@@ -467,6 +465,8 @@ complete -c fs -n "__fish_fs_using_subcommand :" -s u -d 'Show all (unrestricted
 complete -c fs -n "__fish_fs_using_subcommand :" -s U -d 'No show all'
 complete -c fs -n "__fish_fs_using_subcommand :" -s F -d 'Only show directories'
 complete -c fs -n "__fish_fs_using_subcommand :" -s f -d 'Only show files'
+complete -c fs -n "__fish_fs_using_subcommand :" -l follow -d 'Follow symlinks'
+complete -c fs -n "__fish_fs_using_subcommand :" -l no-follow -d 'Do not follow symlinks'
 complete -c fs -n "__fish_fs_using_subcommand :" -s c -l ignore-case
 complete -c fs -n "__fish_fs_using_subcommand :" -s s -l case-sensitive
 complete -c fs -n "__fish_fs_using_subcommand :" -s S -l smart-case

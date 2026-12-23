@@ -70,6 +70,9 @@ pub struct ViewSettings {
 
     /// Default preview layout index for this view
     pub preview_layout_index: u8,
+    /// Watch the working directory and re-run a command-backed producer on changes.
+    /// Piped stdin is never watched.
+    pub watch: bool,
 }
 
 impl Default for ViewSettings {
@@ -80,6 +83,7 @@ impl Default for ViewSettings {
             show_preview: None,
             lock_prompt: When::Never,
             preview_layout_index: 0,
+            watch: false,
         }
     }
 }

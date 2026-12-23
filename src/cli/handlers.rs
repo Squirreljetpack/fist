@@ -729,18 +729,16 @@ async fn handle_custom(
     let pool = Pool::new_from_cfg(&cfg).await?;
 
     let sort = cmd.sort.unwrap_or_default();
-    let vis = cmd.vis.into_resolved(
-        Some(Default::default()),
-        cfg.smart_visibility.git_repo != When::Never,
-    );
     let cwd = AbsPath::new_unchecked(__cwd());
 
-    let keep_store = !cmd.no_store;
+    let keep_store = cmd.store.unwrap_or(cmd_.is_none());
+    let watch = cmd.watch.unwrap_or(cfg.global.views.custom.watch);
     let view = FsView::new_custom(
         cwd,
-        vis,
+        Visibility::SHOW_ALL,
         cmd_,
         keep_store,
+        watch,
         sort,
         cmd.transform,
         cmd.tail_sep,
