@@ -266,6 +266,12 @@ pub fn running_source(dest: &Path) -> Option<PathBuf> {
         .and_then(|item| item.src.first().map(|p| p.inner()))
 }
 
+/// Whether a started extraction is currently writing into `dir` (or one of its
+/// ancestors).
+pub fn is_extracting(dir: &Path) -> bool {
+    running(|item| !item.data.is_empty() && dir.starts_with(Path::new(&item.data))).is_some()
+}
+
 /// The workdir of a started extraction of `source`.
 fn running_workdir(source: &Path) -> Option<PathBuf> {
     running_row(source).map(|i| PathBuf::from(i.data.as_os_str()))

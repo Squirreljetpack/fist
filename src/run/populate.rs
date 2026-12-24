@@ -213,6 +213,7 @@ impl FsView {
 
                 log::info!("spawning: {}", display_sh_prog_and_args(&prog, &args));
 
+                let extracting = crate::unzip::is_extracting(&cwd);
                 let (child, stdout) = Command::new(prog)
                     .args(args)
                     .current_dir(&cwd)
@@ -264,7 +265,10 @@ impl FsView {
                         if count == Some(0) {
                             if abort_empty {
                                 GLOBAL::send_mm(RenderCommand::NoMatch);
-                            } else if toast_on_empty {
+                            } else if toast_on_empty
+                                && !extracting
+                                && !crate::unzip::is_extracting(&_cwd)
+                            {
                                 TOAST::toast_empty();
                             }
                         }
@@ -686,7 +690,8 @@ impl FsView {
                 let sort_numeric_by_name = cfg.views.nav.sort_numeric_by_name;
 
                 spawn_blocking(move || {
-                    let mut empty = toast_on_empty;
+                    let extracting = crate::unzip::is_extracting(&cwd);
+                    let mut empty = true;
                     let mut numeric_tracker = (sort_numeric_by_name && sort != SortOrder::name)
                         .then(NumericPrefixTracker::new);
 
@@ -707,8 +712,14 @@ impl FsView {
                         injector.push(item)?
                     }
 
+                    if injector.is_closed() {
+                        return anyhow::Ok(());
+                    }
+
                     if empty {
-                        TOAST::toast_empty();
+                        if toast_on_empty && !extracting && !crate::unzip::is_extracting(&cwd) {
+                            TOAST::toast_empty();
+                        }
                     } else if numeric_tracker.is_some_and(|t| t.is_numeric()) {
                         GLOBAL::send_action(FsAction::AutoSortName(cwd));
                     }
