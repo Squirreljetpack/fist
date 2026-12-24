@@ -53,7 +53,8 @@ Install the required dependencies (descriptions [here](#dependencies)):
 ```shell
 cargo install fd-find ripgrep
 # (optional)
-cargo install matchmaker-cli bat eza mediainfo
+cargo install matchmaker-cli bat eza
+# (optional, via your package manager): mediainfo
 
 # If you don't have cargo, all of these are available on almost any package manager of your choice
 ```
