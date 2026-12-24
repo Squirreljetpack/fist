@@ -70,7 +70,7 @@ pub struct ViewSettings {
 
     /// Default preview layout index for this view
     pub preview_layout_index: u8,
-    /// Watch the working directory and re-run a command-backed producer on changes.
+    /// Watch the parent directories of listed paths and re-run a command-backed producer on changes.
     /// Piped stdin is never watched.
     pub watch: bool,
 }

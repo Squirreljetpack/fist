@@ -446,7 +446,7 @@ pub struct CustomCommand {
     #[arg(long)]
     pub store: Option<bool>,
 
-    /// Watch the working directory and re-run on changes.
+    /// Watch directories containing listed paths and re-run on changes.
     #[arg(long)]
     pub watch: Option<bool>,
 

@@ -30,7 +30,7 @@ pub enum FsView {
         stored: Option<AppendOnly<PathItem>>,
         /// Some = spawn and read its stdout; None = read stdin
         cmd: Option<(OsString, Vec<OsString>)>,
-        /// Watch the cwd and re-run the command on changes (never for piped stdin)
+        /// Watch the listed paths' parent directories and re-run the command on changes (never for piped stdin)
         watch: bool,
         complete: Arc<AtomicBool>,
         input: (String, u32), // input, INDEX

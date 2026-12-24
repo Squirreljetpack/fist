@@ -207,29 +207,16 @@ impl STACK {
         Self::with_current(|view| {
             let msg = match view {
                 FsView::Nav { cwd, vis, .. } => WatcherMessage::Switch(
-                    cwd.inner(),
+                    vec![cwd.inner()],
                     WatchOptions {
                         hidden: vis.hidden(),
                         ignore: vis.ignore(),
                         ..Default::default()
                     },
                 ),
-                FsView::Custom {
-                    cwd,
-                    cmd: Some(_),
-                    watch: true,
-                    vis,
-                    ..
-                } => WatcherMessage::Switch(
-                    cwd.inner(),
-                    WatchOptions {
-                        hidden: vis.hidden(),
-                        ignore: false,
-                        recursive: true,
-                    },
-                ),
                 FsView::Custom { .. } | FsView::Find { .. } | FsView::Search { .. } => {
-                    // Callback reloads on small sizes; piped custom input is never watched
+                    // Find/Search callback reloads on small sizes; custom sends its
+                    // watch set when a command-backed listing completes.
                     WatcherMessage::Pause
                 }
                 _ => WatcherMessage::Pause,

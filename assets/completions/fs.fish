@@ -300,7 +300,7 @@ complete -c fs -n "__fish_fs_using_subcommand :custom" -l tail-sep -d 'Delimiter
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l input-sep -d 'Split the stream on this character instead of newlines' -r
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l store -d 'Store rows in memory (default: true if stdin)' -r -f -a "true\t''
 false\t''"
-complete -c fs -n "__fish_fs_using_subcommand :custom" -l watch -d 'Watch the working directory and re-run on changes' -r -f -a "true\t''
+complete -c fs -n "__fish_fs_using_subcommand :custom" -l watch -d 'Watch directories containing listed paths and re-run on changes' -r -f -a "true\t''
 false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l mm-config -d 'matchmaker config path' -r -F
@@ -338,7 +338,7 @@ complete -c fs -n "__fish_fs_using_subcommand :c" -l tail-sep -d 'Delimiter used
 complete -c fs -n "__fish_fs_using_subcommand :c" -l input-sep -d 'Split the stream on this character instead of newlines' -r
 complete -c fs -n "__fish_fs_using_subcommand :c" -l store -d 'Store rows in memory (default: true if stdin)' -r -f -a "true\t''
 false\t''"
-complete -c fs -n "__fish_fs_using_subcommand :c" -l watch -d 'Watch the working directory and re-run on changes' -r -f -a "true\t''
+complete -c fs -n "__fish_fs_using_subcommand :c" -l watch -d 'Watch directories containing listed paths and re-run on changes' -r -f -a "true\t''
 false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :c" -l config -d 'config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :c" -l mm-config -d 'matchmaker config path' -r -F

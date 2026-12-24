@@ -216,7 +216,7 @@ _arguments "${_arguments_options[@]}" : \
 '--tail-sep=[Delimiter used to split off the input into a (path, tail) pair]:TAIL_SEP:_default' \
 '--input-sep=[Split the stream on this character instead of newlines]:INPUT_SEP:_default' \
 '--store=[Store rows in memory (default\: true if stdin)]:STORE:(true false)' \
-'--watch=[Watch the working directory and re-run on changes]:WATCH:(true false)' \
+'--watch=[Watch directories containing listed paths and re-run on changes]:WATCH:(true false)' \
 '--config=[config path]:PATH:_files' \
 '--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
@@ -241,7 +241,7 @@ _arguments "${_arguments_options[@]}" : \
 '--tail-sep=[Delimiter used to split off the input into a (path, tail) pair]:TAIL_SEP:_default' \
 '--input-sep=[Split the stream on this character instead of newlines]:INPUT_SEP:_default' \
 '--store=[Store rows in memory (default\: true if stdin)]:STORE:(true false)' \
-'--watch=[Watch the working directory and re-run on changes]:WATCH:(true false)' \
+'--watch=[Watch directories containing listed paths and re-run on changes]:WATCH:(true false)' \
 '--config=[config path]:PATH:_files' \
 '--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \

@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -41,6 +41,7 @@ use crate::{
         state::{GLOBAL, STACK, TASKS, TaskId, sort},
     },
     utils::probe::{MountTable, ProbeOutcome, probe_path_guarded},
+    watcher::{WatchOptions, WatcherMessage},
 };
 use crate::{
     config::{GlobalConfig, StashViewKind},
@@ -82,6 +83,7 @@ impl FsView {
                 stored,
                 cwd,
                 vis,
+                watch,
                 complete,
                 tail_sep: delim,
                 input_sep: record_sep,
@@ -89,6 +91,9 @@ impl FsView {
                 ..
             } => {
                 let vis = *vis;
+                let watch_cmd = *watch && cmd.is_some();
+                let home = crate::cli::paths::__home();
+                let watch_dirs = Arc::new(Mutex::new(Vec::new()));
                 let replay = |stored: &matchmaker::preview::AppendOnly<PathItem>| {
                     stored.map_to_vec(|item| {
                         if vis.post_nav_filter(&item.path) {
@@ -102,6 +107,20 @@ impl FsView {
                         if complete.load(Ordering::SeqCst) && stored.is_some() {
                             if let Some(stored) = stored {
                                 replay(stored);
+                                if watch_cmd {
+                                    let mut dirs = Vec::new();
+                                    stored.map_to_vec(|item| {
+                                        record_watch_parent(&mut dirs, &item.path, &home)
+                                    });
+                                    GLOBAL::send_watcher(WatcherMessage::Switch(
+                                        dirs,
+                                        WatchOptions {
+                                            hidden: vis.hidden(),
+                                            ignore: false,
+                                            recursive: true,
+                                        },
+                                    ));
+                                }
                             }
                             return None;
                         }
@@ -139,6 +158,7 @@ impl FsView {
                 let stored = stored.clone();
                 let complete = complete.clone();
                 let transform = transform.clone();
+                let watch_dirs_f = watch_dirs.clone();
 
                 map_reader(
                     stdout,
@@ -171,6 +191,11 @@ impl FsView {
                         if let Some(stored) = &stored {
                             stored.push(item.clone());
                         };
+                        if watch_cmd {
+                            if let Ok(mut dirs) = watch_dirs_f.lock() {
+                                record_watch_parent(&mut dirs, &item.path, &home);
+                            }
+                        }
                         if vis.post_nav_filter(&item.path) {
                             injector.push(item)?;
                         }
@@ -182,6 +207,20 @@ impl FsView {
                         }
                         if count.is_some() {
                             complete.store(true, Ordering::SeqCst);
+                            if watch_cmd {
+                                let dirs = watch_dirs
+                                    .lock()
+                                    .map(|mut dirs| std::mem::take(&mut *dirs))
+                                    .unwrap_or_default();
+                                GLOBAL::send_watcher(WatcherMessage::Switch(
+                                    dirs,
+                                    WatchOptions {
+                                        hidden: vis.hidden(),
+                                        ignore: false,
+                                        recursive: true,
+                                    },
+                                ));
+                            }
                         }
                     },
                 )
@@ -280,9 +319,9 @@ impl FsView {
                                 time_threshold.is_zero() || start_time.elapsed() < time_threshold
                             })
                         {
-                            GLOBAL::send_watcher(crate::watcher::WatcherMessage::Switch(
-                                _cwd.inner(),
-                                crate::watcher::WatchOptions {
+                            GLOBAL::send_watcher(WatcherMessage::Switch(
+                                vec![_cwd.inner()],
+                                WatchOptions {
                                     hidden: _vis.hidden(),
                                     ignore: _vis.ignore(),
                                     recursive: true,
@@ -831,6 +870,27 @@ impl NumericPrefixTracker {
     }
 }
 
+/// Record the parent directory of a listed path for custom-view watching.
+/// Paths already under a recorded directory are covered; `home` and its
+/// ancestors are excluded.
+fn record_watch_parent(
+    dirs: &mut Vec<PathBuf>,
+    path: &Path,
+    home: &Path,
+) {
+    if dirs.iter().any(|dir| path.starts_with(dir)) {
+        return;
+    }
+    let Some(parent) = path.parent() else {
+        return;
+    };
+    if home.starts_with(parent) {
+        return;
+    }
+    dirs.retain(|dir| !dir.starts_with(parent));
+    dirs.push(parent.to_path_buf());
+}
+
 pub fn map_reader<E: matchmaker::SSS + Display>(
     reader: impl Read + matchmaker::SSS,
     delimiter: Option<char>,
@@ -1103,6 +1163,34 @@ mod tests {
                 .map_to_vec(|item| item.path.clone());
             assert_eq!(items.len(), 2);
         }
+    }
+
+    #[test]
+    fn test_record_watch_parent_tracks_minimal_parent_set() {
+        let home = Path::new("/home/user");
+        let mut dirs = Vec::new();
+
+        record_watch_parent(&mut dirs, Path::new("/home/user/proj/a/file"), home);
+        record_watch_parent(&mut dirs, Path::new("/home/user/proj/a/other"), home);
+        assert_eq!(dirs, [PathBuf::from("/home/user/proj/a")]);
+
+        record_watch_parent(&mut dirs, Path::new("/home/user/proj/b/file"), home);
+        assert_eq!(
+            dirs,
+            [
+                PathBuf::from("/home/user/proj/a"),
+                PathBuf::from("/home/user/proj/b"),
+            ]
+        );
+
+        record_watch_parent(&mut dirs, Path::new("/home/user/proj/file"), home);
+        record_watch_parent(&mut dirs, Path::new("/home/user/direct"), home);
+        record_watch_parent(&mut dirs, Path::new("/home/file"), home);
+        record_watch_parent(&mut dirs, Path::new("/tmp/file"), home);
+        assert_eq!(
+            dirs,
+            [PathBuf::from("/home/user/proj"), PathBuf::from("/tmp")]
+        );
     }
 
     #[test]

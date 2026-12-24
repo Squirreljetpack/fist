@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 // ----------------- WatcherMessage -----------------
 #[derive(Debug)]
 pub enum WatcherMessage {
-    Switch(PathBuf, WatchOptions),
+    Switch(Vec<PathBuf>, WatchOptions),
     /// Watch a directory whose event storms must still produce reloads:
     /// thrash throttling stays disabled and the watch stays nonrecursive
     /// until the watcher pauses or is switched to a path outside the
@@ -74,12 +74,21 @@ pub fn build_gitignore(root: &Path) -> Gitignore {
 
 fn is_path_ignored(
     path: &Path,
-    root: &Path,
+    roots: &[PathBuf],
+    gitignores: &[Gitignore],
     options: &WatchOptions,
-    gitignore: Option<&Gitignore>,
 ) -> bool {
     if !options.hidden {
-        let rel = path.strip_prefix(root).unwrap_or(path);
+        let rel = roots
+            .iter()
+            .filter_map(|root| {
+                path.strip_prefix(root)
+                    .ok()
+                    .map(|rel| (root.as_os_str().len(), rel))
+            })
+            .max_by_key(|(len, _)| *len)
+            .map(|(_, rel)| rel)
+            .unwrap_or(path);
         if rel
             .components()
             .any(|c| c.as_os_str().to_str().is_some_and(|s| s.starts_with('.')))
@@ -88,7 +97,7 @@ fn is_path_ignored(
         }
     }
     if options.ignore {
-        if let Some(gi) = gitignore {
+        for (root, gi) in roots.iter().zip(gitignores) {
             // `matched_path_or_any_parents` panics on paths outside the
             // matcher root; event paths are canonical, so only match the
             // ones that sit under the watched root.
@@ -142,6 +151,8 @@ pub struct WatcherConfig {
     /// Drop events within this interval
     #[serde(with = "serde_duration_ms")]
     pub debounce_ms: Duration,
+    /// Maximum number of directories watched at once; extra paths are dropped.
+    pub max_watched_dirs: usize,
     /// Event-storm throttle (see [`ThrashSetting`])
     #[serde(default)]
     pub thrash_threshold: ThrashSetting,
@@ -152,6 +163,7 @@ impl Default for WatcherConfig {
         Self {
             fs_poll_ms: Duration::from_secs(2),
             debounce_ms: Duration::from_millis(100),
+            max_watched_dirs: 128,
             thrash_threshold: Default::default(),
         }
     }
@@ -161,8 +173,6 @@ impl Default for WatcherConfig {
 pub struct FsWatcher {
     path_rx: mpsc::UnboundedReceiver<WatcherMessage>,
     path_tx: mpsc::UnboundedSender<WatcherMessage>,
-    current_path: Option<PathBuf>,
-    must_watch: Option<PathBuf>,
     pub config: WatcherConfig,
     render_tx: RenderSender<FsAction>,
 }
@@ -179,8 +189,6 @@ impl FsWatcher {
         let watcher_struct = Self {
             path_rx,
             path_tx: path_tx.clone(),
-            current_path: None,
-            must_watch: None,
             config,
             render_tx,
         };
@@ -221,12 +229,13 @@ impl FsWatcher {
             path_rx: self.path_rx,
             timer_tx,
             watcher,
-            current_path: self.current_path,
-            must_watch: self.must_watch,
+            current_paths: Vec::new(),
+            must_watch: None,
             current_options: None,
-            current_gitignore: None,
+            current_gitignores: Vec::new(),
             is_paused: true,
             pending: None,
+            max_watched_dirs: self.config.max_watched_dirs,
         };
 
         std::thread::Builder::new()
@@ -254,12 +263,13 @@ struct WatcherWorker {
     path_rx: mpsc::UnboundedReceiver<WatcherMessage>,
     timer_tx: mpsc::UnboundedSender<TimerMessage>,
     watcher: RecommendedWatcher,
-    current_path: Option<PathBuf>,
+    current_paths: Vec<PathBuf>,
     must_watch: Option<PathBuf>,
     current_options: Option<WatchOptions>,
-    current_gitignore: Option<Gitignore>,
+    current_gitignores: Vec<Gitignore>,
     is_paused: bool,
     pending: Option<WatcherMessage>,
+    max_watched_dirs: usize,
 }
 
 impl WatcherWorker {
@@ -309,7 +319,7 @@ impl WatcherWorker {
             WatcherMessage::Switch(new_path, options) => self.switch_watch(new_path, options),
             WatcherMessage::Pause => {
                 if !self.is_paused {
-                    if let Some(old_path) = &self.current_path {
+                    for old_path in &self.current_paths {
                         let _ = self.watcher.unwatch(old_path);
                     }
                     self.is_paused = true;
@@ -318,18 +328,15 @@ impl WatcherWorker {
                 TimerMessage::Pause
             }
             WatcherMessage::Reload(paths) => {
-                if self.is_paused {
+                if self.is_paused || self.current_paths.is_empty() {
                     return true;
                 }
-                let Some(current_path) = &self.current_path else {
-                    return true;
-                };
                 let Some(options) = &self.current_options else {
                     return true;
                 };
                 if !paths.is_empty()
                     && paths.iter().all(|p| {
-                        is_path_ignored(p, current_path, options, self.current_gitignore.as_ref())
+                        is_path_ignored(p, &self.current_paths, &self.current_gitignores, options)
                     })
                 {
                     return true;
@@ -343,58 +350,82 @@ impl WatcherWorker {
 
     fn switch_watch(
         &mut self,
-        new_path: PathBuf,
+        mut new_paths: Vec<PathBuf>,
         options: WatchOptions,
     ) -> TimerMessage {
-        let new_path = watch_root(new_path);
-        let same_path = self.current_path.as_ref() == Some(&new_path);
-        let recursive_mode = if self
-            .must_watch
-            .as_ref()
-            .is_some_and(|mw| new_path.starts_with(mw))
-        {
-            RecursiveMode::NonRecursive
-        } else if options.recursive {
-            RecursiveMode::Recursive
-        } else {
-            RecursiveMode::NonRecursive
+        new_paths = new_paths.into_iter().map(watch_root).collect();
+        new_paths.sort();
+        new_paths.dedup();
+        if new_paths.len() > self.max_watched_dirs {
+            log::warn!(
+                "Too many watched directories ({}); limiting to {}",
+                new_paths.len(),
+                self.max_watched_dirs
+            );
+            new_paths.truncate(self.max_watched_dirs);
+        }
+        let same_paths = self.current_paths == new_paths;
+
+        let mode_for = |path: &Path| {
+            if self
+                .must_watch
+                .as_ref()
+                .is_some_and(|mw| path.starts_with(mw))
+            {
+                RecursiveMode::NonRecursive
+            } else if options.recursive {
+                RecursiveMode::Recursive
+            } else {
+                RecursiveMode::NonRecursive
+            }
         };
 
-        if !same_path {
-            if let Some(old_path) = self.current_path.take()
-                && !self.is_paused
-            {
-                let _ = self.watcher.unwatch(&old_path);
+        if !same_paths {
+            if !self.is_paused {
+                for old_path in &self.current_paths {
+                    let _ = self.watcher.unwatch(old_path);
+                }
             }
-            let _ = self.watcher.watch(&new_path, recursive_mode);
-            self.is_paused = false;
-            self.current_path = Some(new_path.clone());
-            log::debug!("Watching: {:?}", new_path);
+            for new_path in &new_paths {
+                let _ = self.watcher.watch(new_path, mode_for(new_path));
+                log::debug!("Watching: {:?}", new_path);
+            }
+            self.is_paused = new_paths.is_empty();
+            self.current_paths = new_paths;
         } else if self.is_paused {
-            let _ = self.watcher.watch(&new_path, recursive_mode);
-            self.is_paused = false;
+            if !self.current_paths.is_empty() {
+                for path in &self.current_paths {
+                    let _ = self.watcher.watch(path, mode_for(path));
+                }
+                self.is_paused = false;
+            }
         } else if self.current_options.as_ref().map(|o| o.recursive) != Some(options.recursive) {
-            let _ = self.watcher.unwatch(&new_path);
-            let _ = self.watcher.watch(&new_path, recursive_mode);
+            for path in &self.current_paths {
+                let _ = self.watcher.unwatch(path);
+                let _ = self.watcher.watch(path, mode_for(path));
+            }
         }
 
         if self
             .must_watch
             .as_ref()
-            .is_some_and(|mw| !new_path.starts_with(mw))
+            .is_some_and(|mw| !self.current_paths.iter().any(|p| p.starts_with(mw)))
         {
             self.must_watch = None;
         }
 
-        self.current_gitignore = if options.ignore {
-            Some(build_gitignore(&new_path))
+        self.current_gitignores = if options.ignore {
+            self.current_paths
+                .iter()
+                .map(|p| build_gitignore(p))
+                .collect()
         } else {
-            None
+            Vec::new()
         };
         self.current_options = Some(options);
 
         TimerMessage::Switched {
-            reset: !same_path,
+            reset: !same_paths,
             must_watch: self.must_watch.is_some(),
         }
     }
@@ -551,6 +582,7 @@ mod tests {
         let config = WatcherConfig {
             fs_poll_ms: Duration::from_millis(100),
             debounce_ms: Duration::from_millis(20),
+            max_watched_dirs: 128,
             thrash_threshold: ThrashSetting {
                 count: 3,
                 duration_ms: Duration::from_millis(1000),
@@ -563,7 +595,7 @@ mod tests {
 
         let temp_dir = std::env::temp_dir();
         tx.send(WatcherMessage::Switch(
-            temp_dir.clone(),
+            vec![temp_dir.clone()],
             WatchOptions::default(),
         ))
         .unwrap();
@@ -588,7 +620,7 @@ mod tests {
         ));
         // Application reload populates and sends Switch for the same directory:
         tx.send(WatcherMessage::Switch(
-            temp_dir.clone(),
+            vec![temp_dir.clone()],
             WatchOptions::default(),
         ))
         .unwrap();
@@ -604,7 +636,7 @@ mod tests {
             .unwrap()
             .unwrap();
         tx.send(WatcherMessage::Switch(
-            temp_dir.clone(),
+            vec![temp_dir.clone()],
             WatchOptions::default(),
         ))
         .unwrap();
@@ -654,6 +686,7 @@ mod tests {
         let config = WatcherConfig {
             fs_poll_ms: Duration::from_millis(100),
             debounce_ms: Duration::from_millis(20),
+            max_watched_dirs: 128,
             thrash_threshold: ThrashSetting {
                 count: 2,
                 duration_ms: Duration::from_millis(1000),
@@ -669,7 +702,7 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir2);
 
         tx.send(WatcherMessage::Switch(
-            dir1.clone(),
+            vec![dir1.clone()],
             WatchOptions::default(),
         ))
         .unwrap();
@@ -687,7 +720,7 @@ mod tests {
 
         // Switch to dir2: should reset storm state
         tx.send(WatcherMessage::Switch(
-            dir2.clone(),
+            vec![dir2.clone()],
             WatchOptions::default(),
         ))
         .unwrap();
@@ -720,6 +753,7 @@ mod tests {
         let config = WatcherConfig {
             fs_poll_ms: Duration::from_millis(100),
             debounce_ms: Duration::from_millis(20),
+            max_watched_dirs: 128,
             thrash_threshold: ThrashSetting {
                 count: 2,
                 duration_ms: Duration::from_millis(1000),
@@ -734,7 +768,7 @@ mod tests {
         tx.send(WatcherMessage::MustWatch(temp_dir.clone()))
             .unwrap();
         tx.send(WatcherMessage::Switch(
-            temp_dir.clone(),
+            vec![temp_dir.clone()],
             WatchOptions::default(),
         ))
         .unwrap();
@@ -751,7 +785,7 @@ mod tests {
                 .unwrap()
                 .unwrap();
             tx.send(WatcherMessage::Switch(
-                temp_dir.clone(),
+                vec![temp_dir.clone()],
                 WatchOptions::default(),
             ))
             .unwrap();
@@ -774,22 +808,27 @@ mod tests {
             path_rx: fs_watcher.path_rx,
             timer_tx,
             watcher,
-            current_path: None,
+            current_paths: Vec::new(),
             must_watch: None,
             current_options: None,
-            current_gitignore: None,
+            current_gitignores: Vec::new(),
             is_paused: true,
             pending: None,
+            max_watched_dirs: WatcherConfig::default().max_watched_dirs,
         };
 
         let root = std::env::temp_dir().join("fist_test_watcher_filter");
+        let other = std::env::temp_dir().join("fist_test_watcher_filter_other");
         std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
         std::fs::write(root.join(".gitignore"), "target/\n*.tmp\n").unwrap();
-        // the worker registers, and filters against, the canonical root
+        std::fs::write(other.join(".gitignore"), "ignored/\n*.log\n").unwrap();
+        // the worker registers, and filters against, the canonical roots
         let root = watch_root(root);
+        let other = watch_root(other);
 
         assert!(worker.handle_message(WatcherMessage::Switch(
-            root.clone(),
+            vec![root.clone(), other.clone()],
             WatchOptions {
                 ignore: true,
                 recursive: true,
@@ -805,6 +844,8 @@ mod tests {
             root.join(".git").join("index.lock"),
             root.join("target").join("debug").join("app"),
             root.join("scratch.tmp"),
+            other.join("ignored").join("x"),
+            other.join("scratch.log"),
         ] {
             assert!(
                 worker.handle_message(WatcherMessage::Reload(vec![filtered.clone()])),
@@ -816,12 +857,62 @@ mod tests {
             );
         }
 
-        assert!(worker.handle_message(WatcherMessage::Reload(vec![
+        for allowed in [
             root.join("src").join("main.rs"),
-        ])));
-        assert!(matches!(timer_rx.try_recv(), Ok(TimerMessage::Reload)));
+            other.join("src").join("main.rs"),
+        ] {
+            assert!(worker.handle_message(WatcherMessage::Reload(vec![allowed])));
+            assert!(matches!(timer_rx.try_recv(), Ok(TimerMessage::Reload)));
+        }
 
         let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&other);
+    }
+
+    #[test]
+    fn test_watcher_limits_watched_directories() {
+        let (render_tx, _render_rx) = mpsc::unbounded_channel();
+        let (fs_watcher, _path_tx) = FsWatcher::new(
+            WatcherConfig {
+                max_watched_dirs: 2,
+                ..Default::default()
+            },
+            render_tx,
+        );
+        let (timer_tx, mut timer_rx) = mpsc::unbounded_channel();
+        let watcher = fs_watcher.start_watcher().unwrap();
+        let mut worker = WatcherWorker {
+            path_rx: fs_watcher.path_rx,
+            timer_tx,
+            watcher,
+            current_paths: Vec::new(),
+            must_watch: None,
+            current_options: None,
+            current_gitignores: Vec::new(),
+            is_paused: true,
+            pending: None,
+            max_watched_dirs: 2,
+        };
+
+        assert!(worker.handle_message(WatcherMessage::Switch(
+            vec![
+                PathBuf::from("/tmp/fist_limit_c"),
+                PathBuf::from("/tmp/fist_limit_a"),
+                PathBuf::from("/tmp/fist_limit_b"),
+            ],
+            WatchOptions::default(),
+        )));
+        assert!(matches!(
+            timer_rx.try_recv(),
+            Ok(TimerMessage::Switched { reset: true, .. })
+        ));
+        assert_eq!(
+            worker.current_paths,
+            [
+                PathBuf::from("/tmp/fist_limit_a"),
+                PathBuf::from("/tmp/fist_limit_b"),
+            ]
+        );
     }
 
     #[test]
@@ -835,23 +926,24 @@ mod tests {
             path_rx: fs_watcher.path_rx,
             timer_tx,
             watcher,
-            current_path: None,
+            current_paths: Vec::new(),
             must_watch: None,
             current_options: None,
-            current_gitignore: None,
+            current_gitignores: Vec::new(),
             is_paused: true,
             pending: None,
+            max_watched_dirs: WatcherConfig::default().max_watched_dirs,
         };
 
         path_tx
             .send(WatcherMessage::Switch(
-                PathBuf::from("/tmp/a"),
+                vec![PathBuf::from("/tmp/a")],
                 WatchOptions::default(),
             ))
             .unwrap();
         path_tx
             .send(WatcherMessage::Switch(
-                PathBuf::from("/tmp/b"),
+                vec![PathBuf::from("/tmp/b")],
                 WatchOptions::default(),
             ))
             .unwrap();
@@ -861,7 +953,7 @@ mod tests {
 
         assert!(matches!(
             worker.next_message(),
-            Some(WatcherMessage::Switch(p, _)) if p.as_path() == Path::new("/tmp/b")
+            Some(WatcherMessage::Switch(p, _)) if p == vec![PathBuf::from("/tmp/b")]
         ));
         assert!(matches!(
             worker.next_message(),
@@ -870,7 +962,7 @@ mod tests {
 
         path_tx
             .send(WatcherMessage::Switch(
-                PathBuf::from("/tmp/c"),
+                vec![PathBuf::from("/tmp/c")],
                 WatchOptions::default(),
             ))
             .unwrap();
