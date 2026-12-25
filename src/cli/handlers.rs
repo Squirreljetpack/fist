@@ -2,6 +2,7 @@
 use cba::{bait::MaybeExt, bath::PathExt, broc::CommandExt, ibog, wbog};
 use clap::Parser;
 use globset::GlobBuilder;
+use std::io::IsTerminal;
 use std::{
     collections::HashSet,
     env::{current_dir, set_current_dir},
@@ -320,7 +321,7 @@ async fn handle_rg(
         return Err(CliError::UnsupportedSort(sort.to_string(), "rg"));
     }
 
-    if !cmd.no_read && !atty::is(atty::Stream::Stdin) {
+    if !cmd.no_read && !std::io::stdin().is_terminal() {
         let valid_paths = std::io::stdin()
             .lock()
             .lines()
@@ -715,7 +716,7 @@ async fn handle_custom(
     mut cfg: Config,
 ) -> Result<(), CliError> {
     let cmd_ = (!cmd.cmd.is_empty()).then(|| (cmd.cmd[0].clone(), cmd.cmd[1..].to_vec()));
-    if cmd_.is_none() && atty::is(atty::Stream::Stdin) {
+    if cmd_.is_none() && std::io::stdin().is_terminal() {
         ebog!(":custom expects a command or piped stdin");
         return Err(CliError::Handled);
     }
@@ -1066,7 +1067,7 @@ async fn handle_tools(
                 wbog!("Skipped {skipped} nonexistant paths");
             }
 
-            let should_prompt = atty::is(atty::Stream::Stdin);
+            let should_prompt = std::io::stdin().is_terminal();
 
             if quiet || (!should_prompt && !force) {
                 if failed.is_empty() {

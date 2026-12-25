@@ -5,6 +5,7 @@ use execute::*;
 pub use execute::{ExecutionMode, resolve_target};
 pub use handlers::{paste_handler, query_handler, sync_handler};
 pub use help::{OverlayHelp, request_menu_help, request_overlay_help};
+use std::io::IsTerminal;
 
 use std::process::Stdio;
 
@@ -382,7 +383,7 @@ pub fn emit_print(
         item.path.to_string_lossy().into()
     };
 
-    if atty::is(atty::Stream::Stdout) {
+    if std::io::stdout().is_terminal() {
         display.push_str(output_sep);
         print_handle.push(display);
     } else {

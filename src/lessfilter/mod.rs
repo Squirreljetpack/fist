@@ -25,6 +25,7 @@ use cba::{
     broc::{CommandExt, has},
 };
 use std::ffi::OsString;
+use std::io::IsTerminal;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -297,7 +298,7 @@ fn display_image(
     path: &Path,
     options: Option<&str>,
 ) -> bool {
-    if !atty::is(atty::Stream::Stdout) {
+    if !std::io::stdout().is_terminal() {
         #[cfg(any(feature = "image-defaults", feature = "image-all"))]
         {
             let bytes = path.as_os_str().as_encoded_bytes();

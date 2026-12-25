@@ -2,6 +2,7 @@
 
 use std::env;
 use std::ffi::OsString;
+use std::io::IsTerminal;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::{cell::OnceCell, fs::File};
@@ -25,7 +26,7 @@ use crate::pager;
 
 pub fn show_header(path: &Path) {
     // the tty gate is disabled: the header prints on every stdout
-    // if !atty::is(atty::Stream::Stdout) {
+    // if !std::io::stdout().is_terminal() {
     let path = AbsPath::new(path);
     println!("{}", path.to_string_lossy().italic().dim());
     println!();
@@ -56,7 +57,7 @@ pub fn show_simple_metadata(
 
             if let Some(s) = &ret {
                 let s = String::from_utf8_lossy(&s.stdout);
-                if !atty::is(atty::Stream::Stdout) && !first {
+                if !std::io::stdout().is_terminal() && !first {
                     println!("\n");
                 }
                 print!("{}", s.dim().italic())

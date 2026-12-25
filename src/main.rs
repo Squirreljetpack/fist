@@ -1,3 +1,4 @@
+use std::io::IsTerminal;
 use std::{io::Write, path::PathBuf, process::exit};
 
 use cba::{
@@ -208,7 +209,7 @@ fn dump_config(
     let lessfilter_cfg_path = lessfilter_cfg_path();
     // if stdout: dump the default cfg (with comments)
     // + (if not yet existing), dump the default run cfg
-    if atty::is(atty::Stream::Stdout) {
+    if std::io::stdout().is_terminal() {
         macro_rules! init_config {
             ($path:expr, $asset:expr) => {
                 let path = $path;

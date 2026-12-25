@@ -31,7 +31,7 @@ n() {
   fi
 }
 
-o()  { FS_VERBOSITY=1 fs :o "${@:-.}"; }
+o()  { FS_VERBOSITY=5 fs :o "${@:-.}"; }
 
 #:
 
@@ -86,7 +86,7 @@ function n
 end
 
 function o
-  set -lx FS_VERBOSITY 1
+  set -lx FS_VERBOSITY 5
   if test (count $argv) -gt 0
     fs :o $argv
   else
@@ -134,7 +134,7 @@ def n [...args: string] {
 }
 
 def --env o [...args: string] {
-    with-env { FS_VERBOSITY: "1" } {
+    with-env { FS_VERBOSITY: "5" } {
         if ($args | is-empty) {
             ^fs ":o" .
         } else {

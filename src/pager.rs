@@ -6,6 +6,7 @@
 //! on it, a pipe or file is streamed straight through without paging. The
 //! pager never starts on empty output.
 
+use std::io::IsTerminal;
 use std::{
     fs::File,
     io::{self, BufRead, BufReader, Cursor, Read, Write},
@@ -167,7 +168,7 @@ fn page_into<R: Read>(
     }
     let mut feed = Cursor::new(first_line).chain(feed);
 
-    if force_tty || atty::is(atty::Stream::Stdout) {
+    if force_tty || std::io::stdout().is_terminal() {
         page_tty(feed, force_tty, child)
     } else {
         // stdout is not a terminal: no paging — stream straight through.

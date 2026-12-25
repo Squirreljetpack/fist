@@ -52,7 +52,6 @@ nucleo = { package = "matchmaker-nucleo", version = "0.1.*" }
 
 # tui + text
 ansi-to-tui = "9"
-atty = "0.2"
 comfy-table = "8"
 crossterm = "0.29"
 ratatui = { version = "0.30", features = ["serde"] }
