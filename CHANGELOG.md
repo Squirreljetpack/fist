@@ -1,3 +1,26 @@
+## [0.1.0] - 2026-12-26
+
+### 🚀 Features
+
+- Add --follow/no-follow for find & search, --store & --watch for :custom, tighten various logic for :custom, enable --follow for file and directory shell widgets
+- Rename preview menu layout labels
+- Watch custom view parent directories on listing completion
+- *(cli)* Add :tool dump/paths/--help, lazy clipboard, drop --config/--mm-config/--dump-config
+
+### 🐛 Bug Fixes
+
+- Suppress empty toast while archive extraction is in flight
+- Drop atty, verbose open with o alias
+- Handle bracketed paste in overlays
+
+### 🚜 Refactor
+
+- *(config)* Move clipboard settings into [clipboard] in config.toml
+
+### 📚 Documentation
+
+- Move mediainfo out of cargo install in README
+
 ## [0.0.13] - 2026-12-23
 
 ### 🚀 Features
