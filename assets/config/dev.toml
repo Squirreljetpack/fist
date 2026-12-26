@@ -120,6 +120,12 @@ refind = "Search"
 
 ### MISC ###
 
+[clipboard]
+# When false, tries the system clipboard before the osc52 protocol.
+osc52 = true
+# Preserve a trailing newline on copied text.
+# copy_trailing_newline = false
+
 [mouse]
 # Window for a second click on the same spot to count as a double click.
 double_click_ms = 300

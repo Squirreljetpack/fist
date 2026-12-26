@@ -11,7 +11,7 @@
 //!   and, for one image file, its bitmap. arboard cannot express "these files",
 //!   so file copies bypass it entirely.
 //!
-//! `tui.osc52 = true` replaces the arboard handle with OSC 52 for text copies,
+//! `clipboard.osc52 = true` replaces the arboard handle with OSC 52 for text copies,
 //! which writes text straight to the terminal — what makes text copying work
 //! over ssh. OSC 52 carries text only; file copies (`Payload::Files`) never
 //! fall back to OSC 52 and always attempt setting the OS clipboard directly.
@@ -38,11 +38,11 @@ pub use files::CopyMode;
 
 /// The local clipboard handle plus the settings every copy consults.
 pub struct FsClipboard {
-    /// The arboard handle. `None` when `tui.osc52` routes text to the terminal
+    /// The arboard handle. `None` when `clipboard.osc52` routes text to the terminal
     /// instead.
     pub arboard: Option<Clipboard>,
     /// Whether copied text keeps its trailing newline
-    /// (`tui.copy_trailing_newline`).
+    /// (`clipboard.copy_trailing_newline`).
     pub copy_trailing_newline: bool,
 }
 
@@ -50,22 +50,19 @@ pub static CLIPBOARD: Mutex<Option<FsClipboard>> = Mutex::new(None);
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// Create the process-global clipboard handle. `use_osc52` skips arboard, so
+/// Create the process-global clipboard handle. `cfg.osc52` skips arboard, so
 /// every later text copy is written as an OSC 52 sequence.
-pub fn init(
-    use_osc52: bool,
-    copy_trailing_newline: bool,
-) {
+pub fn init(cfg: matchmaker::config::ClipboardConfig) {
     let err_prefix = "Failed to initialize clipboard";
     if let Ok(mut cb) = CLIPBOARD.lock().ok().elog(err_prefix) {
-        let arboard = if use_osc52 {
+        let arboard = if cfg.osc52 {
             None
         } else {
             Clipboard::new().prefix(err_prefix)._elog()
         };
         *cb = Some(FsClipboard {
             arboard,
-            copy_trailing_newline,
+            copy_trailing_newline: cfg.copy_trailing_newline,
         });
     }
 }

@@ -21,21 +21,21 @@ enforces.
    requests a repaint: the escape sequence bypassed the TUI stream.
 
 Text payload for paths is newline-delimited with no final newline
-(`serialize_paths`); `tui.copy_trailing_newline` (default `false`) decides
+(`serialize_paths`); `clipboard.copy_trailing_newline` (default `false`) decides
 whether that newline survives. `copy_from_pager` is the exception: it runs
 synchronously on the pager thread and only logs failures.
 
 ## Backends
 
-`clipboard::init` is called once at startup with `tui.osc52` and
-`tui.copy_trailing_newline`.
+`clipboard::init` is called once at startup with `clipboard.osc52` and
+`clipboard.copy_trailing_newline`.
 
-- `tui.osc52 = true` (default) — the arboard handle is never constructed. It is
+- `clipboard.osc52 = true` (default) — the arboard handle is never constructed. It is
   the library's contract that a user of `matchmaker-lib` implements OSC 52
   itself, so `fs` does. Every text copy is an escape sequence and `get_text`
   returns `None`. `Payload::Files` (Copy / Move / CopyFiles) never falls back to
   OSC 52 and always attempts setting the OS file clipboard directly.
-- `tui.osc52 = false` — arboard is tried at startup (X11 unconditionally,
+- `clipboard.osc52 = false` — arboard is tried at startup (X11 unconditionally,
   Wayland data-control only when `$WAYLAND_DISPLAY` is set); a failed init is
   logged and text copies fall back to OSC 52. With a live handle, file copies
   go through the file clipboard and text copies stay local.
@@ -163,11 +163,11 @@ failed attempt.
 
 ## Sources
 
-| topic                                             | file                                                              |
-| ------------------------------------------------- | ----------------------------------------------------------------- |
-| copy flow, backends, reporting                    | `src/clipboard.rs`                                                |
-| sequence framing, target selection                | `src/utils/osc52.rs`                                              |
-| copy actions                                      | `src/run/action.rs` (`fsaction_handler`)                          |
-| startup wiring of `tui.osc52`                     | `src/run/start.rs`                                                |
-| `tui.osc52`, `tui.copy_trailing_newline` defaults | `matchmaker-lib/src/config.rs` (`TerminalConfig`)                 |
-| the same delivery logic in `mm`                   | `matchmaker-cli/src/register.rs` (`set_host_clipboard_universal`) |
+| topic                                                | file                                                              |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| copy flow, backends, reporting                       | `src/clipboard.rs`                                                |
+| sequence framing, target selection                   | `src/utils/osc52.rs`                                              |
+| copy actions                                         | `src/run/action.rs` (`fsaction_handler`)                          |
+| startup wiring of `clipboard.osc52`                  | `src/run/start.rs`                                                |
+| `clipboard.osc52`, `clipboard.copy_trailing_newline` | `matchmaker-lib/src/config.rs` (`ClipboardConfig`)                |
+| the same delivery logic in `mm`                      | `matchmaker-cli/src/register.rs` (`set_host_clipboard_universal`) |

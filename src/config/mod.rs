@@ -95,6 +95,10 @@ pub struct Config {
     #[serde(default)]
     pub misc: MiscConfig,
 
+    /// Clipboard settings (`osc52`, `copy_trailing_newline`).
+    #[serde(default)]
+    pub clipboard: matchmaker::config::ClipboardConfig,
+
     /// Settings related to saving to and retrieving from history.
     #[serde(default)]
     pub history: HistoryConfig,

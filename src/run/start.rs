@@ -139,8 +139,6 @@ fn make_mm(
     });
 
     mm.config_render(render);
-    // command-output copy needs this after `tui` is consumed below
-    let _copy_trailing_newline = tui.copy_trailing_newline;
     mm.config_tui(tui);
     mm.config_matcher(MATCHER_CONFIG);
 
@@ -266,9 +264,6 @@ pub async fn start(
         ..
     } = render.ui;
 
-    let osc52 = tui.osc52;
-    let copy_trailing_newline = tui.copy_trailing_newline;
-
     // init MM
     let mut mm = make_mm(
         render,
@@ -379,7 +374,7 @@ pub async fn start(
         STORE::set(HasExplicitOpener);
     }
     sort::set_global_sort_from_view(false);
-    clipboard::init(osc52, copy_trailing_newline);
+    clipboard::init(cfg.clipboard);
     crate::spawn::init_spawn_with(cfg.misc.spawn_with);
     global_ui_init(cfg.styles);
 
