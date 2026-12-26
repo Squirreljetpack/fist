@@ -487,6 +487,17 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PreviewMenuOverlay {
         OverlayEffect::None
     }
 
+    fn handle_paste(
+        &mut self,
+        content: &str,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) -> OverlayEffect {
+        self.query.insert_str(content);
+        self.query_dirty = true;
+        self.results.set_dirty();
+        OverlayEffect::None
+    }
+
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,

@@ -227,6 +227,17 @@ impl TableSelection {
         OverlayEffect::None
     }
 
+    pub fn handle_paste(
+        &mut self,
+        content: &str,
+    ) -> OverlayEffect {
+        if let Some((_, _, input)) = &mut self.editing {
+            input.handle_paste(content);
+            self.dirty = true;
+        }
+        OverlayEffect::None
+    }
+
     /// The underlying row index of the current visible selection, if any.
     fn selected_underlying(
         &self,
@@ -723,6 +734,17 @@ impl Overlay<FsAction, PathItem, RenderCtx> for QueueOverlay {
         }
     }
 
+    fn handle_paste(
+        &mut self,
+        content: &str,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) -> OverlayEffect {
+        if self.item_options.is_active() {
+            return self.item_options.handle_paste(content);
+        }
+        self.state.handle_paste(content)
+    }
+
     fn area(
         &mut self,
         ui_area: &Rect,
@@ -987,6 +1009,14 @@ impl Overlay<FsAction, PathItem, RenderCtx> for ProgramsOverlay {
             'q' => OverlayEffect::Disable,
             _ => OverlayEffect::None,
         }
+    }
+
+    fn handle_paste(
+        &mut self,
+        content: &str,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) -> OverlayEffect {
+        self.state.handle_paste(content)
     }
 
     fn area(

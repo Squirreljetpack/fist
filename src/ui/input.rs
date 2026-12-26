@@ -65,6 +65,13 @@ impl InputWidget {
         self.inner.push_char(c);
     }
 
+    pub fn handle_paste(
+        &mut self,
+        content: &str,
+    ) {
+        self.inner.insert_str(content);
+    }
+
     pub fn handle_action(
         &mut self,
         action: &Action<FsAction>,

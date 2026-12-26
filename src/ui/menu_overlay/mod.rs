@@ -358,6 +358,20 @@ impl Overlay<FsAction, PathItem, RenderCtx> for MenuOverlay {
         }
     }
 
+    fn handle_paste(
+        &mut self,
+        content: &str,
+        state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) -> OverlayEffect {
+        if self.active_prompt.is_some() {
+            return self.prompt.handle_paste(content, state);
+        }
+        self.query.insert_str(content);
+        self.query_dirty = true;
+        self.results.set_dirty();
+        OverlayEffect::None
+    }
+
     fn handle_action(
         &mut self,
         action: &Action<FsAction>,

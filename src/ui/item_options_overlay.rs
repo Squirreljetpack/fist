@@ -233,10 +233,10 @@ impl ItemOptionsOverlay {
     }
 
     /// Begin editing the focused text option, seeding the buffer with its
-    /// current value and inserting `c`.
+    /// current value and inserting `initial`.
     fn begin_edit(
         &mut self,
-        c: char,
+        initial: &str,
     ) {
         if self
             .target
@@ -248,7 +248,7 @@ impl ItemOptionsOverlay {
         }
         let mut input = InputWidget::new(InputWidgetConfig::default());
         input.set_value(self.values[self.cursor].clone());
-        input.handle_input(c);
+        input.handle_paste(initial);
         self.editing = Some(input);
     }
 
@@ -300,8 +300,35 @@ impl ItemOptionsOverlay {
         // type-to-edit: a printable char on a text option starts editing
         let typing = self.specs.get(self.cursor).is_some_and(is_text);
         if typing && !c.is_control() {
-            self.begin_edit(c);
+            let mut buf = [0u8; 4];
+            self.begin_edit(c.encode_utf8(&mut buf));
             return OverlayEffect::None;
+        }
+        OverlayEffect::None
+    }
+
+    pub fn handle_paste(
+        &mut self,
+        content: &str,
+    ) -> OverlayEffect {
+        if content.is_empty() {
+            return OverlayEffect::None;
+        }
+        if self
+            .target
+            .is_some_and(|(scope, row)| !QUEUE::scope_row_editable(scope, row))
+        {
+            self.close();
+            TOAST::push_skipped();
+            return OverlayEffect::None;
+        }
+        if let Some(input) = &mut self.editing {
+            input.handle_paste(content);
+            return OverlayEffect::None;
+        }
+        let typing = self.specs.get(self.cursor).is_some_and(is_text);
+        if typing {
+            self.begin_edit(content);
         }
         OverlayEffect::None
     }

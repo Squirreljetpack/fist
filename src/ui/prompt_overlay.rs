@@ -113,6 +113,15 @@ impl Overlay<FsAction, PathItem, RenderCtx> for PromptOverlay {
         OverlayEffect::None
     }
 
+    fn handle_paste(
+        &mut self,
+        content: &str,
+        _state: &mut MMState<'_, PathItem, RenderCtx>,
+    ) -> OverlayEffect {
+        self.input.handle_paste(content);
+        OverlayEffect::None
+    }
+
     fn area(
         &mut self,
         ui_area: &Rect,
