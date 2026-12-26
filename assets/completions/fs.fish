@@ -1,6 +1,6 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_fs_global_optspecs
-    string join \n q v config= mm-config= dump-config style= fullscreen= lock-prompt= alt-accept ui-tier= output-sep= format= opener= sort= h H i I u U F f follow no-follow cd t/types= transform= list help V/version
+    string join \n q v style= fullscreen= lock-prompt= alt-accept ui-tier= output-sep= format= opener= sort= h H i I u U F f follow no-follow cd t/types= transform= list help V/version
 end
 
 function __fish_fs_needs_command
@@ -24,8 +24,6 @@ function __fish_fs_using_subcommand
     contains -- $cmd[1] $argv
 end
 
-complete -c fs -n "__fish_fs_needs_command" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_needs_command" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_needs_command" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -54,7 +52,6 @@ complete -c fs -n "__fish_fs_needs_command" -s t -l types -d 'restrict search to
 complete -c fs -n "__fish_fs_needs_command" -l transform -d 'Lua transform (path, tail) -> (path?, display?, tail?)' -r
 complete -c fs -n "__fish_fs_needs_command" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_needs_command" -s v -d 'Increase the verbosity level'
-complete -c fs -n "__fish_fs_needs_command" -l dump-config -d 'If piped, prints the current configuration. Otherwise, writes default settings to disk, skipping existing files'
 complete -c fs -n "__fish_fs_needs_command" -l alt-accept -d 'Swap Accept and Print actions'
 complete -c fs -n "__fish_fs_needs_command" -s h -d 'Show hidden files and folders'
 complete -c fs -n "__fish_fs_needs_command" -s H -d 'Hide hidden files and folders'
@@ -82,8 +79,6 @@ complete -c fs -n "__fish_fs_needs_command" -a ":rg" -d 'Full text search'
 complete -c fs -n "__fish_fs_needs_command" -a ":" -d 'Full text search'
 complete -c fs -n "__fish_fs_needs_command" -a ":tool" -d 'Plugins and utilities'
 complete -c fs -n "__fish_fs_needs_command" -a ":t" -d 'Plugins and utilities'
-complete -c fs -n "__fish_fs_using_subcommand :open" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :open" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :open" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -108,8 +103,6 @@ complete -c fs -n "__fish_fs_using_subcommand :open" -l help -d 'initial query'
 complete -c fs -n "__fish_fs_using_subcommand :open" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :open" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :open" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :o" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :o" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :o" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -142,8 +135,6 @@ none\t''"
 complete -c fs -n "__fish_fs_using_subcommand :file" -s l -l list -r -f -a "_\t''
 all\t''"
 complete -c fs -n "__fish_fs_using_subcommand :file" -l query -d 'initial query' -r
-complete -c fs -n "__fish_fs_using_subcommand :file" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :file" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :file" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -176,8 +167,6 @@ none\t''"
 complete -c fs -n "__fish_fs_using_subcommand :dir" -s l -l list -r -f -a "_\t''
 all\t''"
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l initial-input -r
-complete -c fs -n "__fish_fs_using_subcommand :dir" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :dir" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :dir" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -209,8 +198,6 @@ size\t''
 none\t''"
 complete -c fs -n "__fish_fs_using_subcommand :fd" -s t -l types -d 'restrict search to certain file types and extensions (`:t types` to list)' -r
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l transform -d 'Lua transform (path, tail) -> (path?, display?, tail?)' -r
-complete -c fs -n "__fish_fs_using_subcommand :fd" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :fd" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :fd" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -253,8 +240,6 @@ size\t''
 none\t''"
 complete -c fs -n "__fish_fs_using_subcommand ::" -s t -l types -d 'restrict search to certain file types and extensions (`:t types` to list)' -r
 complete -c fs -n "__fish_fs_using_subcommand ::" -l transform -d 'Lua transform (path, tail) -> (path?, display?, tail?)' -r
-complete -c fs -n "__fish_fs_using_subcommand ::" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand ::" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand ::" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -302,8 +287,6 @@ complete -c fs -n "__fish_fs_using_subcommand :custom" -l store -d 'Store rows i
 false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l watch -d 'Watch directories containing listed paths and re-run on changes' -r -f -a "true\t''
 false\t''"
-complete -c fs -n "__fish_fs_using_subcommand :custom" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :custom" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :custom" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -340,8 +323,6 @@ complete -c fs -n "__fish_fs_using_subcommand :c" -l store -d 'Store rows in mem
 false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :c" -l watch -d 'Watch directories containing listed paths and re-run on changes' -r -f -a "true\t''
 false\t''"
-complete -c fs -n "__fish_fs_using_subcommand :c" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :c" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :c" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -378,8 +359,6 @@ complete -c fs -n "__fish_fs_using_subcommand :rg" -s C -l context -d 'Show NUM 
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l one-line -d 'Display each match on a separate line. Alias: `-1`' -r -f -a "true\t''
 false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l query -d 'initial query' -r
-complete -c fs -n "__fish_fs_using_subcommand :rg" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :rg" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :rg" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -436,8 +415,6 @@ complete -c fs -n "__fish_fs_using_subcommand :" -s C -l context -d 'Show NUM li
 complete -c fs -n "__fish_fs_using_subcommand :" -l one-line -d 'Display each match on a separate line. Alias: `-1`' -r -f -a "true\t''
 false\t''"
 complete -c fs -n "__fish_fs_using_subcommand :" -l query -d 'initial query' -r
-complete -c fs -n "__fish_fs_using_subcommand :" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -482,46 +459,44 @@ complete -c fs -n "__fish_fs_using_subcommand :" -l help
 complete -c fs -n "__fish_fs_using_subcommand :" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l mm-config -d 'matchmaker config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l style -r -f -a "icons\t''
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
 none\t''
 all\t''
 auto\t''"
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l fullscreen -r -f -a "true\t''
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l fullscreen -r -f -a "true\t''
 false\t''"
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
 basic\t''
 standard\t''
 locked\t''
 full\t''"
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l output-sep -d 'Separator printed after each result' -r
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l format -d 'Output template for printed results' -r
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l opener -d 'Program used to open files on accept' -r
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l help
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -s q -d 'Reduce the verbosity level'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -s v -d 'Increase the verbosity level'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "liza" -d 'List directory (eza wrapper)'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "shell" -d 'Dump the initialization code for your shell'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "lessfilter" -d 'Context and preset dependent file handler'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "bump" -d 'Bump history entries'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "trash" -d 'Trash files with timed fallback prompts'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "showbinds" -d 'Show binds'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "types" -d 'List mappings supported by the --type parameter'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "diskspace" -d 'Disk usage: compute directory sizes concurrently and print them'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "links" -d 'Trace symlink chains to their origin'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "info" -d 'Stats and database records'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "mount" -d 'Mounts and extractions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "check" -d 'Validate configuration and scripts; exits non-zero on errors'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "action" -d 'Run a menu action directly (name as shown in the menu)'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l mm-config -d 'matchmaker config path' -r -F
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l output-sep -d 'Separator printed after each result' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l format -d 'Output template for printed results' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l help
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -s q -d 'Reduce the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -s v -d 'Increase the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l alt-accept -d 'Swap Accept and Print actions'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "liza" -d 'List directory (eza wrapper)'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "shell" -d 'Dump the initialization code for your shell'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "lessfilter" -d 'Context and preset dependent file handler'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "bump" -d 'Bump history entries'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "trash" -d 'Trash files with timed fallback prompts'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "showbinds" -d 'Show binds'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "types" -d 'List mappings supported by the --type parameter'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "diskspace" -d 'Disk usage: compute directory sizes concurrently and print them'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "links" -d 'Trace symlink chains to their origin'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "info" -d 'Stats and database records'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "mount" -d 'Mounts and extractions'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "check" -d 'Validate configuration and scripts; exits non-zero on errors'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "dump" -d 'Write default configs (TTY) or print resolved config (piped)'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "paths" -d 'Show resolved configuration paths'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "action" -d 'Run a menu action directly (name as shown in the menu)'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -544,8 +519,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from liza" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -568,8 +541,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from shell" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -592,8 +563,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from lessfilter" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -616,8 +585,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from bump" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -640,8 +607,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from trash" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -661,11 +626,10 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l help
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from showbinds" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -688,8 +652,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from types" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -712,8 +674,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from diskspace" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from links" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from links" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from links" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -736,8 +696,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from links" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from links" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from links" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -760,8 +718,6 @@ complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from info" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -781,11 +737,10 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l help
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from mount" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -805,12 +760,57 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l help
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from check" -l alt-accept -d 'Swap Accept and Print actions'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l style -r -f -a "icons\t''
+icon-colors\t''
+colors\t''
+none\t''
+all\t''
+auto\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l fullscreen -r -f -a "true\t''
+false\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
+auto\t''
+always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l output-sep -d 'Separator printed after each result' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l format -d 'Output template for printed results' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l help
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -s q -d 'Reduce the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -s v -d 'Increase the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from dump" -l alt-accept -d 'Swap Accept and Print actions'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l style -r -f -a "icons\t''
+icon-colors\t''
+colors\t''
+none\t''
+all\t''
+auto\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l fullscreen -r -f -a "true\t''
+false\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
+auto\t''
+always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l output-sep -d 'Separator printed after each result' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l format -d 'Output template for printed results' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l help
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -s q -d 'Reduce the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -s v -d 'Increase the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from paths" -l alt-accept -d 'Swap Accept and Print actions'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l to -d 'Destination directory for actions that write somewhere' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -830,49 +830,48 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l help
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :tool; and __fish_seen_subcommand_from action" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l mm-config -d 'matchmaker config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l style -r -f -a "icons\t''
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
 none\t''
 all\t''
 auto\t''"
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l fullscreen -r -f -a "true\t''
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l fullscreen -r -f -a "true\t''
 false\t''"
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
 auto\t''
 always\t''"
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
 basic\t''
 standard\t''
 locked\t''
 full\t''"
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l output-sep -d 'Separator printed after each result' -r
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l format -d 'Output template for printed results' -r
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l opener -d 'Program used to open files on accept' -r
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l help
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -s q -d 'Reduce the verbosity level'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -s v -d 'Increase the verbosity level'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "liza" -d 'List directory (eza wrapper)'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "shell" -d 'Dump the initialization code for your shell'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "lessfilter" -d 'Context and preset dependent file handler'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "bump" -d 'Bump history entries'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "trash" -d 'Trash files with timed fallback prompts'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "showbinds" -d 'Show binds'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "types" -d 'List mappings supported by the --type parameter'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "diskspace" -d 'Disk usage: compute directory sizes concurrently and print them'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "links" -d 'Trace symlink chains to their origin'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "info" -d 'Stats and database records'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "mount" -d 'Mounts and extractions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "check" -d 'Validate configuration and scripts; exits non-zero on errors'
-complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check action" -a "action" -d 'Run a menu action directly (name as shown in the menu)'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l mm-config -d 'matchmaker config path' -r -F
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l output-sep -d 'Separator printed after each result' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l format -d 'Output template for printed results' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l help
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -s q -d 'Reduce the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -s v -d 'Increase the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -l alt-accept -d 'Swap Accept and Print actions'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "liza" -d 'List directory (eza wrapper)'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "shell" -d 'Dump the initialization code for your shell'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "lessfilter" -d 'Context and preset dependent file handler'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "bump" -d 'Bump history entries'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "trash" -d 'Trash files with timed fallback prompts'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "showbinds" -d 'Show binds'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "types" -d 'List mappings supported by the --type parameter'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "diskspace" -d 'Disk usage: compute directory sizes concurrently and print them'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "links" -d 'Trace symlink chains to their origin'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "info" -d 'Stats and database records'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "mount" -d 'Mounts and extractions'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "check" -d 'Validate configuration and scripts; exits non-zero on errors'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "dump" -d 'Write default configs (TTY) or print resolved config (piped)'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "paths" -d 'Show resolved configuration paths'
+complete -c fs -n "__fish_fs_using_subcommand :t; and not __fish_seen_subcommand_from liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action" -a "action" -d 'Run a menu action directly (name as shown in the menu)'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -895,8 +894,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from liza" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -919,8 +916,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from shell" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -943,8 +938,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from lessfilter" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -967,8 +960,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from bump" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -991,8 +982,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from trash" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1012,11 +1001,10 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l help
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from showbinds" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1039,8 +1027,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from types" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1063,8 +1049,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from diskspace" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from links" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from links" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from links" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1087,8 +1071,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from links" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from links" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from links" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1111,8 +1093,6 @@ complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_fro
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from info" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1132,11 +1112,10 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l help
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from mount" -l alt-accept -d 'Swap Accept and Print actions'
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1156,12 +1135,57 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l help
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from check" -l alt-accept -d 'Swap Accept and Print actions'
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l style -r -f -a "icons\t''
+icon-colors\t''
+colors\t''
+none\t''
+all\t''
+auto\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l fullscreen -r -f -a "true\t''
+false\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
+auto\t''
+always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l output-sep -d 'Separator printed after each result' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l format -d 'Output template for printed results' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l help
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -s q -d 'Reduce the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -s v -d 'Increase the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from dump" -l alt-accept -d 'Swap Accept and Print actions'
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l style -r -f -a "icons\t''
+icon-colors\t''
+colors\t''
+none\t''
+all\t''
+auto\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l fullscreen -r -f -a "true\t''
+false\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l lock-prompt -d 'Lock the prompt at startup' -r -f -a "never\t''
+auto\t''
+always\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l ui-tier -d 'Capability tier restricting the available actions' -r -f -a "restricted\t''
+basic\t''
+standard\t''
+locked\t''
+full\t''"
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l output-sep -d 'Separator printed after each result' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l format -d 'Output template for printed results' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l help
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -s q -d 'Reduce the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -s v -d 'Increase the verbosity level'
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from paths" -l alt-accept -d 'Swap Accept and Print actions'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l to -d 'Destination directory for actions that write somewhere' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l config -d 'config path' -r -F
-complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l mm-config -d 'matchmaker config path' -r -F
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l style -r -f -a "icons\t''
 icon-colors\t''
 colors\t''
@@ -1181,6 +1205,7 @@ full\t''"
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l output-sep -d 'Separator printed after each result' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l format -d 'Output template for printed results' -r
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l opener -d 'Program used to open files on accept' -r
+complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l help
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -s q -d 'Reduce the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -s v -d 'Increase the verbosity level'
 complete -c fs -n "__fish_fs_using_subcommand :t; and __fish_seen_subcommand_from action" -l alt-accept -d 'Swap Accept and Print actions'

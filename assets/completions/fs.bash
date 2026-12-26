@@ -64,6 +64,9 @@ _fs() {
             fs__subcmd__:tool,diskspace)
                 cmd="fs__subcmd__:tool__subcmd__diskspace"
                 ;;
+            fs__subcmd__:tool,dump)
+                cmd="fs__subcmd__:tool__subcmd__dump"
+                ;;
             fs__subcmd__:tool,info)
                 cmd="fs__subcmd__:tool__subcmd__info"
                 ;;
@@ -78,6 +81,9 @@ _fs() {
                 ;;
             fs__subcmd__:tool,mount)
                 cmd="fs__subcmd__:tool__subcmd__mount"
+                ;;
+            fs__subcmd__:tool,paths)
+                cmd="fs__subcmd__:tool__subcmd__paths"
                 ;;
             fs__subcmd__:tool,shell)
                 cmd="fs__subcmd__:tool__subcmd__shell"
@@ -98,20 +104,12 @@ _fs() {
 
     case "${cmd}" in
         fs)
-            opts="-q -v -h -H -i -I -u -U -F -f -t -V --config --mm-config --dump-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener --sort --follow --no-follow --cd --types --transform --list --help --version :open :o :file :dir :fd :: :custom :c :rg : :tool :t"
+            opts="-q -v -h -H -i -I -u -U -F -f -t -V --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener --sort --follow --no-follow --cd --types --transform --list --help --version :open :o :file :dir :fd :: :custom :c :rg : :tool :t"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -164,7 +162,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:custom)
-            opts="-q -v --cd --sort --transform --tail-sep --input-sep --store --watch --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --cd --sort --transform --tail-sep --input-sep --store --watch --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -192,14 +190,6 @@ _fs() {
                     ;;
                 --watch)
                     COMPREPLY=($(compgen -W "true false" -- "${cur}"))
-                    return 0
-                    ;;
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --style)
@@ -238,7 +228,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:dir)
-            opts="-l -q -v --sort --list --cd --initial-input --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-l -q -v --sort --list --cd --initial-input --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -257,14 +247,6 @@ _fs() {
                     return 0
                     ;;
                 --initial-input)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -304,7 +286,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:fd)
-            opts="-h -H -i -I -u -U -F -f -t -q -v --sort --follow --no-follow --cd --types --transform --list --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-h -H -i -I -u -U -F -f -t -q -v --sort --follow --no-follow --cd --types --transform --list --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -323,14 +305,6 @@ _fs() {
                     return 0
                     ;;
                 --transform)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -370,7 +344,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:file)
-            opts="-l -q -v --sort --list --cd --query --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-l -q -v --sort --list --cd --query --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -389,14 +363,6 @@ _fs() {
                     return 0
                     ;;
                 --query)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -436,20 +402,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:open)
-            opts="-q -v --list --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --list --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -486,7 +444,7 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:rg)
-            opts="-h -H -i -I -u -U -F -f -p -c -s -S -A -B -C -1 -q -v --follow --no-follow --sort --path --ignore-case --case-sensitive --smart-case --after-context --before-context --context --one-line --fixed-strings --no-fixed-strings --preserve-whitespace --rebase --filtering --no-heading --list --query --no-read --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-h -H -i -I -u -U -F -f -p -c -s -S -A -B -C -1 -q -v --follow --no-follow --sort --path --ignore-case --case-sensitive --smart-case --after-context --before-context --context --one-line --fixed-strings --no-fixed-strings --preserve-whitespace --rebase --filtering --no-heading --list --query --no-read --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -536,14 +494,6 @@ _fs() {
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -580,20 +530,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool)
-            opts="-q -v --help --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener liza shell lessfilter bump trash showbinds types diskspace links info mount check action"
+            opts="-q -v --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener liza shell lessfilter bump trash showbinds types diskspace links info mount check dump paths action"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -630,21 +572,13 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__action)
-            opts="-q -v --to --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --to --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
                 --to)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -684,20 +618,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__bump)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -734,20 +660,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__check)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -784,20 +702,54 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__diskspace)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
+                --style)
+                    COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
+                    return 0
+                    ;;
+                --fullscreen)
+                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
+                    return 0
+                    ;;
+                --lock-prompt)
+                    COMPREPLY=($(compgen -W "never auto always" -- "${cur}"))
+                    return 0
+                    ;;
+                --ui-tier)
+                    COMPREPLY=($(compgen -W "restricted basic standard locked full" -- "${cur}"))
+                    return 0
+                    ;;
+                --output-sep)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --mm-config)
+                --format)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
+                --opener)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        fs__subcmd__:tool__subcmd__dump)
+            opts="-q -v --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -834,20 +786,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__info)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -884,20 +828,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__lessfilter)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -934,20 +870,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__links)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -984,20 +912,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__liza)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -1034,20 +954,54 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__mount)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
+                --style)
+                    COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
+                    return 0
+                    ;;
+                --fullscreen)
+                    COMPREPLY=($(compgen -W "true false" -- "${cur}"))
+                    return 0
+                    ;;
+                --lock-prompt)
+                    COMPREPLY=($(compgen -W "never auto always" -- "${cur}"))
+                    return 0
+                    ;;
+                --ui-tier)
+                    COMPREPLY=($(compgen -W "restricted basic standard locked full" -- "${cur}"))
+                    return 0
+                    ;;
+                --output-sep)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --mm-config)
+                --format)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
+                --opener)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        fs__subcmd__:tool__subcmd__paths)
+            opts="-q -v --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -1084,20 +1038,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__shell)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -1134,20 +1080,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__showbinds)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --help --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -1184,20 +1122,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__trash)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0
@@ -1234,20 +1164,12 @@ _fs() {
             return 0
             ;;
         fs__subcmd__:tool__subcmd__types)
-            opts="-q -v --config --mm-config --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
+            opts="-q -v --style --fullscreen --lock-prompt --alt-accept --ui-tier --output-sep --format --opener"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mm-config)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --style)
                     COMPREPLY=($(compgen -W "icons icon-colors colors none all auto" -- "${cur}"))
                     return 0

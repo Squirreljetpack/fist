@@ -67,7 +67,7 @@ Naming rule: `f:st` in prose wherever it is a word; fall back to `fist` only whe
 Commands that answer questions directly:
 
 - `fs <sub> --help`, `fs :tool <name> --help`
-- `fs --dump-config` piped to a file: the resolved config
+- `fs :tool dump` piped to a file: the resolved config
 - `fs :tool showbinds`: the keymap after every override
 - `fs :tool lessfilter --diagnose PATH`: which rule wins, and why
 - `fs :tool check`: config and installed menu actions

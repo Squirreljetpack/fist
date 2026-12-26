@@ -6,7 +6,7 @@ use std::io::IsTerminal;
 use std::{
     collections::HashSet,
     env::{current_dir, set_current_dir},
-    io::BufRead,
+    io::{BufRead, Write},
     path::{MAIN_SEPARATOR_STR, Path, PathBuf},
     process::{Command, exit},
 };
@@ -14,7 +14,7 @@ use std::{
 use cba::{
     _ibog,
     bait::ResultExt,
-    bo::load_type_or_default,
+    bo::{load_type_or_default, write_str},
     bog::{BogOkExt, BogUnwrapExt},
     ebog, prints,
 };
@@ -25,7 +25,7 @@ use super::{
     mm_::mm_get,
     paths::{
         __cwd, actions_dir, actions_path, config_path, current_exe, lessfilter_cfg_path,
-        mm_cfg_path, mounts_path,
+        mm_cfg_path, mounts_path, pager_cfg_path,
     },
 };
 use crate::{
@@ -61,12 +61,52 @@ use fist_types::{
     filters::PartialVisibility,
 };
 
+fn dump_config(cfg: &Config) {
+    let lessfilter_cfg_path = lessfilter_cfg_path();
+    if std::io::stdout().is_terminal() {
+        macro_rules! init_config {
+            ($path:expr, $asset:expr) => {
+                let path = $path;
+                if !path.exists() && write_str(path, include_str!($asset))._ebog().is_some() {
+                    _ibog!("Wrote config to {}", path.to_string_lossy());
+                }
+            };
+        }
+
+        init_config!(config_path(), "../../assets/config/config.toml");
+        init_config!(mm_cfg_path(), "../../assets/config/mm.toml");
+        init_config!(pager_cfg_path(), "../../assets/config/pager.toml");
+        #[cfg(windows)]
+        init_config!(
+            &lessfilter_cfg_path,
+            "../../assets/config/win.lessfilter.toml"
+        );
+        #[cfg(not(windows))]
+        init_config!(&lessfilter_cfg_path, "../../assets/config/lessfilter.toml");
+        init_config!(actions_path(), "../../assets/config/actions.toml");
+        init_config!(mounts_path(), "../../assets/config/mounts.toml");
+    } else {
+        let contents = toml::to_string_pretty(&cfg).expect("failed to serialize to TOML");
+        let _ = std::io::stdout().write_all(contents.as_bytes());
+
+        #[cfg(debug_assertions)]
+        {
+            std::io::stdout()
+                .write_all(b"\n---------------- mm.toml ----------------\n")
+                .unwrap();
+            let mm_cfg = get_mm_cfg(mm_cfg_path(), cfg);
+            let contents = toml::to_string_pretty(&mm_cfg).expect("failed to serialize to TOML");
+            let _ = std::io::stdout().write_all(contents.as_bytes());
+        }
+    }
+}
+
 /// The matchmaker config for this run.
 fn resolve_mm_cfg(
-    cli: &CliOpts,
+    _cli: &CliOpts,
     cfg: &Config,
 ) -> MMConfig {
-    get_mm_cfg(&cli.mm_config, cfg)
+    get_mm_cfg(mm_cfg_path(), cfg)
 }
 
 pub async fn handle_subcommand(
@@ -770,6 +810,9 @@ async fn handle_tools(
             SubTool::Links { args: args.clone() },
             SubTool::Info { args: args.clone() },
             SubTool::Mount,
+            SubTool::Check,
+            SubTool::Dump,
+            SubTool::Paths,
         ])
         .await?
     };
@@ -781,8 +824,8 @@ async fn handle_tools(
             use crate::cli::check;
             let verbosity = cli.verbosity();
             let code = check::run(
-                &cli.config,
-                &cli.mm_config,
+                config_path(),
+                mm_cfg_path(),
                 lessfilter_cfg_path(),
                 actions_path(),
                 actions_dir(),
@@ -790,6 +833,25 @@ async fn handle_tools(
                 verbosity,
             );
             exit(code)
+        }
+        SubTool::Dump => {
+            dump_config(&cfg);
+            Ok(())
+        }
+        SubTool::Paths => {
+            let prefix = crate::cli::paths::BINARY_FULL
+                .to_uppercase()
+                .replace('-', "_");
+            println!("config: {}", config_path().display());
+            println!("mm: {}", mm_cfg_path().display());
+            println!("pager: {}", pager_cfg_path().display());
+            println!("lessfilter: {}", lessfilter_cfg_path().display());
+            println!("actions: {}", actions_path().display());
+            println!("mounts: {}", mounts_path().display());
+            println!("state: {}", cfg.state_dir.display());
+            println!("cache: {}", cfg.cache_dir.display());
+            println!("env overrides: {prefix}_CONFIG_DIR, {prefix}_STATE_DIR, {prefix}_CACHE_DIR");
+            Ok(())
         }
         SubTool::Action(cmd) => {
             use crate::cli::action;
@@ -814,7 +876,7 @@ async fn handle_tools(
         }
         SubTool::Mount => handle_mounts(cli, cfg).await,
         SubTool::ShowBinds => {
-            let (binds, help) = get_mm_binds(&cli.mm_config);
+            let (binds, help) = get_mm_binds(mm_cfg_path());
 
             let help_str = matchmaker::binds::display_help(&binds, &help);
             prints!(help_str.to_string());
@@ -848,7 +910,7 @@ async fn handle_tools(
         }
         SubTool::Bump { mut args } => {
             let path = current_exe().basename();
-            args.insert(0, format!("{path} :tool lessfilter").into());
+            args.insert(0, format!("{path} :tool bump").into());
 
             let BumpCommand {
                 paths,

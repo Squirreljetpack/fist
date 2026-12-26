@@ -1,7 +1,7 @@
 ---
 name: fist-menu-actions
 description: Defines F:st menu actions - context-aware Lua plugins shown in fs's alt-e menu and reusable as queueable bulk operations. Use when adding a custom action to the fs menu, gating visibility on file properties or installed programs, wiring queued multi-step operations with editable destinations, or debugging an action's strategy, conditions, or script.
-compatibility: Requires the F:st CLI (`fs`) with an initialized config directory (run `fs --dump-config` once). Action commands are Lua scripts executed by fs's embedded VM; no system Lua is required.
+compatibility: Requires the F:st CLI (`fs`) with an initialized config directory (run `fs :tool dump` once). Action commands are Lua scripts executed by fs's embedded VM; no system Lua is required.
 ---
 
 # F:st menu action authoring
@@ -13,7 +13,7 @@ Use this skill to write, review, or debug a **menu action**: a named TOML entry 
 Before inventing fields or syntax, consult the version of F:st being used:
 
 ```sh
-fs --dump-config            # writes the default actions.toml next to config.toml on first run
+fs :tool dump            # writes the default actions.toml next to config.toml on first run
 fs :tool check              # parses every config file and compiles each action's lua (still maturing)
 fs :tool action 'zip' --to <dir> -- x y   # runs one action directly; -- separates option-like paths
 ```

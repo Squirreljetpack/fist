@@ -15,8 +15,6 @@ _fs() {
 
     local context curcontext="$curcontext" state line
     _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -30,7 +28,6 @@ _fs() {
 '--transform=[Lua transform (path, tail) -> (path?, display?, tail?)]:TRANSFORM:_default' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
-'--dump-config[If piped, prints the current configuration. Otherwise, writes default settings to disk, skipping existing files]' \
 '--alt-accept[Swap Accept and Print actions]' \
 '-h[Show hidden files and folders]' \
 '-H[Hide hidden files and folders]' \
@@ -60,8 +57,6 @@ _fs() {
         case $line[3] in
             (:open)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -79,8 +74,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (:o)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -102,8 +95,6 @@ _arguments "${_arguments_options[@]}" : \
 '-l+[]::LIST:(_ all)' \
 '--list=[]::LIST:(_ all)' \
 '--query=[initial query]:QUERY:_default' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -124,8 +115,6 @@ _arguments "${_arguments_options[@]}" : \
 '-l+[]::LIST:(_ all)' \
 '--list=[]::LIST:(_ all)' \
 '--initial-input=[]:INITIAL_INPUT:_default' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -147,8 +136,6 @@ _arguments "${_arguments_options[@]}" : \
 '*-t+[restrict search to certain file types and extensions (\`\:t types\` to list)]:TYPES:_default' \
 '*--types=[restrict search to certain file types and extensions (\`\:t types\` to list)]:TYPES:_default' \
 '--transform=[Lua transform (path, tail) -> (path?, display?, tail?)]:TRANSFORM:_default' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -181,8 +168,6 @@ _arguments "${_arguments_options[@]}" : \
 '*-t+[restrict search to certain file types and extensions (\`\:t types\` to list)]:TYPES:_default' \
 '*--types=[restrict search to certain file types and extensions (\`\:t types\` to list)]:TYPES:_default' \
 '--transform=[Lua transform (path, tail) -> (path?, display?, tail?)]:TRANSFORM:_default' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -217,8 +202,6 @@ _arguments "${_arguments_options[@]}" : \
 '--input-sep=[Split the stream on this character instead of newlines]:INPUT_SEP:_default' \
 '--store=[Store rows in memory (default\: true if stdin)]:STORE:(true false)' \
 '--watch=[Watch directories containing listed paths and re-run on changes]:WATCH:(true false)' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -242,8 +225,6 @@ _arguments "${_arguments_options[@]}" : \
 '--input-sep=[Split the stream on this character instead of newlines]:INPUT_SEP:_default' \
 '--store=[Store rows in memory (default\: true if stdin)]:STORE:(true false)' \
 '--watch=[Watch directories containing listed paths and re-run on changes]:WATCH:(true false)' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -272,8 +253,6 @@ _arguments "${_arguments_options[@]}" : \
 '--context=[Show NUM lines before and after each match]:NUM:_default' \
 '--one-line=[Display each match on a separate line. Alias\: \`-1\`]:ONE_LINE:(true false)' \
 '--query=[initial query]:QUERY:_default' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -326,8 +305,6 @@ _arguments "${_arguments_options[@]}" : \
 '--context=[Show NUM lines before and after each match]:NUM:_default' \
 '--one-line=[Display each match on a separate line. Alias\: \`-1\`]:ONE_LINE:(true false)' \
 '--query=[initial query]:QUERY:_default' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -369,8 +346,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (:tool)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -395,8 +370,6 @@ _arguments "${_arguments_options[@]}" : \
         case $line[2] in
             (liza)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -412,8 +385,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (shell)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -429,8 +400,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (lessfilter)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -446,8 +415,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (bump)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -463,8 +430,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (trash)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -480,8 +445,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (showbinds)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -489,6 +452,7 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -496,8 +460,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (types)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -513,8 +475,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (diskspace)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -530,8 +490,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (links)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -547,8 +505,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (info)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -564,8 +520,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (mount)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -573,6 +527,7 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -580,8 +535,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (check)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -589,6 +542,37 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
+'(-v)*-q[Reduce the verbosity level]' \
+'(-q)*-v[Increase the verbosity level]' \
+'--alt-accept[Swap Accept and Print actions]' \
+&& ret=0
+;;
+(dump)
+_arguments "${_arguments_options[@]}" : \
+'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
+'--fullscreen=[]::ORIENTATION:(true false)' \
+'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
+'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
+'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
+'--format=[Output template for printed results]:FORMAT:_default' \
+'--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
+'(-v)*-q[Reduce the verbosity level]' \
+'(-q)*-v[Increase the verbosity level]' \
+'--alt-accept[Swap Accept and Print actions]' \
+&& ret=0
+;;
+(paths)
+_arguments "${_arguments_options[@]}" : \
+'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
+'--fullscreen=[]::ORIENTATION:(true false)' \
+'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
+'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
+'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
+'--format=[Output template for printed results]:FORMAT:_default' \
+'--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -597,8 +581,6 @@ _arguments "${_arguments_options[@]}" : \
 (action)
 _arguments "${_arguments_options[@]}" : \
 '--to=[Destination directory for actions that write somewhere]:DIR:_files' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -606,6 +588,7 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -619,8 +602,6 @@ esac
 ;;
 (:t)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -645,8 +626,6 @@ _arguments "${_arguments_options[@]}" : \
         case $line[2] in
             (liza)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -662,8 +641,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (shell)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -679,8 +656,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (lessfilter)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -696,8 +671,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (bump)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -713,8 +686,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (trash)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -730,8 +701,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (showbinds)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -739,6 +708,7 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -746,8 +716,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (types)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -763,8 +731,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (diskspace)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -780,8 +746,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (links)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -797,8 +761,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (info)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -814,8 +776,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (mount)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -823,6 +783,7 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -830,8 +791,6 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (check)
 _arguments "${_arguments_options[@]}" : \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -839,6 +798,37 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
+'(-v)*-q[Reduce the verbosity level]' \
+'(-q)*-v[Increase the verbosity level]' \
+'--alt-accept[Swap Accept and Print actions]' \
+&& ret=0
+;;
+(dump)
+_arguments "${_arguments_options[@]}" : \
+'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
+'--fullscreen=[]::ORIENTATION:(true false)' \
+'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
+'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
+'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
+'--format=[Output template for printed results]:FORMAT:_default' \
+'--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
+'(-v)*-q[Reduce the verbosity level]' \
+'(-q)*-v[Increase the verbosity level]' \
+'--alt-accept[Swap Accept and Print actions]' \
+&& ret=0
+;;
+(paths)
+_arguments "${_arguments_options[@]}" : \
+'--style=[]:STYLE:(icons icon-colors colors none all auto)' \
+'--fullscreen=[]::ORIENTATION:(true false)' \
+'--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
+'--ui-tier=[Capability tier restricting the available actions]:UI_TIER:(restricted basic standard locked full)' \
+'--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
+'--format=[Output template for printed results]:FORMAT:_default' \
+'--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -847,8 +837,6 @@ _arguments "${_arguments_options[@]}" : \
 (action)
 _arguments "${_arguments_options[@]}" : \
 '--to=[Destination directory for actions that write somewhere]:DIR:_files' \
-'--config=[config path]:PATH:_files' \
-'--mm-config=[matchmaker config path]:PATH:_files' \
 '--style=[]:STYLE:(icons icon-colors colors none all auto)' \
 '--fullscreen=[]::ORIENTATION:(true false)' \
 '--lock-prompt=[Lock the prompt at startup]:WHEN:(never auto always)' \
@@ -856,6 +844,7 @@ _arguments "${_arguments_options[@]}" : \
 '--output-sep=[Separator printed after each result]:OUTPUT_SEP:_default' \
 '--format=[Output template for printed results]:FORMAT:_default' \
 '--opener=[Program used to open files on accept]:OPENER:_default' \
+'--help[]' \
 '(-v)*-q[Reduce the verbosity level]' \
 '(-q)*-v[Increase the verbosity level]' \
 '--alt-accept[Swap Accept and Print actions]' \
@@ -935,6 +924,8 @@ _fs__subcmd__:tool_commands() {
 'info:Stats and database records' \
 'mount:Mounts and extractions' \
 'check:Validate configuration and scripts; exits non-zero on errors' \
+'dump:Write default configs (TTY) or print resolved config (piped)' \
+'paths:Show resolved configuration paths' \
 'action:Run a menu action directly (name as shown in the menu)' \
     )
     _describe -t commands 'fs :tool commands' commands "$@"
@@ -958,6 +949,11 @@ _fs__subcmd__:tool__subcmd__check_commands() {
 _fs__subcmd__:tool__subcmd__diskspace_commands() {
     local commands; commands=()
     _describe -t commands 'fs :tool diskspace commands' commands "$@"
+}
+(( $+functions[_fs__subcmd__:tool__subcmd__dump_commands] )) ||
+_fs__subcmd__:tool__subcmd__dump_commands() {
+    local commands; commands=()
+    _describe -t commands 'fs :tool dump commands' commands "$@"
 }
 (( $+functions[_fs__subcmd__:tool__subcmd__info_commands] )) ||
 _fs__subcmd__:tool__subcmd__info_commands() {
@@ -983,6 +979,11 @@ _fs__subcmd__:tool__subcmd__liza_commands() {
 _fs__subcmd__:tool__subcmd__mount_commands() {
     local commands; commands=()
     _describe -t commands 'fs :tool mount commands' commands "$@"
+}
+(( $+functions[_fs__subcmd__:tool__subcmd__paths_commands] )) ||
+_fs__subcmd__:tool__subcmd__paths_commands() {
+    local commands; commands=()
+    _describe -t commands 'fs :tool paths commands' commands "$@"
 }
 (( $+functions[_fs__subcmd__:tool__subcmd__shell_commands] )) ||
 _fs__subcmd__:tool__subcmd__shell_commands() {

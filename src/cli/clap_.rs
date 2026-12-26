@@ -14,6 +14,8 @@ pub struct ActionCommand {
     /// Use `--` before paths that look like options.
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     pub paths: Vec<PathBuf>,
+    #[arg(long, action = clap::ArgAction::Help)]
+    pub help: (),
 }
 
 #[derive(Subcommand, Debug, Clone, strum::Display)]
@@ -50,6 +52,7 @@ pub enum SubTool {
         args: Vec<OsString>,
     },
     /// Show binds.
+    #[command(arg(clap::Arg::new("help").long("help").action(clap::ArgAction::Help)))]
     ShowBinds,
     /// List mappings supported by the --type parameter.
     Types {
@@ -73,9 +76,17 @@ pub enum SubTool {
         args: Vec<OsString>,
     },
     /// Mounts and extractions.
+    #[command(arg(clap::Arg::new("help").long("help").action(clap::ArgAction::Help)))]
     Mount,
     /// Validate configuration and scripts; exits non-zero on errors.
+    #[command(arg(clap::Arg::new("help").long("help").action(clap::ArgAction::Help)))]
     Check,
+    /// Write default configs (TTY) or print resolved config (piped).
+    #[command(arg(clap::Arg::new("help").long("help").action(clap::ArgAction::Help)))]
+    Dump,
+    /// Show resolved configuration paths.
+    #[command(arg(clap::Arg::new("help").long("help").action(clap::ArgAction::Help)))]
+    Paths,
     /// Run a menu action directly (name as shown in the menu).
     Action(ActionCommand),
 }

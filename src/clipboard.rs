@@ -162,17 +162,21 @@ pub fn get_text() -> Option<String> {
 /// text and applies the trailing-newline policy all the same.
 fn write(mut text: String) -> Result<Written, String> {
     let mut guard = lock();
-    let Some(fcb) = guard.as_mut() else {
-        if let Ok(mut cb) = Clipboard::new() {
-            return cb
-                .set_text(text)
-                .map(|()| Written::Local)
-                .map_err(|e| e.to_string());
+    let fcb = guard.get_or_insert_with(|| {
+        let cfg: crate::config::Config =
+            cba::bo::load_type_or_default(crate::cli::paths::config_path(), None, |s| {
+                toml::from_str(s)
+            });
+        let arboard = if cfg.clipboard.osc52 {
+            None
+        } else {
+            Clipboard::new().ok()
+        };
+        FsClipboard {
+            arboard,
+            copy_trailing_newline: cfg.clipboard.copy_trailing_newline,
         }
-        return osc52::write_osc52(&text)
-            .map(|()| Written::Osc52)
-            .map_err(|e| e.to_string());
-    };
+    });
     apply_newline_policy(&mut text, fcb.copy_trailing_newline);
     match fcb.arboard.as_mut() {
         Some(cb) => cb

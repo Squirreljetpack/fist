@@ -3,11 +3,7 @@ use std::{ffi::OsString, path::PathBuf};
 use clap::{ArgAction, Args, Parser, Subcommand};
 
 use crate::{
-    cli::{
-        SubTool,
-        clap_helpers::*,
-        paths::{BINARY_SHORT, config_path, mm_cfg_path},
-    },
+    cli::{SubTool, clap_helpers::*, paths::BINARY_SHORT},
     db::DbTable,
     run::policy::UiTier,
 };
@@ -76,28 +72,6 @@ pub struct CliOpts {
     /// Increase the verbosity level.
     #[arg(short, global = true, conflicts_with = "quiet", action = ArgAction::Count)]
     pub verbose: u8,
-
-    /// config path
-    #[arg(
-        long,
-        global = true,
-        value_name = "PATH",
-        default_value_os_t = config_path().to_path_buf()
-    )]
-    pub config: PathBuf,
-    /// matchmaker config path
-    #[arg(
-        long,
-        global = true,
-        value_name = "PATH",
-        default_value_os_t = mm_cfg_path().to_path_buf()
-    )]
-    pub mm_config: PathBuf,
-
-    /// If piped, prints the current configuration.
-    /// Otherwise, writes default settings to disk, skipping existing files.
-    #[arg(long)]
-    pub dump_config: bool,
 
     #[arg(long, global = true, default_value_t)]
     pub style: ClapStyleOverride,

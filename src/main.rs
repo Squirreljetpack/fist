@@ -1,10 +1,8 @@
-use std::io::IsTerminal;
-use std::{io::Write, path::PathBuf, process::exit};
+use std::{path::PathBuf, process::exit};
 
 use cba::{
-    _ibog,
-    bait::{OptionExt, ResultExt},
-    bo::{load_type_or_default, write_str},
+    bait::ResultExt,
+    bo::load_type_or_default,
     bog::{self, BogOkExt},
     ebog,
 };
@@ -12,7 +10,7 @@ use fist::{
     cli::{
         Cli, DEFAULT_VERBOSITY, SubCmd, ToolsCmd,
         handlers::handle_subcommand,
-        paths::{BINARY_FULL, actions_path, lessfilter_cfg_path, mounts_path, pager_cfg_path},
+        paths::{BINARY_FULL, config_path},
     },
     config::Config,
     errors::CliError,
@@ -56,39 +54,34 @@ async fn async_main() {
     // update configs when debug
     #[cfg(debug_assertions)]
     {
-        use fist::cli::paths::{config_path, mm_cfg_path};
+        use cba::bo::write_str;
+        use fist::cli::paths::{actions_path, lessfilter_cfg_path, mm_cfg_path, mounts_path};
 
         // maximum verbosity in debug
         verbosity = 10;
 
-        if cli.opts.mm_config == mm_cfg_path() && cli.opts.config == config_path() {
-            write_str(config_path(), include_str!("../assets/config/dev.toml"))._ebog();
-            write_str(mm_cfg_path(), include_str!("../assets/config/mm.dev.toml"))._ebog();
-            write_str(
-                lessfilter_cfg_path(),
-                include_str!("../assets/config/lessfilter.dev.toml"),
-            )
-            ._ebog();
-            write_str(
-                actions_path(),
-                include_str!("../assets/config/actions.dev.toml"),
-            )
-            ._ebog();
-            write_str(
-                mounts_path(),
-                include_str!("../assets/config/mounts.dev.toml"),
-            )
-            ._ebog();
-        }
+        write_str(config_path(), include_str!("../assets/config/dev.toml"))._ebog();
+        write_str(mm_cfg_path(), include_str!("../assets/config/mm.dev.toml"))._ebog();
+        write_str(
+            lessfilter_cfg_path(),
+            include_str!("../assets/config/lessfilter.dev.toml"),
+        )
+        ._ebog();
+        write_str(
+            actions_path(),
+            include_str!("../assets/config/actions.dev.toml"),
+        )
+        ._ebog();
+        write_str(
+            mounts_path(),
+            include_str!("../assets/config/mounts.dev.toml"),
+        )
+        ._ebog();
     }
 
     // load config
-    let mut cfg: Config = load_type_or_default(&cli.opts.config, None, |s| toml::from_str(s));
+    let mut cfg: Config = load_type_or_default(config_path(), None, |s| toml::from_str(s));
     cfg.override_from(&cli.opts);
-
-    if cli.opts.dump_config {
-        dump_config(&cli.opts, &cfg);
-    }
 
     // ensure necessary directories/files (scripts) exist
     check(&cfg);
@@ -200,56 +193,6 @@ fn init_logger(
     }
 
     builder.init();
-}
-
-fn dump_config(
-    opts: &fist::cli::CliOpts,
-    cfg: &Config,
-) {
-    let lessfilter_cfg_path = lessfilter_cfg_path();
-    // if stdout: dump the default cfg (with comments)
-    // + (if not yet existing), dump the default run cfg
-    if std::io::stdout().is_terminal() {
-        macro_rules! init_config {
-            ($path:expr, $asset:expr) => {
-                let path = $path;
-                if !path.exists() && write_str(path, include_str!($asset))._ebog().is_some() {
-                    _ibog!("Wrote config to {}", path.to_string_lossy());
-                }
-            };
-        }
-
-        init_config!(&opts.config, "../assets/config/config.toml");
-        init_config!(&opts.mm_config, "../assets/config/mm.toml");
-        init_config!(&pager_cfg_path(), "../assets/config/pager.toml");
-        #[cfg(windows)]
-        init_config!(&lessfilter_cfg_path, "../assets/config/win.lessfilter.toml");
-        #[cfg(not(windows))]
-        init_config!(&lessfilter_cfg_path, "../assets/config/lessfilter.toml");
-        init_config!(&actions_path(), "../assets/config/actions.toml");
-        init_config!(&mounts_path(), "../assets/config/mounts.toml");
-    } else {
-        // if piped: dump the current cfg
-        let contents = toml::to_string_pretty(&cfg).expect("failed to serialize to TOML");
-        std::io::stdout()
-            .write_all(contents.as_bytes())
-            .ok()
-            .or_exit();
-
-        #[cfg(debug_assertions)]
-        {
-            use fist::run::mm_config::get_mm_cfg;
-
-            std::io::stdout()
-                .write_all(b"\n---------------- mm.toml ----------------\n")
-                .unwrap();
-            let mm_cfg = get_mm_cfg(&opts.mm_config, cfg);
-            let contents = toml::to_string_pretty(&mm_cfg).expect("failed to serialize to TOML");
-            std::io::stdout().write_all(contents.as_bytes())._ebog();
-        }
-    }
-
-    exit(0);
 }
 
 fn check(cfg: &Config) {

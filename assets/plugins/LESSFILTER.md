@@ -11,7 +11,7 @@ Use this skill to edit `lessfilter.toml`: the file that maps files to **presets*
 ## Source of truth
 
 ```sh
-fs --dump-config            # writes the default lessfilter.toml next to config.toml on first run
+fs :tool dump            # writes the default lessfilter.toml next to config.toml on first run
 fs :tool lessfilter --diagnose display PATH   # print detected data + winning rule + commands, run nothing
 ```
 

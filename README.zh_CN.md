@@ -65,7 +65,7 @@ cargo install matchmaker-cli bat eza mediainfo
 最后，准备好后初始化配置文件，并下载一些[菜单操作](#菜单menu)！
 
 ```sh
-fs --dump-config
+fs :tool dump
 ```
 
 ---
@@ -360,7 +360,7 @@ Programs 视图会自动预填充你系统中已安装的程序，可通过以�
 
 此外，f:st 使用与 [matchmaker](https://squirreljetpack.github.io/matchmaker-docs/11-binds-and-actions) 相同的绑定系统，仅应用专属操作有所不同。这意味着它支持一些小众但很酷的特性，例如不仅可以绑定按键，还可以绑定事件；而且绑定可以是模式限定的，比如仅在特定视图类型下生效。
 
-[^mm_toml]: 运行 `fs --dump-config` 进行初始化。
+[^mm_toml]: 运行 `fs :tool dump` 进行初始化。
 
 [^doc-actions]: 本文档中这些操作名均采用代码样式和大驼峰命名（如 `PushStash`）。
 

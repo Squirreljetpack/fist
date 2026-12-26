@@ -68,7 +68,7 @@ Call as:
 Finally, when you're ready, initialize the configuration files, and download some [menu actions](#menu)!
 
 ```sh
-fs --dump-config
+fs :tool dump
 ```
 
 ---
@@ -378,7 +378,7 @@ For example, the default `mm.toml` binds `Ctrl-Esc` to `Execute($SHELL)`: the in
 
 Moreover, f:st uses the same system for bindings as [matchmaker](https://squirreljetpack.github.io/matchmaker-docs/11-binds-and-actions), with only the app-specific actions differing. This entails some niche but maybe cool features, such as that not only keys, but events can be bound to, and also that bindings can also be mode-specific, such as being present only on certain view types.
 
-[^mm_toml]: `fs --dump-config` to initialize it
+[^mm_toml]: `fs :tool dump` to initialize it
 
 [^doc-actions]: These are code-styled and camel-cased throughout this document (i.e. `PushStash`).
 
