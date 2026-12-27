@@ -1,6 +1,9 @@
-use cba::{bait::ResultExt, bird::transform::camelcase_normalized, bog::BogOkExt, prints};
+use cba::{
+    bait::ResultExt, bath::expand_tilde, bird::transform::camelcase_normalized, bog::BogOkExt,
+    prints,
+};
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::{
     abspath::AbsPath,
@@ -31,6 +34,10 @@ pub struct HistoryConfig {
     /// Paths matching these globs are kept out of history: they are never
     /// inserted and never bumped.
     pub exclude: Vec<String>,
+    /// Subpaths of these prefixes skip existence checks (no filesystem
+    /// metadata calls during queries or listing).
+    #[serde(deserialize_with = "deserialize_expanded_paths")]
+    pub unchecked: Vec<PathBuf>,
 
     /// Maximum entries before pruning. When the total count exceeds this,
     /// entries beyond `prune_min` are removed from the database.
@@ -51,6 +58,18 @@ pub struct HistoryConfig {
     pub base_dir: Option<String>,
 }
 
+fn deserialize_expanded_paths<'de, D>(deserializer: D) -> Result<Vec<PathBuf>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw: Vec<String> = serde::Deserialize::deserialize(deserializer)?;
+    Ok(raw
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .map(|s| PathBuf::from(expand_tilde(&s)))
+        .collect())
+}
+
 #[derive(Default, Debug, Copy, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum QueryMatchStrategy {
     Monotonic,
@@ -68,6 +87,7 @@ impl Default for HistoryConfig {
             keywords: Default::default(),
 
             exclude: Default::default(),
+            unchecked: Default::default(),
             prune_max: 10000,
             prune_min: 8000,
 
@@ -85,7 +105,7 @@ impl Default for HistoryConfig {
 pub fn normalize_pattern(pattern: &str) -> String {
     const SEPARATORS: [char; 2] = ['/', '\\'];
 
-    let expanded = crate::utils::path::expand_tilde(pattern);
+    let expanded = expand_tilde(pattern);
     let split = expanded
         .find(['*', '?', '[', '{'])
         .unwrap_or(expanded.len());
@@ -240,12 +260,23 @@ impl HistoryConfig {
         }
     }
 
+    /// Whether `path` is under any prefix in [`Self::unchecked`] and should
+    /// skip filesystem existence checks.
+    pub fn is_unchecked(
+        &self,
+        path: &Path,
+    ) -> bool {
+        self.unchecked
+            .iter()
+            .any(|prefix| !prefix.as_os_str().is_empty() && path.starts_with(prefix))
+    }
+
     fn filter_by_exists(
         &self,
         path: &Path,
         table: DbTable,
     ) -> bool {
-        if self.show_missing {
+        if self.show_missing || self.is_unchecked(path) {
             return true;
         }
         if self.resolve_symlinks {
@@ -493,7 +524,9 @@ impl Connection {
             BestFrecencyMatch::Search => return RetryStrat::Search,
             BestFrecencyMatch::Found(e) => {
                 prints!(e.path.to_string_lossy());
-                refresh_entry_cmd_if_changed(&mut self, &e).await;
+                if !config.is_unchecked(&e.path) {
+                    refresh_entry_cmd_if_changed(&mut self, &e).await;
+                }
                 true
             }
             BestFrecencyMatch::NotFound => false,
@@ -526,12 +559,15 @@ impl Connection {
         };
 
         let ret = found.as_ref().map(|e| e.path.clone());
+        let skip_refresh = found.as_ref().is_some_and(|e| config.is_unchecked(&e.path));
         let prune_max = config.prune_max;
         let prune_min = config.prune_min;
 
         tokio::spawn(async move {
             if let Some(e) = found {
-                refresh_entry_cmd_if_changed(&mut self, &e).await;
+                if !skip_refresh {
+                    refresh_entry_cmd_if_changed(&mut self, &e).await;
+                }
                 // bump because this opens up an interactive screen
                 self.bump_entry(&e, 1).await._elog();
             };
@@ -543,11 +579,13 @@ impl Connection {
         ret
     }
 
-    /// Sweep all entries and remove missing entries with score below threshold.
-    /// This is a full sweep that checks filesystem existence for every entry.
+    /// Sweep all entries and remove missing entries with score below threshold
+    /// (and matching `glob`, if given).
+    /// This is a full sweep that checks filesystem existence for matching entries.
     pub async fn prune_missing(
         &mut self,
         score_threshold: i32,
+        glob: Option<globset::GlobMatcher>,
     ) -> Result<u64, DbError> {
         use crate::db::zoxide;
 
@@ -567,7 +605,9 @@ impl Connection {
             entries
                 .into_iter()
                 .filter(|entry| {
-                    (score_threshold == 0 || zoxide::score(now, entry, lambda) < score_threshold)
+                    glob.as_ref().is_none_or(|g| g.is_match(&entry.path))
+                        && (score_threshold == 0
+                            || zoxide::score(now, entry, lambda) < score_threshold)
                         && !entry.path.exists()
                 })
                 .map(|entry| entry.path)
@@ -607,5 +647,19 @@ mod tests {
 
         let plain = Entry::new("leaf", AbsPath::new_unchecked(format!("{tmp}/ok/leaf")));
         assert!(!entry_excluded(Some(&m), &plain));
+    }
+
+    #[test]
+    fn test_unchecked_skips_existence_by_path_component() {
+        let cfg: HistoryConfig =
+            toml::from_str(r#"unchecked = ["/run/media/HUNK", ""]"#).expect("deserialize");
+
+        let exact = Entry::new("HUNK", AbsPath::new_unchecked("/run/media/HUNK"));
+        let child = Entry::new("sub", AbsPath::new_unchecked("/run/media/HUNK/sub/dir"));
+        let sibling = Entry::new("HUNK2", AbsPath::new_unchecked("/run/media/HUNK2/sub"));
+
+        assert!(cfg.filter(&exact, DbTable::dirs));
+        assert!(cfg.filter(&child, DbTable::dirs));
+        assert!(!cfg.filter(&sibling, DbTable::dirs));
     }
 }

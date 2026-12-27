@@ -228,14 +228,17 @@ pub fn filter_entries_while(
         _ => None,
     };
 
+    let fallback = fallback_kind(table);
+
     if config.show_missing {
         let mut kept = 0;
-        let fallback = fallback_kind(table);
         for (rank, entry) in entries.into_iter().enumerate() {
             if is_cancelled() {
                 break;
             }
-            let kind = if mounts.non_local_mount(&entry.path).is_some() {
+            let kind = if config.is_unchecked(&entry.path)
+                || mounts.non_local_mount(&entry.path).is_some()
+            {
                 fallback
             } else {
                 match probe_local_fast(&mounts, &entry.path, false, None) {
@@ -259,6 +262,13 @@ pub fn filter_entries_while(
     for (rank, entry) in entries.into_iter().enumerate() {
         if is_cancelled() {
             return kept;
+        }
+        if config.is_unchecked(&entry.path) {
+            if !on_entry(rank, entry, fallback) {
+                return kept;
+            }
+            kept += 1;
+            continue;
         }
         if let Some(remote_mount) = mounts.non_local_mount(&entry.path) {
             if !health::is_blocked(remote_mount) {

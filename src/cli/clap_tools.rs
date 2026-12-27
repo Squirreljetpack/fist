@@ -101,14 +101,15 @@ pub struct LessfilterCommand {
 #[command(group(
     ArgGroup::new("target")
     .required(true)
+    .multiple(true)
     .args(["paths", "glob", "reset", "prune"])
 ))]
 pub struct BumpCommand {
     /// path to bump.
-    #[arg(value_name = "PATH")]
+    #[arg(value_name = "PATH", conflicts_with_all = ["glob", "reset", "prune"])]
     pub paths: Vec<PathBuf>,
 
-    /// glob pattern to bump.
+    /// glob pattern to bump or filter --prune.
     #[arg(short, long)]
     pub glob: Option<String>,
 
@@ -118,7 +119,7 @@ pub struct BumpCommand {
     pub count: i32,
 
     /// reset the database.
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["paths", "glob", "prune"])]
     pub reset: bool,
 
     /// prune missing entries with score below threshold.

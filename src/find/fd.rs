@@ -196,7 +196,7 @@ pub fn build_fd_args(
             let trailing_slash = e.ends_with('/') || (cfg!(windows) && e.ends_with('\\'));
 
             if is_tilde {
-                let expanded = crate::utils::path::expand_tilde(e);
+                let expanded = cba::bath::expand_tilde(e);
                 let abs_e = Path::new(&expanded);
                 for root in &roots {
                     if root.starts_with(abs_e) {

@@ -76,23 +76,6 @@ pub fn default_directories() -> Vec<AbsPath> {
     dirs
 }
 
-/// Expands `~` at the start of a path or glob pattern to the user's home directory.
-pub fn expand_tilde(pattern: &str) -> String {
-    let Some(rest) = pattern.strip_prefix('~') else {
-        return pattern.to_string();
-    };
-
-    if !rest.is_empty() && !rest.starts_with(['/', '\\']) {
-        return pattern.to_string();
-    }
-
-    let Some(home) = dirs::home_dir() else {
-        return pattern.to_string();
-    };
-
-    format!("{}{}", home.display(), rest)
-}
-
 pub fn paths_base<P>(paths: impl IntoIterator<Item = P>) -> PathBuf
 where
     P: AsRef<std::path::Path>,

@@ -922,6 +922,7 @@ async fn handle_tools(
             } = BumpCommand::parse_from(args);
 
             if prune {
+                let glob = pattern.map(|p| GlobBuilder::new(&p).build().__ebog().compile_matcher());
                 let tables = match table {
                     Some(t) => vec![t],
                     None => vec![DbTable::programs, DbTable::files, DbTable::dirs],
@@ -930,7 +931,7 @@ async fn handle_tools(
                 let mut conn = Pool::new_from_cfg(&cfg).await?.get_conn(tables[0]).await?;
                 for &t in &tables {
                     conn.switch_table(t);
-                    total += conn.prune_missing(count).await?;
+                    total += conn.prune_missing(count, glob.clone()).await?;
                 }
                 _ibog!("Pruned {total} missing entries.");
                 return Ok(());
