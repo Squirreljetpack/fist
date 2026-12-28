@@ -1,4 +1,6 @@
-use std::fs::{self, Metadata, Permissions};
+#[cfg(unix)]
+use std::fs::Permissions;
+use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -55,6 +57,7 @@ pub(crate) fn apply_file_meta(
     }
 }
 
+#[cfg(unix)]
 fn log_perm_failure(
     path: &Path,
     e: std::io::Error,
@@ -301,7 +304,24 @@ fn set_dir_times(
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn set_dir_times(
+    path: &Path,
+    attrs: &Attrs,
+) -> std::io::Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+
+    let mut f = fs::OpenOptions::new()
+        .access_mode(FILE_WRITE_ATTRIBUTES)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)?;
+    set_std_times(&mut f, attrs)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn set_dir_times(
     _path: &Path,
     _attrs: &Attrs,
