@@ -17,7 +17,10 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use cba::blaim::{ClaimPolicy, reserve_dir};
+use cba::{
+    bath::PathExt,
+    blaim::{ClaimPolicy, reserve_dir},
+};
 
 use crate::{
     abspath::AbsPath,
@@ -106,7 +109,7 @@ pub fn supported(path: &Path) -> bool {
 /// surface as a failed queue row.
 pub fn mount(source: &AbsPath) -> Result<Option<AbsPath>, MountError> {
     arm_exit_hook();
-    let source = source.canonicalize().map_err(|e| {
+    let source = source.canonicalize_().map_err(|e| {
         MountError::msg(format!("cannot resolve {}: {e}", source.to_string_lossy()))
     })?;
 
@@ -212,12 +215,12 @@ pub fn extract_to(
     dest: &Path,
 ) -> Result<(), String> {
     let canonical = source
-        .canonicalize()
+        .canonicalize_()
         .map_err(|e| format!("cannot resolve {}: {e}", source.to_string_lossy()))?;
     std::fs::create_dir_all(dest)
         .map_err(|e| format!("cannot create {}: {e}", dest.to_string_lossy()))?;
     let dest = dest
-        .canonicalize()
+        .canonicalize_()
         .map_err(|e| format!("cannot resolve {}: {e}", dest.to_string_lossy()))?;
     QUEUE::start_extract(AbsPath::new_unchecked(canonical), Some(dest));
     Ok(())
@@ -225,7 +228,7 @@ pub fn extract_to(
 
 /// Cancels the in-flight extraction of `path`, if one is running.
 pub fn cancel(path: &Path) -> bool {
-    let Ok(source) = path.canonicalize() else {
+    let Ok(source) = path.canonicalize_() else {
         return false;
     };
     let Some(id) = running_row(&source).and_then(|i| i.status.task_id()) else {

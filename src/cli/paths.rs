@@ -1,5 +1,5 @@
 use cba::{
-    bath::find_root,
+    bath::{PathExt, find_root},
     birs,
     bog::{BogOkExt, BogUnwrapExt, wbog},
     ebog, expr_as_path_fn,
@@ -68,14 +68,14 @@ pub fn current_exe() -> std::ffi::OsString {
 fn cwd() -> PathBuf {
     let pwd_path = env::var("PWD").map(PathBuf::from).ok();
 
-    match env::current_dir() {
+    let resolved = match env::current_dir() {
         Ok(current) => {
             if let Some(pwd) = &pwd_path {
                 if let (Ok(pwd_canon), Ok(current_canon)) =
                     (pwd.canonicalize(), current.canonicalize())
                 {
                     if pwd_canon == current_canon {
-                        return pwd.clone(); // use logical path from PWD
+                        return pwd.simplify().into_owned();
                     }
                 }
             }
@@ -99,7 +99,8 @@ fn cwd() -> PathBuf {
                 std::process::exit(1);
             }
         }
-    }
+    };
+    resolved.simplify().into_owned()
 }
 
 // the absolute current directory AT INITIALIZATION

@@ -6,6 +6,7 @@ pub fn default_dir_widget_bind(shell: &str) -> &'static str {
     match shell {
         "fish" | "bash" => "\\e[1;2D",
         "nu" | "nushell" => "shift+left",
+        "pwsh" | "powershell" | "ps1" => "Shift+LeftArrow",
         _ => "^[[1;2D",
     }
 }
@@ -14,6 +15,7 @@ pub fn default_file_widget_bind(shell: &str) -> &'static str {
     match shell {
         "fish" | "bash" => "\\e[1;2C",
         "nu" | "nushell" => "shift+right",
+        "pwsh" | "powershell" | "ps1" => "Shift+RightArrow",
         _ => "^[[1;2C",
     }
 }
@@ -22,6 +24,7 @@ pub fn default_rg_widget_bind(shell: &str) -> &'static str {
     match shell {
         "fish" | "bash" => "\\e[1;2B",
         "nu" | "nushell" => "shift+down",
+        "pwsh" | "powershell" | "ps1" => "Shift+DownArrow",
         _ => "^[[1;2B",
     }
 }
@@ -146,25 +149,42 @@ pub fn generate_shell(
     }: &ShellCommand,
     path: &str,
 ) -> String {
-    let tag = shell.clone().unwrap_or_else(current_shell);
-    let mut s = filter_by_tag(include_str!("../assets/shell/shell.zsh"), &tag);
+    let raw_tag = shell.clone().unwrap_or_else(current_shell).to_ascii_lowercase();
+    let tag = raw_tag.strip_suffix(".exe").unwrap_or(&raw_tag);
+    let mut s = match tag {
+        "fish" => include_str!("../assets/shell/shell.fish").to_string(),
+        "nu" | "nushell" => include_str!("../assets/shell/shell.nu").to_string(),
+        "pwsh" | "powershell" | "ps1" => include_str!("../assets/shell/shell.ps1").to_string(),
+        _ => filter_by_tag(include_str!("../assets/shell/shell.sh"), tag),
+    };
     if *aliases {
         s.push_str("\n\n");
-        s.push_str(&filter_by_tag(
-            include_str!("../assets/shell/aliases.shrc"),
-            &tag,
-        ));
+        let a = match tag {
+            "fish" => include_str!("../assets/shell/aliases.fish").to_string(),
+            "nu" | "nushell" => include_str!("../assets/shell/aliases.nu").to_string(),
+            "pwsh" | "powershell" | "ps1" => include_str!("../assets/shell/aliases.ps1").to_string(),
+            _ => filter_by_tag(include_str!("../assets/shell/aliases.sh"), tag),
+        };
+        s.push_str(&a);
     }
+
+    // PowerShell function names are case-insensitive, so `Z` would overwrite `z`.
+    let resolved_open_name =
+        if matches!(tag, "pwsh" | "powershell" | "ps1") && open_name.eq_ignore_ascii_case(z_name) {
+            "zo"
+        } else {
+            open_name.as_str()
+        };
 
     let dir_bind = dir_widget_bind
         .as_deref()
-        .unwrap_or_else(|| default_dir_widget_bind(&tag));
+        .unwrap_or_else(|| default_dir_widget_bind(tag));
     let file_bind = file_widget_bind
         .as_deref()
-        .unwrap_or_else(|| default_file_widget_bind(&tag));
+        .unwrap_or_else(|| default_file_widget_bind(tag));
     let rg_bind = rg_widget_bind
         .as_deref()
-        .unwrap_or_else(|| default_rg_widget_bind(&tag));
+        .unwrap_or_else(|| default_rg_widget_bind(tag));
 
     let nu_keybindings = if tag == "nu" || tag == "nushell" {
         generate_nushell_keybindings(
@@ -181,7 +201,7 @@ pub fn generate_shell(
         .replace("$${Z_SLASH_ARGS}", z_slash_args)
         .replace("$${Z_DIR_ARGS}", z_dir_args)
         //
-        .replace("$${OPEN_NAME}", open_name)
+        .replace("$${OPEN_NAME}", resolved_open_name)
         .replace("$${OPEN_ARGS}", open_args)
         .replace("$${OPEN_CMD}", open_cmd)
         //

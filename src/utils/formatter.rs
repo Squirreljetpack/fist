@@ -1,6 +1,7 @@
 //! Item templates: `{…}` placeholders expanded against the current item, the
 //! selection, or a single path. Grammar reference: `docs/TEMPLATING.md`.
 
+use cba::bath::PathExt;
 use std::{
     borrow::Cow,
     path::{MAIN_SEPARATOR, Path, PathBuf},
@@ -678,6 +679,7 @@ pub fn format_prompt(
     template: &str,
     cwd: &Path,
 ) -> String {
+    let cwd = cwd.simplify();
     let path: Cow<'_, str> = match cwd.strip_prefix(__home()) {
         Ok(stripped) => Cow::Owned(
             PathBuf::from("~")

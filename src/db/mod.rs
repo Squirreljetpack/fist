@@ -168,6 +168,7 @@ impl Connection {
                 let canonical = tokio::fs::canonicalize(path.as_path())
                     .await
                     .ok()
+                    .map(|p| p.simplify().into_owned())
                     .and_then(|c| (c.as_path() != path.as_path()).then_some(c));
                 let mut entry = Entry::new(name, path);
                 if let Some(p) = canonical {
@@ -251,7 +252,7 @@ impl Connection {
             entries
                 .into_iter()
                 .filter_map(|entry| {
-                    let canonical = entry.path.canonicalize().ok();
+                    let canonical = entry.path.as_path().canonicalize_().ok();
                     let matched = targets.iter().any(|target| {
                         canonical
                             .as_ref()

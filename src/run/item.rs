@@ -576,18 +576,23 @@ fn local_kind(path: &Path) -> Option<EntryKind> {
 /// icons/colors are added.
 fn display_path<'a>(
     cfg: &PathDisplayConfig,
-    mut path: &'a Path,
+    path: &'a Path,
     cwd: Option<&Path>,
 ) -> Cow<'a, Path> {
+    let mut path = (*path).simplify();
+    let cwd = cwd.map(|p| (*p).simplify());
     if cfg.relative
-        && let Some(cwd) = cwd
+        && let Some(cwd) = cwd.as_deref()
         && let Ok(stripped) = path.strip_prefix(cwd)
     {
         path = if stripped.as_os_str().is_empty() {
-            Path::new(".")
+            Cow::Borrowed(Path::new("."))
         } else {
-            stripped
-        }
+            match path {
+                Cow::Borrowed(orig) => Cow::Borrowed(orig.strip_prefix(cwd).unwrap()),
+                Cow::Owned(_) => Cow::Owned(stripped.to_path_buf()),
+            }
+        };
     }
 
     if cfg.collapse_home
@@ -600,7 +605,7 @@ fn display_path<'a>(
         };
     }
 
-    Cow::Borrowed(path)
+    path
 }
 
 fn render_with_display(
@@ -808,5 +813,20 @@ mod tests {
         assert_eq!(meta.mount_state(), Some(MountState::Inactive));
         assert_eq!(meta.kind(), EntryKind::Dir);
         assert_eq!(meta.value(), Some(7));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn display_path_collapses_home_for_verbatim_paths() {
+        let cfg = PathDisplayConfig {
+            collapse_home: true,
+            relative: false,
+            ..Default::default()
+        };
+        let verbatim = PathBuf::from(format!(r"\\?\{}\gh\fist", __home().display()));
+        assert_eq!(
+            display_path(&cfg, &verbatim, None).as_ref(),
+            Path::new(r"~\gh\fist")
+        );
     }
 }

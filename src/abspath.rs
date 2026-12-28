@@ -22,13 +22,13 @@ impl AbsPath {
     }
 
     pub fn initial() -> Self {
-        AbsPath(PathBuf::from(paths::__cwd()))
+        Self::new_unchecked(paths::__cwd())
     }
 
     /// Normalize + resolve paths relative to cwd
     pub fn new_canonical(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
-        let path = match path.canonicalize() {
+        let path = match path.canonicalize_() {
             Ok(p) => p,
             Err(_) => path.abs(paths::__cwd()),
         };
@@ -37,7 +37,14 @@ impl AbsPath {
     }
 
     pub fn new_unchecked(path: impl Into<PathBuf>) -> Self {
-        Self(path.into())
+        let path = path.into();
+        match path.simplify() {
+            std::borrow::Cow::Borrowed(s) if s.as_os_str().len() == path.as_os_str().len() => {
+                Self(path)
+            }
+            std::borrow::Cow::Borrowed(s) => Self(s.to_path_buf()),
+            std::borrow::Cow::Owned(p) => Self(p),
+        }
     }
 
     pub fn to_os_string(&self) -> OsString {
@@ -58,10 +65,10 @@ impl AbsPath {
     // if we wanted to resolve symlinks before db, we could add this at Entry::new and bump
     pub fn canonicalized(self) -> Self {
         self.0
-            .canonicalize()
+            .canonicalize_()
             .ok()
-            .map(AbsPath::new_unchecked)
-            .unwrap_or(self)
+            .map(Self)
+            .unwrap_or_else(|| Self::new_unchecked(self.0))
     }
 }
 
@@ -117,5 +124,41 @@ impl From<PathBuf> for OsStringWrapper {
 impl OsStringWrapper {
     pub fn as_maybe_realpath(&self) -> Option<&Path> {
         (!self.is_empty()).then(|| Path::new(&self.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_canonical_does_not_keep_verbatim_prefix() {
+        let dir = tempfile::tempdir().unwrap();
+        let canon = AbsPath::new_canonical(dir.path());
+        let s = canon.to_string_lossy();
+        assert!(
+            !s.starts_with(r"\\?\"),
+            "unexpected verbatim prefix in canonical path: {s}"
+        );
+
+        let canon2 = AbsPath::new(dir.path()).canonicalized();
+        assert_eq!(canon, canon2);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn new_simplifies_verbatim_disk_path() {
+        let p = AbsPath::new(r"\\?\C:\Users\example\project");
+        assert_eq!(p.as_path(), Path::new(r"C:\Users\example\project"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn new_unchecked_simplifies_and_uppercases_drive() {
+        let p = AbsPath::new_unchecked(r"\\?\d:\Users\example\project");
+        assert_eq!(p.as_path(), Path::new(r"D:\Users\example\project"));
+
+        let p2 = AbsPath::new_unchecked(r"c:\Users\example");
+        assert_eq!(p2.as_path(), Path::new(r"C:\Users\example"));
     }
 }

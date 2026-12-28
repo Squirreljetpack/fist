@@ -1,5 +1,8 @@
 use cba::{
-    bait::ResultExt, bath::expand_tilde, bird::transform::camelcase_normalized, bog::BogOkExt,
+    bait::ResultExt,
+    bath::{PathExt, expand_tilde},
+    bird::transform::camelcase_normalized,
+    bog::BogOkExt,
     prints,
 };
 
@@ -116,7 +119,7 @@ pub fn normalize_pattern(pattern: &str) -> String {
     }
 
     let (dir, partial) = head.split_at(cut);
-    let Ok(canonical) = Path::new(dir).canonicalize() else {
+    let Ok(canonical) = Path::new(dir).canonicalize_() else {
         return expanded;
     };
 
@@ -499,9 +502,17 @@ async fn refresh_entry_cmd_if_changed(
 ) {
     if let Some(p) = entry.cmd.as_maybe_realpath()
         && let Ok(rp) = tokio::fs::canonicalize(entry.path.as_path()).await
-        && p != rp.as_path()
     {
-        conn.set_cmd(&entry.path, &rp.into()).await._elog();
+        let rp = rp.simplify();
+        if rp.as_ref() == entry.path.as_path() {
+            conn.set_cmd(&entry.path, &crate::abspath::OsStringWrapper::default())
+                .await
+                ._elog();
+        } else if p != rp.as_ref() {
+            conn.set_cmd(&entry.path, &rp.into_owned().into())
+                .await
+                ._elog();
+        }
     }
 }
 
@@ -633,7 +644,7 @@ mod tests {
     #[test]
     fn test_entry_excluded_consults_cmd() {
         let tmp = std::env::temp_dir();
-        let tmp = tmp.canonicalize().unwrap_or(tmp);
+        let tmp = tmp.canonicalize_().unwrap_or(tmp);
         let tmp = tmp.to_string_lossy().to_string();
 
         let m = matcher(&[format!("{tmp}/ignore/*")]).expect("matcher");
@@ -648,7 +659,6 @@ mod tests {
         let plain = Entry::new("leaf", AbsPath::new_unchecked(format!("{tmp}/ok/leaf")));
         assert!(!entry_excluded(Some(&m), &plain));
     }
-
     #[test]
     fn test_unchecked_skips_existence_by_path_component() {
         let cfg: HistoryConfig =
@@ -661,5 +671,19 @@ mod tests {
         assert!(cfg.filter(&exact, DbTable::dirs));
         assert!(cfg.filter(&child, DbTable::dirs));
         assert!(!cfg.filter(&sibling, DbTable::dirs));
+    }
+
+    #[test]
+    fn test_normalize_pattern_has_no_verbatim_prefix() {
+        let dir = tempfile::tempdir().unwrap();
+        let pattern = format!("{}/**", dir.path().display());
+        let normalized = normalize_pattern(&pattern);
+        assert!(
+            !normalized.starts_with(r"\\?\"),
+            "unexpected verbatim prefix in normalized pattern: {normalized}"
+        );
+        let m = matcher(&[pattern]).expect("matcher");
+        let child = dir.path().canonicalize_().unwrap().join("sub");
+        assert!(is_excluded(Some(&m), &child));
     }
 }

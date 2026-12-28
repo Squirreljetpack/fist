@@ -59,7 +59,7 @@ Naming rule: `f:st` in prose wherever it is a word; fall back to `fist` only whe
 | navigation          | `src/run/start.rs`, `src/run/reload.rs`, `src/run/binds.rs`                                |
 | history             | `src/db/`, `src/db/zoxide.rs`                                                              |
 | stash               | `src/run/stash.rs`                                                                         |
-| shell               | `assets/shell/shell.zsh`, `src/cli/clap_.rs`                                               |
+| shell               | `assets/shell/`, `src/shell.rs`, `src/cli/clap_.rs`                                        |
 | command line        | `src/cli/clap_.rs`                                                                         |
 | tools               | `src/cli/clap_.rs` (`SubTool`), `assets/help/*.txt`                                        |
 | visibility, sorting | `src/config/panes.rs`, `fist-types/src/filters.rs`                                         |

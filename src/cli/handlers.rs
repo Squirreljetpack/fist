@@ -963,7 +963,13 @@ async fn handle_tools(
                         ebog!("{} does not exist!", path.to_string_lossy());
                         return Err(CliError::Handled);
                     }
-                    let path = AbsPath::new_canonical(path);
+                    // Removal resolves symlinks so all aliases of the target are deleted;
+                    // bumping preserves the logical path (bump_path records realpath in `cmd`).
+                    let path = if count == 0 {
+                        AbsPath::new_canonical(path)
+                    } else {
+                        AbsPath::new(path)
+                    };
                     // don't bump exclusions, but do remove them
                     if count != 0 && conn.is_excluded(&path) {
                         continue;
@@ -976,8 +982,17 @@ async fn handle_tools(
                         entry_queue.into_iter().partition(|x| x.is_dir());
 
                     // let dirs_removed = conn.remove_entries(&dirs).await?; // can't use this as it doesn't resolve symlinks
-                    let dirs_removed = conn.remove_paths(&dirs).await?;
-                    let files_removed = conn.remove_paths(&files).await?;
+                    let dirs_removed = if dirs.is_empty() {
+                        0
+                    } else {
+                        conn.remove_paths(&dirs).await?
+                    };
+                    let files_removed = if files.is_empty() {
+                        0
+                    } else {
+                        conn.switch_table(DbTable::files);
+                        conn.remove_paths(&files).await?
+                    };
 
                     let mut msg = String::new();
                     if !files.is_empty() {

@@ -73,6 +73,8 @@ use std::{
     },
 };
 
+use cba::bath::PathExt;
+
 use crate::abspath::AbsPath;
 
 /// Whether `path` names a disk image the platform's [`MountStrategy::Dmg`]
@@ -858,8 +860,8 @@ pub fn shutdown() {
 /// resolved, the given path otherwise.
 fn source_key(source: &Path) -> PathBuf {
     source
-        .canonicalize()
-        .unwrap_or_else(|_| source.to_path_buf())
+        .canonicalize_()
+        .unwrap_or_else(|_| source.simplify().into_owned())
 }
 
 /// A registry lock, tolerating poisoning: the payloads are plain data, so a

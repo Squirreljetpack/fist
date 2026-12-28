@@ -66,9 +66,9 @@ pub fn default_directories() -> Vec<AbsPath> {
         "Links",
         "OneDrive",
         "AppData",
-        "AppData/Local",
-        "AppData/Roaming",
-        "AppData/LocalLow",
+        "AppData\\Local",
+        "AppData\\Roaming",
+        "AppData\\LocalLow",
     ] {
         dirs.push(AbsPath::new_unchecked(home.join(dir)));
     }
