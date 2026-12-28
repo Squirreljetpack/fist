@@ -308,32 +308,44 @@ pub fn infer_visual(path: &Path) -> CommandStrategy {
 
 // ---------------------- EDITOR -----------------------------
 
+fn parse_editor_var(val: &str) -> Option<Vec<String>> {
+    let (prog, args) = cba::broc::parse_cmdline(val)?;
+    let mut words = Vec::with_capacity(1 + args.len());
+    words.push(prog.to_string_lossy().into_owned());
+    words.extend(args.into_iter().map(|a| a.to_string_lossy().into_owned()));
+    Some(words)
+}
+
+/// Configured editor command line from `FS_EDITOR`, else `EDITOR` (only when
+/// its program exists). Returns `None` when neither is set to a usable command.
+fn configured_editor_cmd() -> Option<Vec<String>> {
+    if let Ok(v) = env::var("FS_EDITOR")
+        && let Some(words) = parse_editor_var(&v)
+    {
+        return Some(words);
+    }
+    if let Ok(v) = env::var("EDITOR")
+        && let Some(words) = parse_editor_var(&v)
+        && has(&words[0])
+    {
+        return Some(words);
+    }
+    None
+}
+
 /// Editor command line from `FS_EDITOR`, else `EDITOR` (only when its program
 /// exists), else the platform default (`notepad` on Windows, `nano` elsewhere).
 pub fn editor_cmd() -> Vec<String> {
-    let mut base_cmd: Vec<String> = if let Ok(v) = env::var("FS_EDITOR") {
-        shell_words::split(&v).unwrap_or_default()
-    } else if let Ok(v) = env::var("EDITOR") {
-        if let Ok(ret) = shell_words::split(&v)
-            && !ret.is_empty()
-            && has(&ret[0])
-        {
-            ret
-        } else {
-            Vec::new()
-        }
-    } else {
-        Vec::new()
-    };
-    if base_cmd.is_empty() {
-        base_cmd = vec![if cfg!(windows) { "notepad" } else { "nano" }.into()]
-    }
-    base_cmd
+    configured_editor_cmd()
+        .unwrap_or_else(|| vec![if cfg!(windows) { "notepad" } else { "nano" }.into()])
 }
 
 pub fn infer_editor(path: &Path) -> CommandStrategy {
-    // no editor configured: hand the file to the system opener
-    if env::var("FS_EDITOR").is_err() && env::var("EDITOR").is_err() {
+    // On Unix, no editor configured hands the file to the system opener; on
+    // Windows, fall through to `editor_cmd()` (`notepad`), which blocks until
+    // closed instead of returning immediately via `cmd /C start`.
+    #[cfg(not(windows))]
+    if configured_editor_cmd().is_none() {
         return CommandStrategy::SystemOpen;
     }
 
@@ -799,4 +811,38 @@ fn extract_office_plain(
         text.push('\n');
     }
     page_plain_reader(std::io::Cursor::new(text.into_bytes()), interactive)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_editor_var_preserves_windows_paths() {
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                parse_editor_var(r#""C:\Program Files\Neovim\bin\nvim.exe" -u NONE"#),
+                Some(vec![
+                    r"C:\Program Files\Neovim\bin\nvim.exe".to_string(),
+                    "-u".to_string(),
+                    "NONE".to_string(),
+                ])
+            );
+        }
+        assert_eq!(parse_editor_var("   "), None);
+        assert_eq!(parse_editor_var(""), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn infer_editor_falls_back_to_notepad_when_unset() {
+        if env::var_os("FS_EDITOR").is_none() && env::var_os("EDITOR").is_none() {
+            let path = Path::new("sample.txt");
+            assert_eq!(
+                infer_editor(path),
+                CommandStrategy::Prog(OsString::from("notepad"), vec![OsString::from(path)])
+            );
+        }
+    }
 }

@@ -522,6 +522,22 @@ fn split_path_ends(
 
 // ----------------------------------------------------------------- PUBLIC
 
+/// Escape literal text so [`render`] emits it verbatim instead of decoding
+/// backslash escapes (`\n`, `\t`, `\\`, …) or expanding `{…}` placeholders.
+///
+/// Necessary when splicing a runtime string — notably a Windows executable
+/// path containing backslashes — into a template string.
+pub fn escape_template(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        if matches!(ch, '\\' | '{') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
 /// State-based template: the current item, the selection and the tail column.
 pub fn format_state(
     template: &str,
@@ -641,4 +657,29 @@ pub fn format_prompt(
         },
         template,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn escape_template_preserves_windows_paths_and_braces() {
+        let exe = r"'C:\Users\Richard\new\test\release\fs.exe'";
+        let template = format!("& {} :tool lessfilter preview {{}}", escape_template(exe));
+        let target = AbsPath::new_unchecked(PathBuf::from(r"C:\work\file.txt"));
+        let rendered = format_path_shell(&template, &target);
+        assert!(
+            rendered.starts_with(&format!("& {exe} :tool lessfilter preview ")),
+            "rendered command mangled exe path: {rendered}"
+        );
+
+        let with_braces = r"'C:\dir\{foo}\fs.exe'";
+        let template = format!("{} {{}}", escape_template(with_braces));
+        let rendered = format_path_shell(&template, &target);
+        assert!(
+            rendered.starts_with(&format!("{with_braces} ")),
+            "rendered command mangled braces: {rendered}"
+        );
+    }
 }

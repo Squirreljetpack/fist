@@ -18,7 +18,9 @@ use std::{
 };
 
 use crate::config::pager_cfg;
-use cba::broc::{ChildExt, TTY_HANDLE};
+use cba::broc::ChildExt;
+#[cfg(unix)]
+use cba::broc::TTY_HANDLE;
 use log::error;
 use minus::{LineNumbers, Pager, hooks::Hook, input::InputEvent};
 
@@ -179,10 +181,35 @@ fn page_into<R: Read>(
     }
 }
 
-/// Interactive minus. With `force_tty` the output sink is `/dev/tty`;
-/// otherwise minus keeps its default stdout sink, which the caller verified is
-/// a terminal. Streams feed incrementally. Returns `false` when `force_tty`
-/// could not attach to `/dev/tty`.
+/// Open a writable handle to the controlling terminal (`/dev/tty` on Unix,
+/// `CONOUT$` on Windows).
+fn open_tty_output() -> Option<File> {
+    #[cfg(unix)]
+    {
+        TTY_HANDLE.as_ref().and_then(|tty| tty.try_clone().ok())
+    }
+    #[cfg(windows)]
+    {
+        // `CONOUT$` is the active console screen buffer. `read(true)` grants
+        // `GENERIC_READ`, which `GetConsoleMode` (`crossterm::tty::IsTty`)
+        // requires in order to recognize the handle as a terminal.
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("CONOUT$")
+            .ok()
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        None
+    }
+}
+
+/// Interactive minus. With `force_tty` the output sink is the controlling
+/// terminal (`/dev/tty` on Unix, `CONOUT$` on Windows); otherwise minus keeps
+/// its default stdout sink, which the caller verified is a terminal. Streams
+/// feed incrementally. Returns `false` when `force_tty` could not attach to a
+/// controlling terminal.
 fn page_tty(
     mut source: impl Read,
     force_tty: bool,
@@ -191,15 +218,23 @@ fn page_tty(
     let pager = Pager::new();
     configure_pager(&pager);
     if force_tty {
-        let tty = TTY_HANDLE.as_ref().and_then(|tty| tty.try_clone().ok());
-        let Some(tty) = tty else {
-            // No /dev/tty: don't run minus; drop the output.
-            error!("pager: /dev/tty is unavailable; dropping output");
-            io::copy(&mut source, &mut io::sink())?;
-            return Ok(false);
-        };
-        if let Err(e) = pager.set_output_sink(tty) {
-            error!("pager: failed setting minus output sink: {e}");
+        if let Some(tty) = open_tty_output() {
+            if let Err(e) = pager.set_output_sink(tty) {
+                error!("pager: failed setting minus output sink: {e}");
+                io::copy(&mut source, &mut io::sink())?;
+                return Ok(false);
+            }
+        } else if cfg!(windows) && io::stderr().is_terminal() {
+            if let Err(e) = pager.set_output_sink(io::stderr()) {
+                error!("pager: failed setting minus output sink: {e}");
+                io::copy(&mut source, &mut io::sink())?;
+                return Ok(false);
+            }
+        } else if cfg!(windows) && io::stdout().is_terminal() {
+            // keep minus's default stdout sink
+        } else {
+            // No controlling terminal: don't run minus; drop the output.
+            error!("pager: controlling terminal is unavailable; dropping output");
             io::copy(&mut source, &mut io::sink())?;
             return Ok(false);
         }
@@ -237,4 +272,20 @@ fn page_tty(
         error!("pager: minus thread panicked");
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use minus::OutputSink;
+
+    #[test]
+    fn open_tty_output_reports_tty_when_available() {
+        if let Some(tty) = open_tty_output() {
+            assert!(
+                OutputSink::is_tty(&tty),
+                "open_tty_output handle must be recognized as a terminal by minus"
+            );
+        }
+    }
 }

@@ -123,9 +123,8 @@ frame = { sides = "BOTTOM", fg = "red", ui_reverse = true }
 "ctrl-shift-left" = "PreviewHScroll(-1)"
 "ctrl-shift-up" = "PreviewScroll(1)"
 "ctrl-shift-down" = "PreviewScroll(-1)"
-"alt-shift-=" = "ExpandPreview(5)"
 "alt-+" = "ExpandPreview(5)"
-"alt-shift-hyphen" = "ShrinkPreview(5)"
+"alt-_" = "ShrinkPreview(5)"
 
 ### Views
 
@@ -185,7 +184,7 @@ frame = { sides = "BOTTOM", fg = "red", ui_reverse = true }
 # "alt-/" = "LFPreview(Info)"
 "alt-i" = "LFPreview(Info)"
 "alt-shift-i" = "LFPreview(!Display)"
-# "alt-shift-/" = "LFPreview(!Display)"
+# "alt-?" = "LFPreview(!Display)"
 # "F1" = "Help"
 "alt-h" = "Help"
 
