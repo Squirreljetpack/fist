@@ -18,7 +18,7 @@ use std::{
 };
 
 use crate::config::pager_cfg;
-use cba::broc::{ChildExt, TTY_OUT};
+use cba::broc::ChildExt;
 use log::error;
 use minus::{LineNumbers, Pager, hooks::Hook, input::InputEvent};
 
@@ -180,20 +180,11 @@ fn page_into<R: Read>(
     }
 }
 
-/// Point the pager at the controlling terminal (`/dev/tty` on Unix, `CONOUT$`
-/// on Windows) or a terminal stderr when stdout is redirected; otherwise keep
-/// minus's default stdout sink. Returns `false` when no interactive sink is
-/// available.
+/// Point the pager at an interactive terminal sink without touching stdout
+/// (leaving stdout reserved for picker output). Returns `false` when no
+/// interactive sink is available.
 fn configure_tty_sink(pager: &Pager) -> bool {
-    if io::stdout().is_terminal() {
-        return true;
-    }
-    if let Some(tty) = TTY_OUT.as_ref().and_then(|tty| tty.try_clone().ok())
-        && pager.set_output_sink(tty).is_ok()
-    {
-        return true;
-    }
-    io::stderr().is_terminal() && pager.set_output_sink(io::stderr()).is_ok()
+    minus::sink::configure_tty_sink(pager, false)
 }
 
 /// Interactive minus. With `force_tty` the output sink falls back to the

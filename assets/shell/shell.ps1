@@ -110,8 +110,36 @@ if (-not $global:__fist_hook_installed) {
     }
 }
 
+# Run fist with stdout captured as UTF-8 while keeping stdin/stderr attached to
+# the console (PowerShell's `&` inside PSReadLine key handlers redirects stderr,
+# forcing fallback to unbuffered CONOUT$).
+function __fist_run_capture {
+    param([string]$Arguments)
+    $__fist_psi = New-Object System.Diagnostics.ProcessStartInfo
+    $__fist_psi.FileName = '$${BINARY_PATH}'
+    $__fist_psi.Arguments = $Arguments
+    $__fist_psi.UseShellExecute = $false
+    $__fist_psi.RedirectStandardOutput = $true
+    $__fist_psi.RedirectStandardInput = $false
+    $__fist_psi.RedirectStandardError = $false
+    $__fist_psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    if ($PWD.Provider.Name -eq 'FileSystem') {
+        $__fist_psi.WorkingDirectory = $PWD.ProviderPath
+    }
+    $__fist_proc = [System.Diagnostics.Process]::Start($__fist_psi)
+    try {
+        $__fist_out = $__fist_proc.StandardOutput.ReadToEnd()
+        $__fist_proc.WaitForExit()
+        $global:LASTEXITCODE = $__fist_proc.ExitCode
+        return $__fist_out
+    } finally {
+        $__fist_proc.Dispose()
+    }
+}
+
 function __fist_dir_widget {
-    $__fist_line = (& '$${BINARY_PATH}' '::' $${DIRW_ARGS} --cd -- . | Select-Object -First 1)
+    $__fist_out = __fist_run_capture ':: $${DIRW_ARGS} --cd -- .'
+    $__fist_line = if ($__fist_out) { ($__fist_out -split "`r?`n", 2)[0] } else { '' }
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrEmpty($__fist_line)) {
         [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
         return
@@ -131,7 +159,7 @@ function __fist_dir_widget {
 }
 
 function __fist_file_widget {
-    $__fist_results = (& '$${BINARY_PATH}' '--opener=$${FILEW_CMD}' '--output-sep=\0' '::' $${FILEW_ARGS}) -join "`n"
+    $__fist_results = __fist_run_capture '"--opener=$${FILEW_CMD}" --output-sep=\0 :: $${FILEW_ARGS}'
     if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrEmpty($__fist_results)) {
         foreach ($__fist_item in ($__fist_results -split "`0")) {
             $__fist_item = $__fist_item.TrimEnd("`r", "`n")
@@ -145,7 +173,7 @@ function __fist_file_widget {
 }
 
 function __fist_rg_widget {
-    $__fist_results = (& '$${BINARY_PATH}' '--opener=$${RGW_CMD}' '--output-sep=\0' ':rg' $${RGW_ARGS}) -join "`n"
+    $__fist_results = __fist_run_capture '"--opener=$${RGW_CMD}" --output-sep=\0 :rg $${RGW_ARGS}'
     if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrEmpty($__fist_results)) {
         foreach ($__fist_item in ($__fist_results -split "`0")) {
             $__fist_item = $__fist_item.TrimEnd("`r", "`n")
