@@ -8,14 +8,14 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "AGPL-3.0-only"
 repository = "https://github.com/Squirreljetpack/fist"
 rust-version = "1.95"
 
 [workspace.dependencies]
-cli_boilerplate_automation = { version = "0.9", features = ["bring", "serde", "blaim", "dirs"] }
+cli_boilerplate_automation = { version = "0.10", features = ["bring", "serde", "blaim", "dirs"] }
 fist-types = { version = "0.*", path = "fist-types" }
 
 phf = { version = "0.14", features = ["macros", "phf_macros"] }

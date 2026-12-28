@@ -1,3 +1,22 @@
+## [0.1.1] - 2026-12-28
+
+### 🚀 Features
+
+- Rework toasts for pinned and unpinned entries
+- Add `history.unchecked` prefixes to skip existence checks, and allow `--glob` to filter `bump --prune`
+
+### 🐛 Bug Fixes
+
+- *(windows)* Escape preview executable paths, use `CONOUT$` for pager/OSC52, fall back to Notepad, and canonicalize shifted symbol binds
+- *(windows)* Simplify paths with `cba::bath` and split shell/alias scripts per shell
+- *(windows)* Preserve console stderr/UTF-8 in PowerShell widgets and use `minus` tty sink helpers
+- *(copy)* Preserve directory times
+- Drop forced frecency sort for the dirs view and redundant overlay default overrides
+
+### ⚙️ Miscellaneous Tasks
+
+- *(shell)* Adapt to `cba` 0.10's `SHELL: Vec<String>` API
+
 ## [0.1.0] - 2026-12-26
 
 ### 🚀 Features
