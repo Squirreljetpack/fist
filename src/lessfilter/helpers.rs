@@ -270,28 +270,21 @@ pub fn print_image_metadata(path: &Path) {
     println!("{}", format_image_metadata(path));
 }
 
+fn env_cmd(var: &str) -> Option<Vec<String>> {
+    let val = env::var(var).ok()?;
+    let (prog, args) = cba::broc::parse_cmdline(&val)?;
+    let mut words = Vec::with_capacity(1 + args.len());
+    words.push(prog.to_string_lossy().into_owned());
+    words.extend(args.into_iter().map(|a| a.to_string_lossy().into_owned()));
+    Some(words)
+}
+
 pub fn infer_visual(path: &Path) -> CommandStrategy {
     let words = VISUAL.with(|cell| {
         cell.get_or_init(|| {
-            if let Ok(v) = env::var("FS_VISUAL") {
-                if !v.is_empty()
-                    && let Ok(words) = shell_words::split(&v)
-                    && !words.is_empty()
-                {
-                    return words;
-                }
-            }
-
-            if let Ok(v) = env::var("VISUAL") {
-                if !v.is_empty()
-                    && let Ok(words) = shell_words::split(&v)
-                    && !words.is_empty()
-                {
-                    return words;
-                }
-            }
-
-            Vec::new()
+            env_cmd("FS_VISUAL")
+                .or_else(|| env_cmd("VISUAL"))
+                .unwrap_or_default()
         })
         .clone()
     });
@@ -308,36 +301,26 @@ pub fn infer_visual(path: &Path) -> CommandStrategy {
 
 // ---------------------- EDITOR -----------------------------
 
-/// Editor command line from `FS_EDITOR`, else `EDITOR` (only when its program
-/// exists), else the platform default (`notepad` on Windows, `nano` elsewhere).
-pub fn editor_cmd() -> Vec<String> {
-    let mut base_cmd: Vec<String> = if let Ok(v) = env::var("FS_EDITOR") {
-        shell_words::split(&v).unwrap_or_default()
-    } else if let Ok(v) = env::var("EDITOR") {
-        if let Ok(ret) = shell_words::split(&v)
-            && !ret.is_empty()
-            && has(&ret[0])
-        {
-            ret
-        } else {
-            Vec::new()
-        }
-    } else {
-        Vec::new()
-    };
-    if base_cmd.is_empty() {
-        base_cmd = vec![if cfg!(windows) { "notepad" } else { "nano" }.into()]
-    }
-    base_cmd
+pub(crate) const DEFAULT_EDITOR: &str = if cfg!(windows) { "notepad" } else { "nano" };
+
+/// Configured editor command line from `FS_EDITOR`, else `EDITOR` (only when
+/// its program exists). Returns `None` when neither is set to a usable command.
+pub fn editor_cmd() -> Option<Vec<String>> {
+    env_cmd("FS_EDITOR").or_else(|| env_cmd("EDITOR").filter(|words| has(&words[0])))
 }
 
 pub fn infer_editor(path: &Path) -> CommandStrategy {
-    // no editor configured: hand the file to the system opener
-    if env::var("FS_EDITOR").is_err() && env::var("EDITOR").is_err() {
+    // On Unix, no editor configured hands the file to the system opener; on
+    // Windows, fall back to notepad, which blocks until closed instead of
+    // returning immediately via `cmd /C start`.
+    #[cfg(not(windows))]
+    let Some(words) = editor_cmd() else {
         return CommandStrategy::SystemOpen;
-    }
+    };
+    #[cfg(windows)]
+    let words = editor_cmd().unwrap_or_else(|| vec![DEFAULT_EDITOR.into()]);
 
-    let mut cmd: Vec<OsString> = editor_cmd().iter().map(OsString::from).collect();
+    let mut cmd: Vec<OsString> = words.into_iter().map(OsString::from).collect();
 
     // Try to apply line/column if supported
     let editor_name = cmd.first().unwrap().to_str().unwrap();

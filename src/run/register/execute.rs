@@ -8,7 +8,7 @@ use std::{
 
 use cba::{
     bait::ResultExt,
-    broc::{CommandExt, EnvVars, tty_or_inherit},
+    broc::{CommandExt, EnvVars, tty_in_or_inherit, tty_out_or_inherit},
 };
 use log::info;
 #[cfg(unix)]
@@ -270,9 +270,9 @@ pub(super) fn build_exec_command(
     match mode {
         ExecutionMode::Normal | ExecutionMode::ExecuteOrConfirm | ExecutionMode::ExecuteWait => {
             builder
-                .stdout(tty_or_inherit())
-                .stderr(tty_or_inherit())
-                .stdin(tty_or_inherit());
+                .stdout(tty_out_or_inherit())
+                .stderr(tty_out_or_inherit())
+                .stdin(tty_in_or_inherit());
         }
         ExecutionMode::Inherit => {}
         ExecutionMode::Paged => {
@@ -287,7 +287,7 @@ pub(super) fn build_exec_command(
             builder
                 .env("FS_PAGED", "true")
                 .stdout(Stdio::piped())
-                .stdin(tty_or_inherit());
+                .stdin(tty_in_or_inherit());
         }
         ExecutionMode::Detached => {
             builder

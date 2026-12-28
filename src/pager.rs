@@ -1,10 +1,10 @@
 //! Lean pager: uncolored minus for command output and plain-text fallback.
 //!
 //! [`page_child`] pages a spawned command's stdout, [`page_reader`] any
-//! stream, and [`page_file`] a file. `force_tty` (execute paths) draws on
-//! `/dev/tty`; otherwise stdout is probed — a terminal runs interactive minus
-//! on it, a pipe or file is streamed straight through without paging. The
-//! pager never starts on empty output.
+//! stream, and [`page_file`] a file. `force_tty` (execute paths) pages on the
+//! controlling terminal when stdout is redirected; otherwise stdout is probed
+//! — a terminal runs interactive minus on it, a pipe or file is streamed
+//! straight through without paging. The pager never starts on empty output.
 
 use std::io::IsTerminal;
 use std::{
@@ -18,7 +18,7 @@ use std::{
 };
 
 use crate::config::pager_cfg;
-use cba::broc::{ChildExt, TTY_HANDLE};
+use cba::broc::{ChildExt, TTY_OUT};
 use log::error;
 use minus::{LineNumbers, Pager, hooks::Hook, input::InputEvent};
 
@@ -135,8 +135,9 @@ pub fn page_child(mut child: Child) -> io::Result<bool> {
     paged.map(|shown| shown && status_ok)
 }
 
-/// Page any reader. `force_tty` draws on `/dev/tty` (the caller owns stdout);
-/// with `force_tty = false` a non-terminal stdout is streamed through unpaged.
+/// Page any reader. `force_tty` pages on the controlling terminal when stdout
+/// is redirected (the caller owns stdout); with `force_tty = false` a
+/// non-terminal stdout is streamed through unpaged.
 pub fn page_reader<R: Read>(
     r: R,
     force_tty: bool,
@@ -153,7 +154,7 @@ pub fn page_file(path: &Path) -> io::Result<()> {
 }
 
 /// Shared implementation of [`page_child`] and [`page_reader`]. Returns `false`
-/// when `force_tty` could not attach to `/dev/tty`.
+/// when `force_tty` could not attach to an interactive sink.
 fn page_into<R: Read>(
     source: R,
     force_tty: bool,
@@ -179,10 +180,27 @@ fn page_into<R: Read>(
     }
 }
 
-/// Interactive minus. With `force_tty` the output sink is `/dev/tty`;
-/// otherwise minus keeps its default stdout sink, which the caller verified is
-/// a terminal. Streams feed incrementally. Returns `false` when `force_tty`
-/// could not attach to `/dev/tty`.
+/// Point the pager at the controlling terminal (`/dev/tty` on Unix, `CONOUT$`
+/// on Windows) or a terminal stderr when stdout is redirected; otherwise keep
+/// minus's default stdout sink. Returns `false` when no interactive sink is
+/// available.
+fn configure_tty_sink(pager: &Pager) -> bool {
+    if io::stdout().is_terminal() {
+        return true;
+    }
+    if let Some(tty) = TTY_OUT.as_ref().and_then(|tty| tty.try_clone().ok())
+        && pager.set_output_sink(tty).is_ok()
+    {
+        return true;
+    }
+    io::stderr().is_terminal() && pager.set_output_sink(io::stderr()).is_ok()
+}
+
+/// Interactive minus. With `force_tty` the output sink falls back to the
+/// controlling terminal when stdout is redirected; otherwise minus keeps its
+/// default stdout sink, which the caller verified is a terminal. Streams feed
+/// incrementally. Returns `false` when `force_tty` could not attach to an
+/// interactive sink.
 fn page_tty(
     mut source: impl Read,
     force_tty: bool,
@@ -190,19 +208,11 @@ fn page_tty(
 ) -> io::Result<bool> {
     let pager = Pager::new();
     configure_pager(&pager);
-    if force_tty {
-        let tty = TTY_HANDLE.as_ref().and_then(|tty| tty.try_clone().ok());
-        let Some(tty) = tty else {
-            // No /dev/tty: don't run minus; drop the output.
-            error!("pager: /dev/tty is unavailable; dropping output");
-            io::copy(&mut source, &mut io::sink())?;
-            return Ok(false);
-        };
-        if let Err(e) = pager.set_output_sink(tty) {
-            error!("pager: failed setting minus output sink: {e}");
-            io::copy(&mut source, &mut io::sink())?;
-            return Ok(false);
-        }
+    if force_tty && !configure_tty_sink(&pager) {
+        // No controlling terminal: don't run minus; drop the output.
+        error!("pager: controlling terminal is unavailable; dropping output");
+        io::copy(&mut source, &mut io::sink())?;
+        return Ok(false);
     }
     configure_hooks(&pager, child.as_ref());
 

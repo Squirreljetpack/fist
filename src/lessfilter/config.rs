@@ -10,6 +10,7 @@ use mime_guess::Mime;
 use crate::{
     cli::paths::{BINARY_SHORT, current_exe},
     lessfilter::{RulesConfig, file_rule::ParseFileRuleError},
+    utils::formatter::escape_template,
 };
 use fist_types::{FileCategory, When};
 
@@ -80,6 +81,7 @@ impl Preset {
         let record = if record { "" } else { "--record=false " };
         let exe = current_exe();
         let exe = shell_quote(&exe).unwrap_or_else(|| BINARY_SHORT.into());
+        let exe = escape_template(&exe);
         let prefix = if cfg!(windows) && current_shell() != "cmd.exe" {
             "& "
         } else {
@@ -309,5 +311,24 @@ impl<'de> Deserialize<'de> for Categories {
         }
 
         Ok(Categories::new_from(map))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{abspath::AbsPath, utils::formatter::format_path_shell};
+    use std::path::PathBuf;
+
+    #[test]
+    fn to_command_string_roundtrips_current_exe_through_formatter() {
+        let template = Preset::Preview.to_command_string(When::Auto, true);
+        let target = AbsPath::new_unchecked(PathBuf::from("sample.txt"));
+        let rendered = format_path_shell(&template, &target);
+        let expected_exe = shell_quote(current_exe()).unwrap_or_else(|| BINARY_SHORT.into());
+        assert!(
+            rendered.contains(&expected_exe),
+            "rendered preview command lost exe path:\n  expected: {expected_exe}\n  rendered: {rendered}"
+        );
     }
 }

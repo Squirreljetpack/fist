@@ -19,7 +19,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cba::broc::tty_or_inherit;
+use cba::broc::{TTY_OUT, tty_in_or_inherit};
 use matchmaker::tui::TtyMode;
 
 use crate::{config::CustomMount, utils::command::command_from_script};
@@ -125,7 +125,7 @@ impl PipeCapture {
 }
 
 fn open_fg_sink(to_stderr: bool) -> Box<dyn std::io::Write + Send> {
-    if let Ok(tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty") {
+    if let Some(tty) = TTY_OUT.as_ref().and_then(|tty| tty.try_clone().ok()) {
         return Box::new(tty);
     }
     if to_stderr {
@@ -162,13 +162,13 @@ fn tee_pipe(
 }
 
 /// Run `cmd` in the foreground terminal using the configured custom shell
-/// (`misc.shell`, falling back to `SHELL`), inheriting `/dev/tty` on stdin so
-/// interactive prompts (`sudo`, passphrases, etc.) work while teeing
-/// stdout/stderr to the terminal and capturing diagnostics on failure.
+/// (`misc.shell`, falling back to `SHELL`), inheriting the controlling terminal
+/// on stdin so interactive prompts (`sudo`, passphrases, etc.) work while
+/// teeing stdout/stderr to the terminal and capturing diagnostics on failure.
 fn run_shell_fg(cmd: &str) -> Result<(), MountError> {
     let result = (|| {
         let mut child = command_from_script(cmd, true)
-            .stdin(tty_or_inherit())
+            .stdin(tty_in_or_inherit())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

@@ -6,8 +6,6 @@ use std::{
     path::{MAIN_SEPARATOR, Path, PathBuf},
 };
 
-use cba::bring::consume_escaped;
-
 use crate::{
     abspath::AbsPath,
     aliases::MMState,
@@ -305,7 +303,26 @@ fn render(
 
     while let Some(ch) = chars.next() {
         if ch == '\\' {
-            consume_escaped(&mut chars, &mut out);
+            let mut count = 1;
+            while chars.peek() == Some(&'\\') {
+                chars.next();
+                count += 1;
+            }
+            if chars.peek() == Some(&'{') {
+                // Pairs of backslashes emit one literal `\`; an odd trailing
+                // backslash escapes `{` instead of starting a placeholder.
+                for _ in 0..count / 2 {
+                    out.push('\\');
+                }
+                if count % 2 == 1 {
+                    chars.next();
+                    out.push('{');
+                }
+            } else {
+                for _ in 0..count {
+                    out.push('\\');
+                }
+            }
             continue;
         }
 
@@ -522,6 +539,44 @@ fn split_path_ends(
 
 // ----------------------------------------------------------------- PUBLIC
 
+/// Escape literal text so template rendering emits it verbatim instead of
+/// treating `{` as a placeholder or `\{` as an escaped brace.
+///
+/// Necessary when splicing runtime strings — notably executable paths
+/// containing braces — into template strings.
+pub fn escape_template(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            let mut count = 1;
+            while chars.peek() == Some(&'\\') {
+                chars.next();
+                count += 1;
+            }
+            if chars.peek() == Some(&'{') {
+                chars.next();
+                // 2n + 1 backslashes before `{` render as n literal
+                // backslashes followed by an escaped literal `{`.
+                for _ in 0..count * 2 + 1 {
+                    out.push('\\');
+                }
+                out.push('{');
+            } else {
+                for _ in 0..count {
+                    out.push('\\');
+                }
+            }
+            continue;
+        }
+        if ch == '{' {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
 /// State-based template: the current item, the selection and the tail column.
 pub fn format_state(
     template: &str,
@@ -641,4 +696,9 @@ pub fn format_prompt(
         },
         template,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
 }

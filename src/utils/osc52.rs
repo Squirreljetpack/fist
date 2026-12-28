@@ -37,7 +37,8 @@ pub fn write_osc52(text: &str) -> io::Result<()> {
     let pane_seq = sequence(text, env::var("TMUX").is_ok());
     let bare_seq = sequence(text, false);
 
-    let mut targets = vec![("/dev/tty", &pane_seq)];
+    let tty_path = if cfg!(windows) { "CONOUT$" } else { "/dev/tty" };
+    let mut targets = vec![(tty_path, &pane_seq)];
     let ssh_tty = env::var("SSH_TTY").ok();
     if let Some(path) = ssh_tty.as_deref() {
         targets.push((path, &bare_seq));

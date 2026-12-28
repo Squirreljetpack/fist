@@ -12,6 +12,7 @@ pub mod thumbnail;
 #[cfg(target_os = "linux")]
 mod xdg_icon;
 pub use config::*;
+pub(crate) use helpers::DEFAULT_EDITOR;
 pub use helpers::{application_has_icon, editor_cmd, has_desktop_session};
 pub mod env;
 pub mod mime_helpers;

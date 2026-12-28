@@ -51,8 +51,8 @@ quote them in the template if you need one argument.
 
 Only recognized placeholders are replaced. Unrecognized ones (`{foo}`,
 `{+~2:2}`, `{a:b}`) are left in the output literally, which makes typos visible.
-`\{` inserts a literal `{`; the usual C escapes (`\n`, `\t`, `\"`, `\0`, …) are
-also decoded.
+`\{` inserts a literal `{`; other backslashes are literal. Write `\\{}` for a
+literal `\` before a placeholder.
 
 ### The tail column
 
@@ -105,25 +105,24 @@ carry the printed item, so the tail column works there but there is no results
 index. Detached contexts (listing, lessfilter) and the cwd prompt resolve
 against a single path.
 
-| Context         | Config / invocation                                                                                                                                            | Notes                                                                                                                                                  |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Context         | Config / invocation                                                                                                                                                | Notes                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Command actions | `[bind]` payloads of `Execute`, `ExecPaged`, `ExecInherit`, `ExecDetached`, `ExecSilent`, `CopyCommand`, `CopyCommandAsync`; `[actions]`/`[rules]` custom commands | shell context: `{}` is the resolved target (the current item, its parent for parent-processing actions, or the cwd while the cursor is locked), quoted |
-| Previews        | preview `command`/`layout.command`, `Preview(...)`, `SetPreview`                                                                                               | shell context; environment (`MM_*`, `HIGHLIGHT_*`, …) is supplied by matchmaker                                                                        |
-| Output          | `--format` (interactive accept-print and `Print` action)                                                                                                       | raw path values; expanded **once per printed item**: `{t}` is that item's tail, `{+}` sees only that item, `{#}` is literal                            |
-| Listing         | `--list`, `fs :tool info --format`                                                                                                                             | raw path values; path only: `{t}`/`{#}` stay literal                                                                                                   |
-| lessfilter      | action commands in the lessfilter config                                                                                                                       | shell context, so `{}` is quoted; path only                                                                                                            |
-| cwd prompt      | `interface.cwd_prompt`                                                                                                                                         | `{}` is the cwd (with `~` collapsed), raw; use `{:}` to quote                                                                                          |
+| Previews        | preview `command`/`layout.command`, `Preview(...)`, `SetPreview`                                                                                                   | shell context; environment (`MM_*`, `HIGHLIGHT_*`, …) is supplied by matchmaker                                                                        |
+| Output          | `--format` (interactive accept-print and `Print` action)                                                                                                           | raw path values; expanded **once per printed item**: `{t}` is that item's tail, `{+}` sees only that item, `{#}` is literal                            |
+| Listing         | `--list`, `fs :tool info --format`                                                                                                                                 | raw path values; path only: `{t}`/`{#}` stay literal                                                                                                   |
+| lessfilter      | action commands in the lessfilter config                                                                                                                           | shell context, so `{}` is quoted; path only                                                                                                            |
+| cwd prompt      | `interface.cwd_prompt`                                                                                                                                             | `{}` is the cwd (with `~` collapsed), raw; use `{:}` to quote                                                                                          |
 
 Status/footer/help lines are matchmaker display templates (`\m`, `\t`,
 `{red:text}`), not item templates.
 
 ## Escaping and literal braces
 
-- `\{` → literal `{`.
-- Shell commands usually contain `{}` only for template placeholders; to pass a
-  literal `{}` to a program, escape it: `\{`…`}`.
-- Unmatched or nested `{` is emitted literally, as is any spec that does not
-  parse.
+- `\{` → literal `{`; other backslashes are literal.
+- `\\{}` → literal `\` followed by the expanded `{}`.
+- To pass a literal `{}` to a program, write `\{…}`.
+- Unrecognized specs and unmatched braces are emitted literally.
 
 ## Missing destinations
 

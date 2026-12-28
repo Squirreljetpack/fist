@@ -13,7 +13,7 @@ use std::{
 use mlua::{ExternalResult, Lua, Table, Value};
 
 use crate::{
-    lessfilter::{editor_cmd, mime_helpers::Myme},
+    lessfilter::{DEFAULT_EDITOR, editor_cmd, mime_helpers::Myme},
     run::state::lessfilter_cfg,
 };
 
@@ -108,7 +108,7 @@ fn append_proc(
         return Ok(());
     }
     let editor_fn = lua.create_function(|lua, path: Option<String>| {
-        let mut words = editor_cmd();
+        let mut words = editor_cmd().unwrap_or_else(|| vec![DEFAULT_EDITOR.into()]);
         let prog = words.remove(0);
         let mut cmd = Command::new(&prog);
         cmd.args(&words);

@@ -22,7 +22,7 @@ pub fn default_binds() -> BindMap<FsAction> {
         // Verbose information
         key!(alt - '/') => FsAction::LessfilterPreview(Preset::Info, When::Auto),
         // Quick Look + a header
-        key!(alt - shift - '/') => FsAction::LessfilterPreview(Preset::Display, When::Always),
+        key!(alt - '?') => FsAction::LessfilterPreview(Preset::Display, When::Always),
         // Keybind help
         key!(F1) => FsAction::Help,
         key!(ctrl-shift-backspace), key!(shift-cmd-backspace) => FsAction::Delete(false),
