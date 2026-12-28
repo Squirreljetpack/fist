@@ -210,7 +210,7 @@ impl Default for SwitchMenuConfig {
             }),
             query_frame: default_query_frame(),
             results: ResultsConfig {
-                min_width_from_cols: false,
+                right_align_last: true,
                 ..Default::default()
             },
         }

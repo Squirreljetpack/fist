@@ -54,7 +54,7 @@ prompt = "◷ > "
 # prompt_style = { fg = "LightYellow" }
 
 [views.dirs]
-default_sort = "frecency"
+# default_sort = "frecency"
 prompt = "◷ > "
 # prompt_style = { fg = "LightYellow" }
 

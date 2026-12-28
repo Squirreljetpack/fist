@@ -81,8 +81,6 @@ impl Default for MenuConfig {
         // size columns from the item text instead, and hold previous rows on
         // screen while a CursorChange reload streams updated items
         let results = ResultsConfig {
-            min_width_from_cols: false,
-            delay_clear_ms: 250,
             ..Default::default()
         };
         Self {

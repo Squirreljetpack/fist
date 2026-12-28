@@ -110,7 +110,7 @@ impl FsView {
                                 if watch_cmd {
                                     let mut dirs = Vec::new();
                                     stored.map_to_vec(|item| {
-                                        record_watch_parent(&mut dirs, &item.path, &home)
+                                        record_watch_parent(&mut dirs, &item.path, home)
                                     });
                                     GLOBAL::send_watcher(WatcherMessage::Switch(
                                         dirs,
@@ -193,7 +193,7 @@ impl FsView {
                         };
                         if watch_cmd {
                             if let Ok(mut dirs) = watch_dirs_f.lock() {
-                                record_watch_parent(&mut dirs, &item.path, &home);
+                                record_watch_parent(&mut dirs, &item.path, home);
                             }
                         }
                         if vis.post_nav_filter(&item.path) {
@@ -250,7 +250,7 @@ impl FsView {
                 };
                 let args = build_fd_args(&cwd, vis, types, paths, fd_args, &cfg.views.find.fd);
 
-                log::info!("spawning: {}", display_sh_prog_and_args(&prog, &args));
+                log::info!("spawning: {}", display_sh_prog_and_args(prog, &args));
 
                 let extracting = crate::unzip::is_extracting(&cwd);
                 let (child, stdout) = Command::new(prog)

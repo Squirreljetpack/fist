@@ -991,7 +991,7 @@ impl QUEUE {
 
     /// Resolve a selector kind (which may omit an unambiguous prefix) to the
     /// canonical key stored in `QueueItem.kind`.
-    fn resolve_kind<'a>(kind: &'a str) -> &'a str {
+    fn resolve_kind(kind: &str) -> &str {
         if BUILTIN_KINDS.contains(&kind) {
             return kind;
         }

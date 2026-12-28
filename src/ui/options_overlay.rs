@@ -523,7 +523,7 @@ impl OptionsOverlay {
                         } else {
                             y
                         };
-                        if !matches!(row, 2 | 3 | 4) {
+                        if !matches!(row, 2..=4) {
                             vis.set_all(false);
                         }
                         match row {
