@@ -9,14 +9,14 @@
 //! Discriminant `0` (including `matchmaker`'s own `Scoped(0)` entries) is
 //! transient; [`ToastFlags`] bits control clears and scope:
 //! - [`TOAST::clear`] runs on view switches and drops transient toasts,
-//!   keeping [`ToastFlags::SUSTAINED`] and [`ToastFlags::PERSIST`].
-//! - [`TOAST::clear_sustained`] runs on cursor movement and drops both
-//!   transient and [`ToastFlags::SUSTAINED`] toasts, keeping [`ToastFlags::PERSIST`].
+//!   keeping [`ToastFlags::SUSTAINED`] and [`ToastFlags::PINNED`].
+//! - [`matchmaker::ui::toast::clear_unpinned`] runs on `Event::ClearToast` and
+//!   drops all unpinned toasts, keeping [`ToastFlags::PINNED`].
 //! - [`ToastFlags::LUA`] marks script-emitted transient toasts so targeted
 //!   `replace`/`remove`/`pop` calls do not wipe them, while broad clears do.
 //! - [`TOAST::pop`] and [`TOAST::remove`] retire non-Lua entries explicitly.
 //!
-//! Use `TOAST::SUSTAINED.push(...)` / `TOAST::PERSIST.push(...)` (or any
+//! Use `TOAST::SUSTAINED.push(...)` / `TOAST::PINNED.push(...)` (or any
 //! [`ToastFlags`] combination) to tag entries directly.
 //!
 //! The prefix styles are configurable per [`ToastStyle`] level through the UI
@@ -40,16 +40,16 @@ bitflags! {
     /// Flags stored in [`ToastEntry::discriminant`] controlling clear behavior and scope.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct ToastFlags: u8 {
-        /// Survives view switches ([`TOAST::clear`]), dropped by cursor
-        /// movement ([`TOAST::clear_sustained`]). Carried by finished file
-        /// operations (`"Copied"`, `"Move"`, `"New"`).
-        const SUSTAINED = 1 << 0;
         /// Survives every clear: in-flight operation progress (`"Deleting"`,
         /// `"Extracting"`, `"Mounting"`), retired explicitly by
         /// [`TOAST::pop`] or [`TOAST::remove`].
-        const PERSIST = 1 << 1;
+        const PINNED = toast::PINNED;
+        /// Survives view switches ([`TOAST::clear`]), dropped by navigation
+        /// (`toast::clear_unpinned`). Carried by finished file
+        /// operations (`"Copied"`, `"Move"`, `"New"`).
+        const SUSTAINED = 1 << 1;
         /// Transient Lua-originated toast: dropped by broad clears
-        /// ([`TOAST::clear`], [`TOAST::clear_sustained`]),
+        /// ([`TOAST::clear`], `toast::clear_unpinned`),
         /// ignored by targeted `replace`/`remove`/`pop`.
         const LUA = 1 << 2;
     }
@@ -100,11 +100,7 @@ fn same_target_scope(
 }
 
 fn keep_for_clear(entry: &ToastEntry) -> bool {
-    (entry.discriminant & (ToastFlags::SUSTAINED | ToastFlags::PERSIST).bits()) != 0
-}
-
-fn keep_for_clear_sustained(entry: &ToastEntry) -> bool {
-    (entry.discriminant & ToastFlags::PERSIST.bits()) != 0
+    (entry.discriminant & (ToastFlags::SUSTAINED | ToastFlags::PINNED).bits()) != 0
 }
 
 fn wake_ui() {
@@ -344,23 +340,15 @@ impl TOAST {
     /// Scoped handle for finished file-operation results that survive view switches.
     pub const SUSTAINED: ToastFlags = ToastFlags::SUSTAINED;
     /// Scoped handle for in-flight operation progress that survives all clears.
-    pub const PERSIST: ToastFlags = ToastFlags::PERSIST;
+    pub const PINNED: ToastFlags = ToastFlags::PINNED;
     /// Scoped handle for Lua-originated transient toasts, isolated from targeted
     /// `replace`/`remove`/`pop` calls.
     pub const LUA: ToastFlags = ToastFlags::LUA;
 
     /// View switch: drop transient toasts, keep [`ToastFlags::SUSTAINED`] and
-    /// [`ToastFlags::PERSIST`].
+    /// [`ToastFlags::PINNED`].
     pub fn clear() {
         if toast::retain(keep_for_clear) {
-            wake_ui();
-        }
-    }
-
-    /// Cursor movement: drop transient and [`ToastFlags::SUSTAINED`] toasts,
-    /// keep [`ToastFlags::PERSIST`].
-    pub fn clear_sustained() {
-        if toast::retain(keep_for_clear_sustained) {
             wake_ui();
         }
     }
@@ -504,7 +492,7 @@ mod tests {
 
         const PREFIX: &str = "Test extracting";
         TOAST::remove(PREFIX);
-        TOAST::PERSIST.push(
+        TOAST::PINNED.push(
             ToastStyle::Info,
             PREFIX,
             [Span::raw("archive1.zip"), Span::raw("archive2.zip")],
@@ -516,7 +504,7 @@ mod tests {
                 .iter()
                 .find(|e| e.prefix.content == PREFIX)
                 .expect("Expected grouped toast");
-            assert_eq!(entry.discriminant, ToastFlags::PERSIST.bits());
+            assert_eq!(entry.discriminant, ToastFlags::PINNED.bits());
             assert_eq!(entry.message.len(), 2);
             assert_eq!(entry.message[0], Line::from("archive1.zip"));
             assert_eq!(entry.message[1], Line::from("archive2.zip"));
@@ -537,8 +525,8 @@ mod tests {
 
         // The style is part of the key: the same prefix pushed under another
         // style is a separate entry rather than extra lines on the existing one.
-        TOAST::PERSIST.push(ToastStyle::Info, PREFIX, [Span::raw("archive3.zip")]);
-        TOAST::PERSIST.push(ToastStyle::Success, PREFIX, [Span::raw("archive4.zip")]);
+        TOAST::PINNED.push(ToastStyle::Info, PREFIX, [Span::raw("archive3.zip")]);
+        TOAST::PINNED.push(ToastStyle::Success, PREFIX, [Span::raw("archive4.zip")]);
         let matching: Vec<Vec<Line<'static>>> = toast::entries()
             .iter()
             .filter(|e| e.prefix.content == PREFIX)
@@ -563,7 +551,7 @@ mod tests {
         };
         let transient = entry(ToastFlags::empty());
         let sustained = entry(ToastFlags::SUSTAINED);
-        let persist = entry(ToastFlags::PERSIST);
+        let persist = entry(ToastFlags::PINNED);
         let lua = entry(ToastFlags::LUA);
 
         // View switches drop transient and Lua toasts, keeping results and progress.
@@ -572,11 +560,11 @@ mod tests {
         assert!(keep_for_clear(&sustained));
         assert!(keep_for_clear(&persist));
 
-        // Cursor movement also drops sustained results.
-        assert!(!keep_for_clear_sustained(&transient));
-        assert!(!keep_for_clear_sustained(&lua));
-        assert!(!keep_for_clear_sustained(&sustained));
-        assert!(keep_for_clear_sustained(&persist));
+        // Cursor movement also drops sustained results (keeps only PINNED).
+        assert_eq!(transient.discriminant & toast::PINNED, 0);
+        assert_eq!(lua.discriminant & toast::PINNED, 0);
+        assert_eq!(sustained.discriminant & toast::PINNED, 0);
+        assert_ne!(persist.discriminant & toast::PINNED, 0);
 
         // Targeted remove/replace/pop never match Lua entries.
         assert!(same_target_scope(&transient, "policy", ToastFlags::empty()));
@@ -587,7 +575,7 @@ mod tests {
     }
 
     /// The toast log is process-global, so every entry asserted on here is
-    /// [`ToastFlags::PERSIST`]: clears run by other tests keep it, leaving only
+    /// [`ToastFlags::PINNED`]: clears run by other tests keep it, leaving only
     /// the Lua bit to decide which targeted ops match.
     #[test]
     fn test_targeted_ops_ignore_lua_entries() {
@@ -603,7 +591,7 @@ mod tests {
         };
 
         toast::remove(LUA_SHARED);
-        (ToastFlags::LUA | ToastFlags::PERSIST).push(
+        (ToastFlags::LUA | ToastFlags::PINNED).push(
             ToastStyle::Normal,
             LUA_SHARED,
             [Span::raw("from lua")],
@@ -611,7 +599,7 @@ mod tests {
         TOAST::remove(LUA_SHARED);
         assert_eq!(count(), 1, "targeted remove must ignore Lua entries");
 
-        TOAST::PERSIST.replace(ToastStyle::Normal, LUA_SHARED, Span::raw("from rust"));
+        TOAST::PINNED.replace(ToastStyle::Normal, LUA_SHARED, Span::raw("from rust"));
         assert_eq!(count(), 2, "replace must add its entry beside the Lua one");
         let entries = toast::entries();
         let lua_entry = entries
@@ -634,9 +622,9 @@ mod tests {
         const SHOW: &str = "Test showing";
         TOAST::remove(SORT);
         TOAST::remove(SHOW);
-        TOAST::PERSIST.push(ToastStyle::Normal, SORT, [Span::raw("initial")]);
-        TOAST::PERSIST.push(ToastStyle::Normal, SHOW, [Span::raw("hidden")]);
-        TOAST::PERSIST.replace(ToastStyle::Normal, SORT, Span::raw("recent"));
+        TOAST::PINNED.push(ToastStyle::Normal, SORT, [Span::raw("initial")]);
+        TOAST::PINNED.push(ToastStyle::Normal, SHOW, [Span::raw("hidden")]);
+        TOAST::PINNED.replace(ToastStyle::Normal, SORT, Span::raw("recent"));
 
         {
             let entries = toast::entries();
@@ -648,7 +636,7 @@ mod tests {
             assert_eq!(positions, vec![SORT, SHOW]);
             let sort_entry = entries.iter().find(|e| e.prefix.content == SORT).unwrap();
             assert_eq!(sort_entry.message, vec![Line::from("recent")]);
-            assert_eq!(sort_entry.discriminant, ToastFlags::PERSIST.bits());
+            assert_eq!(sort_entry.discriminant, ToastFlags::PINNED.bits());
         }
 
         TOAST::remove(SORT);

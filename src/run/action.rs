@@ -612,8 +612,6 @@ pub fn fsaction_aliaser(
         _ => match a {
             // these can technically be more
             Action::Up(i) => {
-                TOAST::clear_sustained();
-
                 if state.overlay_index().is_some() {
                     acs![a]
                 } else if state.picker_ui.results.cursor_disabled() {
@@ -634,8 +632,6 @@ pub fn fsaction_aliaser(
                 }
             }
             Action::Down(i) => {
-                TOAST::clear_sustained();
-
                 if state.overlay_index().is_some() {
                     acs![a]
                 } else if state.picker_ui.results.cursor_disabled() {
@@ -1496,7 +1492,7 @@ pub fn fsaction_handler(
                 .unwrap_or(false);
 
                 if big_delete {
-                    TOAST::PERSIST.push(
+                    TOAST::PINNED.push(
                         ToastStyle::Info,
                         "Deleting",
                         items.iter().map(|p| short_display(p, None)),

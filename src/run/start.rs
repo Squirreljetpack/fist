@@ -9,6 +9,7 @@ use matchmaker::{
     message::Event,
     nucleo::{Color, Column, Span, Text, Worker, injector::WorkerInjector},
     preview::AppendOnly,
+    ui::toast,
 };
 
 use fist_types::When;
@@ -34,7 +35,7 @@ use crate::{
         reload::{fs_post_reload_new, sync_mode},
         state::{
             AcceptAsPrint, DB_FILTER, GLOBAL, HasExplicitOpener, HideMetadata, LockPromptSetting,
-            STACK, STORE, SmartGitVisibility, TASKS, TOAST, context::ActionContext, sort,
+            STACK, STORE, SmartGitVisibility, TASKS, context::ActionContext, sort,
             ui::global_ui_init,
         },
         view::FsView,
@@ -159,8 +160,8 @@ fn make_mm(
     mm.register_event_handler(Event::CursorChange, |state, _| {
         query_prompt::refresh_prompt(state);
     });
-    mm.register_event_handler(Event::ResultsScrolled, |_, _| {
-        TOAST::clear_sustained();
+    mm.register_event_handler(Event::ClearToast, |_, _| {
+        toast::clear_unpinned();
     });
     mm.register_event_handler(Event::Clicked, |state, _| click::click_handler(state));
 

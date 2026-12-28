@@ -243,7 +243,7 @@ pub static QUEUE_ACTION_HISTORY: Mutex<Vec<QueueItem>> = Mutex::new(Vec::new());
 static CANCELLING: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
 fn render_cancelling(count: usize) {
-    TOAST::PERSIST.counter(ToastStyle::Info, "Cancelling", count, "item");
+    TOAST::PINNED.counter(ToastStyle::Info, "Cancelling", count, "item");
 }
 
 /// Track a cancellation request for the engine task `id`, updating the

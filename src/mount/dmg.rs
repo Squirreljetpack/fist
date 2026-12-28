@@ -88,7 +88,7 @@ pub fn mount_external_async(
     };
     TOAST::notice(ToastStyle::Info, format!("Mounting: {}", shown.content));
     // in-flight mount: survives view switches until the spawn below retires it
-    TOAST::PERSIST.push(ToastStyle::Info, "Mounting", [shown.clone()]);
+    TOAST::PINNED.push(ToastStyle::Info, "Mounting", [shown.clone()]);
 
     let owned = device.to_path_buf();
     TASKS::spawn_blocking("mount external", move || {
@@ -118,7 +118,7 @@ fn submit(source: &Path) -> Result<(), MountError> {
 
     let label = short_display(source, None);
     // in-flight mount: survives view switches until the spawn below retires it
-    TOAST::PERSIST.push(ToastStyle::Info, "Mounting", [label.clone()]);
+    TOAST::PINNED.push(ToastStyle::Info, "Mounting", [label.clone()]);
 
     let owned = source.to_path_buf();
     TASKS::spawn_blocking("mount image", move || {

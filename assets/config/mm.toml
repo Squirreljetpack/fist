@@ -19,6 +19,7 @@ row_connection = "Disjoint"
 # inactive.fg = "LightYellow"
 # inactive_current.fg = "LightYellow"
 resize_col_thresholds = [2, 2]
+min_width = 10
 
 # default
 [[preview.layout]]

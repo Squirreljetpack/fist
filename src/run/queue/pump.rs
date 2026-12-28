@@ -170,7 +170,7 @@ fn discover(
             if item.kind == "extract"
                 && let Some(first) = item.src.first()
             {
-                TOAST::PERSIST.push(ToastStyle::Info, "Extracting", [short_display(first, None)]);
+                TOAST::PINNED.push(ToastStyle::Info, "Extracting", [short_display(first, None)]);
             }
             seen.insert(id, item.clone());
         }

@@ -26,7 +26,7 @@ use crate::{
         policy::Capabilities,
         query_prompt,
         reload::enter_dir_view,
-        state::{GLOBAL, STACK, STORE, TOAST, policy},
+        state::{GLOBAL, STACK, STORE, policy},
     },
     ui::OverlayId,
 };
@@ -78,8 +78,6 @@ pub fn click_handler(state: &mut MMState<'_>) {
                         GLOBAL::send_action(FsAction::Advance);
                     }
                 }
-            } else {
-                TOAST::clear_sustained();
             }
         }
         // the offset only places the query cursor; focus and unfocus ignore it
