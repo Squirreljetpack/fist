@@ -422,7 +422,7 @@ mod tests {
         // PowerShell gets no such redirection operator and writes to the
         // error stream directly. `-Command` is PowerShell's script flag.
         #[cfg(windows)]
-        let script = if cba::broc::SHELL.1 == "-Command" {
+        let script = if cba::broc::current_shell() != "cmd.exe" {
             "[Console]::Error.WriteLine('probe failed'); exit 3"
         } else {
             "echo probe failed 1>&2 & exit 3"

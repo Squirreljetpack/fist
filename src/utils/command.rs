@@ -13,8 +13,7 @@ static CUSTOM_SHELL: OnceLock<Vec<OsString>> = OnceLock::new();
 static NONINTERACTIVE_SHELL: OnceLock<Vec<OsString>> = OnceLock::new();
 
 fn default_shell() -> Vec<OsString> {
-    let (def_sh, def_arg) = &*SHELL;
-    vec![OsString::from(def_sh), OsString::from(def_arg)]
+    SHELL.iter().map(OsString::from).collect()
 }
 
 fn resolve_shell(shell: &[String]) -> Vec<OsString> {
